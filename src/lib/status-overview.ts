@@ -129,7 +129,7 @@ export async function loadStatusOverview(
   // ── Notifications ─────────────────────────────────────────────────────────
   rows.push(fcmCount > 0
     ? { id: "fcm", group: "Notifications", label: "App push (phone)", tone: "ok", value: `${fcmCount} device${fcmCount === 1 ? "" : "s"}`, detail: fcmNewest ? `registered ${agoShort(fcmNewest.updatedAt)}` : undefined }
-    : { id: "fcm", group: "Notifications", label: "App push (phone)", tone: process.env.FCM_SERVICE_ACCOUNT ? "off" : "warn", value: process.env.FCM_SERVICE_ACCOUNT ? "no device registered" : "not configured on the server" })
+    : { id: "fcm", group: "Notifications", label: "App push (phone)", tone: process.env.FCM_SERVICE_ACCOUNT ? "off" : "warn", value: process.env.FCM_SERVICE_ACCOUNT ? "no device registered" : "not set up yet" })
   rows.push(webPush > 0
     ? { id: "webpush", group: "Notifications", label: "Browser push", tone: "ok", value: `${webPush} browser${webPush === 1 ? "" : "s"}` }
     : { id: "webpush", group: "Notifications", label: "Browser push", tone: "off", value: "none" })
@@ -142,7 +142,7 @@ export async function loadStatusOverview(
   rows.push({
     id: "delivery", group: "Notifications", label: "Scheduled deliveries",
     tone: !process.env.CRON_SECRET ? "bad" : lastDelivery ? freshnessTone(lastDelivery, today, 1) : "off",
-    value: !process.env.CRON_SECRET ? "CRON_SECRET missing — nothing runs" : lastDelivery ? `last sent ${dayLabel(lastDelivery, today)}` : "nothing sent yet",
+    value: !process.env.CRON_SECRET ? "Schedules are paused" : lastDelivery ? `last sent ${dayLabel(lastDelivery, today)}` : "nothing sent yet",
   })
   rows.push(pref(CHAT_ID_KEY)
     ? { id: "telegram", group: "Notifications", label: "Telegram", tone: "ok", value: "linked" }

@@ -22,6 +22,7 @@ import { isRouteEnabled } from "@/lib/features"
 import { EmergyAvatar } from "@/components/emergy/EmergyAvatar"
 import { useEmergyState } from "@/lib/emergy-store"
 import { NAV_ITEMS, OPT_IN_ROUTES, type NavItem } from "@/lib/nav-items"
+import { useIsCrafted } from "@/lib/ui-style"
 
 // Four rooms rather than one 27-item list: where you are now, what your body
 // is doing, the rest of life, and what the data means. Headers only render
@@ -59,6 +60,12 @@ const IN_BOTTOM_NAV = new Set([
   "/dashboard/habits",
   "/dashboard/settings",
 ])
+const CRAFTED_BOTTOM_NAV = new Set([
+  "/dashboard/health",
+  "/dashboard/chat",
+  "/dashboard/intake",
+  "/dashboard/insights",
+])
 const LS_HIDDEN     = "sidebar-hidden-v2"
 const LS_ORDER      = "sidebar-order-v1"
 // Garden used to sit in DEFAULT_HIDDEN, and those defaults were persisted as
@@ -74,7 +81,7 @@ const LS_LAUNCH_MIGRATED = "sidebar-launch-unhidden-v1"
 const NEWLY_LAUNCHED = ["/dashboard/insights", "/dashboard/fasting", "/dashboard/strava", "/dashboard/symptoms", "/dashboard/report", "/dashboard/experiments"]
 
 function SortableItem({
-  item, active, isHidden, editing, onToggleHidden, onClose,
+  item, active, isHidden, editing, onToggleHidden, onClose, inBottomNav,
 }: {
   item: NavItem
   active: boolean
@@ -82,13 +89,14 @@ function SortableItem({
   editing: boolean
   onToggleHidden: () => void
   onClose?: () => void
+  inBottomNav: Set<string>
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: item.href, disabled: !editing })
 
   // One display utility only — "hidden" and "flex" have equal specificity, so
   // combining them would leave the winner up to stylesheet order.
-  const dup = !editing && IN_BOTTOM_NAV.has(item.href)
+  const dup = !editing && inBottomNav.has(item.href)
 
   return (
     <div
@@ -139,6 +147,8 @@ function SortableItem({
 }
 
 export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: boolean }) {
+  const crafted = useIsCrafted()
+  const inBottomNav = crafted ? CRAFTED_BOTTOM_NAV : IN_BOTTOM_NAV
   const pathname = usePathname()
   const [order,   setOrder]   = useState<string[]>(DEFAULT_ORDER)
   const [hidden,  setHidden]  = useState<Set<string>>(new Set())
@@ -319,7 +329,7 @@ export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: 
                 href={item.href}
                 title={item.label}
                 className={cn(
-                  IN_BOTTOM_NAV.has(item.href) ? "hidden lg:flex" : "flex",
+                  inBottomNav.has(item.href) ? "hidden lg:flex" : "flex",
                   "items-center justify-center w-9 h-9 rounded-lg text-base transition-all",
                   active
                     ? "bg-primary/20 border border-primary/25"
@@ -408,6 +418,7 @@ export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: 
                     editing={editing}
                     onToggleHidden={() => toggleHidden(item.href)}
                     onClose={onClose}
+                    inBottomNav={inBottomNav}
                   />
                 </div>
               ))}

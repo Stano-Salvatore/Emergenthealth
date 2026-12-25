@@ -156,7 +156,7 @@ export function PermissionSetup() {
         <div>
           <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Permissions</p>
           <p className="text-xs text-muted-foreground mt-1">
-            {missing.length} thing{missing.length === 1 ? "" : "s"} Android hasn&apos;t granted yet.
+            {missing.length} thing{missing.length === 1 ? "" : "s"}{" "}Android hasn&apos;t granted yet.
             {trips.length > 0 && " Some have no in-app prompt and open a settings screen instead."}
           </p>
         </div>
@@ -197,7 +197,7 @@ export function PermissionSetup() {
         )}
 
         <p className="text-[11px] text-muted-foreground/80 pt-1 leading-snug">
-          <span className="text-foreground/80">One more, by hand:</span> Battery → Background usage limits →
+          <span className="text-foreground/80">One more, by hand:</span>{" "}Battery → Background usage limits →
           Never sleeping apps → add Emergy. That is Samsung&apos;s own layer on top of the exemption above, it
           has no API, and it is usually what explains a service that dies overnight — so nothing here can tick
           it off for you or even check it.

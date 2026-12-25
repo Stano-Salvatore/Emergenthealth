@@ -16,6 +16,7 @@ import { experimentSuggestion } from "@/lib/experiment-suggest"
 import { weaknessReason } from "@/lib/insight-weakness"
 import { noPatternsYet, PERIOD_DAYS } from "@/lib/pattern-rules"
 import { DeltaPill, GroupChips, TierBadge } from "@/components/insights/InsightParts"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -278,8 +279,9 @@ export default function InsightsPage() {
 
   return (
     <div className="space-y-6">
+      <CraftedHeader eyebrow="Permutation-tested" title="Insights" />
       {/* ── Header ── */}
-      <div>
+      <div className="original-only">
         <h1 className="text-2xl font-bold">Insights</h1>
         <p className="text-muted-foreground text-sm mt-0.5">
           {/* `dataRange.days` is how much data EXISTS, not the window that was
@@ -413,7 +415,7 @@ export default function InsightsPage() {
       {/* ── By place — visit-night deltas per saved place, from the retired
           Place patterns page. Below the battery deliberately: these carry a
           simpler confidence label, and the footnote inside says so. ── */}
-      <section>
+      <section className="original-only">
         <CardHeader className="px-0 pb-3 pt-0">
           <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2 text-sky-400">
             <span role="img">📍</span>

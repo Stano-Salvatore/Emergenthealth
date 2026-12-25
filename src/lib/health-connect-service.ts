@@ -17,7 +17,7 @@ import { todayLocalISO } from "@/lib/local-date"
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Plugin = any
 
-async function getPlugin(): Promise<Plugin | null> {
+async function getPlugin(): Promise<{ plugin: Plugin } | null> {
   if (typeof window === "undefined") return null
   // The plugin has no web implementation: in a browser every call rejects
   // with '"HealthConnect" plugin is not implemented on web', and the auto-sync
@@ -26,14 +26,22 @@ async function getPlugin(): Promise<Plugin | null> {
   if (!isNativeShell()) return null
   try {
     const mod = await import("@kiwi-health/capacitor-health-connect")
-    return (mod as any).HealthConnect ?? null // eslint-disable-line @typescript-eslint/no-explicit-any
+    // Holder object: the Capacitor proxy is thenable (`then` is a bridge
+    // call), so returning it from this async function would invoke
+    // HealthConnect.then() — unimplemented on Android, 66 times in the logs.
+    const plugin = (mod as any).HealthConnect ?? null // eslint-disable-line @typescript-eslint/no-explicit-any
+    return plugin ? { plugin } : null
   } catch {
     return null
   }
 }
 
+async function plugin(): Promise<Plugin | null> {
+  return (await getPlugin())?.plugin ?? null
+}
+
 export async function checkAvailability(): Promise<HCAvailability> {
-  const hc = await getPlugin()
+  const hc = await plugin()
   if (!hc) return "NotSupported"
   try {
     const { availability } = await hc.checkAvailability()
@@ -63,7 +71,7 @@ export const READ_TYPES = [
 ] as const
 
 export async function requestPermissions(): Promise<boolean> {
-  const hc = await getPlugin()
+  const hc = await plugin()
   if (!hc) return false
   try {
     const result = await hc.requestHealthPermissions({ read: [...READ_TYPES], write: [] })
@@ -99,7 +107,7 @@ export interface TypePermissions {
  * does correctly.
  */
 export async function permissionsByType(): Promise<TypePermissions | null> {
-  const hc = await getPlugin()
+  const hc = await plugin()
   if (!hc) return null
   const granted: string[] = []
   const missing: string[] = []
@@ -153,7 +161,7 @@ function avg(arr: number[]): number | undefined {
 }
 
 export async function readLast30Days(): Promise<{ days: DayPayload[]; failedTypes: string[] }> {
-  const hc = await getPlugin()
+  const hc = await plugin()
   if (!hc) return { days: [], failedTypes: [] }
 
   const endTime = new Date()

@@ -14,6 +14,23 @@ type BriefingState =
   | { status: "empty" }
   | { status: "unavailable" }
 
+const BRIEF_CACHE = "eh_brief_cache"
+
+function readCachedBrief(): { briefing: string; generatedAt: string } | null {
+  try {
+    const raw = localStorage.getItem(BRIEF_CACHE)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { briefing?: string; generatedAt?: string }
+    return parsed.briefing ? { briefing: parsed.briefing, generatedAt: parsed.generatedAt ?? "" } : null
+  } catch {
+    return null
+  }
+}
+
+function writeCachedBrief(briefing: string, generatedAt: string) {
+  try { localStorage.setItem(BRIEF_CACHE, JSON.stringify({ briefing, generatedAt })) } catch { /* */ }
+}
+
 /**
  * `empty` and `unavailable` are different answers and used not to be.
  *
@@ -29,19 +46,29 @@ type BriefingState =
 async function loadBriefing(force: boolean): Promise<BriefingState> {
   try {
     const res = await fetch(force ? "/api/briefing?force=1" : "/api/briefing")
-    if (!res.ok) return { status: "unavailable" }
+    if (!res.ok) {
+      const cached = typeof window !== "undefined" ? readCachedBrief() : null
+      if (cached) return { status: "loaded", briefing: cached.briefing, generatedAt: cached.generatedAt, staleFrom: "saved" }
+      return { status: "unavailable" }
+    }
     const data = await res.json() as { briefing?: string; generatedAt?: string; stale?: boolean; period?: string }
     if (!data.briefing) return { status: "empty" }
+    const generatedAt = data.generatedAt ?? new Date().toISOString()
+    writeCachedBrief(data.briefing, generatedAt)
     return {
       status: "loaded",
       briefing: data.briefing,
-      generatedAt: data.generatedAt ?? new Date().toISOString(),
+      generatedAt,
       // The server serves an out-of-date brief rather than nothing when it
       // cannot write a new one. At 19:00 that was the morning's "the day is
       // ahead…" under a plain timestamp, reading as current.
       staleFrom: data.stale ? (data.period ?? "") : null,
     }
   } catch {
+    const cached = typeof window !== "undefined" ? readCachedBrief() : null
+    if (cached) {
+      return { status: "loaded", briefing: cached.briefing, generatedAt: cached.generatedAt, staleFrom: "saved" }
+    }
     return { status: "unavailable" }
   }
 }
@@ -55,7 +82,7 @@ async function loadBriefing(force: boolean): Promise<BriefingState> {
  * quote, because that is what it is: the same voice that answers in the chat,
  * getting the first word of the day in. His face carries his current mood.
  */
-export function DailyBriefing() {
+export function DailyBriefing({ layout = "bubble" }: { layout?: "bubble" | "crafted" }) {
   const [state, setState] = useState<BriefingState>({ status: "loading" })
   const [refreshing, setRefreshing] = useState(false)
   const mood = useEmergyState()
@@ -108,6 +135,17 @@ export function DailyBriefing() {
   }
 
   if (state.status === "loading") {
+    if (layout === "crafted") {
+      return (
+        <div className="flex items-start gap-2.5">
+          <div className="h-10 w-10 rounded-full bg-secondary/60 animate-pulse shrink-0" />
+          <div className="flex-1 border-l-2 border-border pl-3 space-y-2">
+            <div className="h-3 rounded bg-secondary/80 w-11/12 animate-pulse" />
+            <div className="h-3 rounded bg-secondary/80 w-3/4 animate-pulse" />
+          </div>
+        </div>
+      )
+    }
     return (
       <div className="flex items-end gap-2.5">
         <div className="h-11 w-11 rounded-full bg-secondary/60 animate-pulse shrink-0 mb-0.5" />
@@ -128,6 +166,28 @@ export function DailyBriefing() {
   // to act on. It says so and offers the retry that is already here, instead
   // of leaving a gap where the first thing on the screen used to be.
   if (state.status === "unavailable") {
+    if (layout === "crafted") {
+      return (
+        <div className="flex items-start gap-2.5">
+          <div className="shrink-0 pt-0.5">
+            <EmergyAvatar mood={mood} fit="icon" size={38} />
+          </div>
+          <div className="flex-1 min-w-0 border-l-2 border-primary pl-3">
+            <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-primary">Emergy</p>
+            <p className="mt-1.5 text-[13.5px] leading-[1.55] text-muted-foreground">
+              The brief couldn&apos;t refresh just now. Your rings and vitals below are still your own data.
+            </p>
+            <button
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="mt-1 text-[11px] text-muted-foreground hover:text-foreground"
+            >
+              Try again
+            </button>
+          </div>
+        </div>
+      )
+    }
     return (
       <div className="flex items-end gap-2.5">
         <div className="shrink-0 mb-0.5">
@@ -157,6 +217,35 @@ export function DailyBriefing() {
   }
 
   const { briefing, generatedAt, staleFrom } = state
+
+  if (layout === "crafted") {
+    return (
+      <div className="flex items-start gap-2.5">
+        <div className="shrink-0 pt-0.5">
+          <EmergyAvatar mood={mood} fit="icon" size={38} />
+        </div>
+        <div className="flex-1 min-w-0 border-l-2 border-primary pl-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-primary">Emergy</span>
+            <span className="text-[11px] text-muted-foreground tabular-nums">
+              {staleFrom === "saved" ? "Saved" : generatedLabel(generatedAt)}
+            </span>
+          </div>
+          <div className="mt-1.5 text-[13.5px] leading-[1.55] text-foreground">
+            <ChatMarkdown text={briefing} />
+          </div>
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="mt-1 text-[11px] text-muted-foreground/70 hover:text-foreground"
+            aria-label="Refresh briefing"
+          >
+            Refresh
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="flex items-end gap-2.5">

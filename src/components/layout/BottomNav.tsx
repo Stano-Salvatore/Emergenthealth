@@ -2,10 +2,11 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, CupSoda, CheckSquare, Settings } from "lucide-react"
+import { Home, CupSoda, CheckSquare, Settings, Heart, LineChart } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { EmergyAvatar } from "@/components/emergy/EmergyAvatar"
 import { useEmergyState } from "@/lib/emergy-store"
+import { useIsCrafted } from "@/lib/ui-style"
 
 type Tab = {
   href: string
@@ -31,6 +32,14 @@ const leftTabs: Tab[] = [
 const rightTabs: Tab[] = [
   { href: "/dashboard/habits",   label: "Habits",    Icon: CheckSquare },
   { href: "/dashboard/settings", label: "Settings",  Icon: Settings },
+]
+
+const craftedTabs: Tab[] = [
+  { href: "/dashboard",                   label: "Today",    Icon: Home, exact: true },
+  { href: "/dashboard/health",            label: "Health",   Icon: Heart },
+  { href: "/dashboard/chat",              label: "Emergy",   Icon: Home },
+  { href: "/dashboard/intake?tab=intake", label: "Log",      Icon: CupSoda },
+  { href: "/dashboard/insights",          label: "Insights", Icon: LineChart },
 ]
 
 function NavTab({ href, label, Icon, exact }: Tab) {
@@ -63,18 +72,64 @@ function NavTab({ href, label, Icon, exact }: Tab) {
 
 export function BottomNav() {
   const pathname = usePathname()
+  const crafted = useIsCrafted()
   // Shared with every other Emergy on the page — see lib/emergy-store.
   const emergyState = useEmergyState()
   const chatActive = pathname.startsWith("/dashboard/chat")
 
   const needsAttention = emergyState === "screaming" || emergyState === "wilting"
 
+  if (crafted) {
+    return (
+      <nav
+        className="fixed bottom-0 inset-x-0 z-40 lg:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)", background: "var(--crafted-nav, var(--background))" }}
+      >
+        <div className="border-t border-border flex items-end px-1 py-1.5" style={{ background: "var(--crafted-nav, var(--background))" }}>
+          {craftedTabs.map(t => {
+            if (t.href === "/dashboard/chat") {
+              return (
+                <Link
+                  key={t.href}
+                  href={t.href}
+                  className="flex flex-col items-center gap-0.5 flex-1 min-w-0 relative"
+                  aria-label="Emergy"
+                >
+                  <div className={cn(
+                    "flex items-center justify-center w-12 h-8 rounded-full",
+                    chatActive ? "bg-primary/15" : "bg-transparent"
+                  )}>
+                    <EmergyAvatar mood={emergyState} fit="icon" size={22} />
+                    {needsAttention && !chatActive && (
+                      <span
+                        data-pulse="attention"
+                        aria-label="Emergy has something for you"
+                        className="absolute top-0.5 right-2.5 w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"
+                      />
+                    )}
+                  </div>
+                  <span className={cn(
+                    "text-[10px] font-medium truncate",
+                    chatActive ? "text-primary" : "text-muted-foreground"
+                  )}>
+                    Emergy
+                  </span>
+                </Link>
+              )
+            }
+            return <NavTab key={t.href} {...t} />
+          })}
+        </div>
+      </nav>
+    )
+  }
+
   return (
     <nav
       className="fixed bottom-0 inset-x-0 z-40 lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="bg-background/95 backdrop-blur-md border-t border-border flex items-end px-1 py-1.5">
+      <div className="bg-background border-t border-border flex items-end px-1 py-1.5">
         {leftTabs.map(t => <NavTab key={t.href} {...t} />)}
 
         {/* Emergy — the mascot itself, raised in the centre */}

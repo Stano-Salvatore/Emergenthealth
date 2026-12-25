@@ -48,6 +48,7 @@ import { isFeatureEnabled } from "@/lib/features"
 import { isHomeOwner } from "@/lib/home-owner"
 import { getGoals } from "@/lib/goals"
 import { MobileToday } from "@/components/dashboard/MobileToday"
+import { CraftedToday } from "@/components/crafted/CraftedToday"
 import { classifyOuraTag } from "@/lib/oura-tag-classify"
 import { latestWeighIn } from "@/lib/weight-series"
 
@@ -885,12 +886,40 @@ export default async function DashboardPage() {
 
   // On phones the Today view (gauge, sleep/heart cards, calendar, timeline)
   // is the single source for these — drop their grid twins from the mobile stack.
+  const craftedGreeting = `${getTimeGreeting(timezone).replace(/^\w/, c => c.toUpperCase())}, ${session!.user.name?.split(" ")[0] ?? "there"}`
+  const craftedDate = format(today, "EEE d MMM")
+  const wearable = latestHealth?.readinessScore != null || latestHealth?.activityScore != null
+
   return (
-    <DashboardGrid
-      header={header}
-      blocks={blocks}
-      mobileHidden={["health", "calendar", "habits", "reminders", "stats"]}
-    />
+    <>
+      <CraftedToday
+        greeting={craftedGreeting}
+        dateLabel={craftedDate}
+        source={{
+          sleepScore: latestHealth?.sleepScore ?? null,
+          sleepDurationMin: latestHealth?.sleepDuration ?? null,
+          readinessScore: latestHealth?.readinessScore ?? null,
+          activityScore: latestHealth?.activityScore ?? null,
+          steps: latestHealth?.steps ?? null,
+          activeMinutes: latestHealth?.activeMinutes ?? null,
+          hrv: latestHealth?.hrv ?? null,
+        }}
+        goals={{ sleepH: SLEEP_GOAL_H, steps: STEP_GOAL }}
+        sourceLabel={wearable ? "Wearable" : "Phone"}
+        vitals={
+          <Suspense fallback={<p className="text-sm text-muted-foreground">Checking last night against your baselines…</p>}>
+            <VitalsCard userId={userId} />
+          </Suspense>
+        }
+      />
+      <div className="original-only">
+        <DashboardGrid
+          header={header}
+          blocks={blocks}
+          mobileHidden={["health", "calendar", "habits", "reminders", "stats"]}
+        />
+      </div>
+    </>
   )
 }
 

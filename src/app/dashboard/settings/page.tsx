@@ -52,6 +52,8 @@ import { HelpCard } from "@/components/settings/HelpCard"
 import { AppUpdateCard } from "@/components/settings/AppUpdateCard"
 import { InviteCard } from "@/components/settings/InviteCard"
 import { SettingsSection } from "@/components/settings/SettingsSection"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CraftedSettingsLinks } from "@/components/crafted/CraftedSettingsLinks"
 import { SignOutCard } from "@/components/settings/SignOutCard"
 import { SessionsCard } from "@/components/settings/SessionsCard"
 import { SecretUrl } from "@/components/settings/SecretUrl"
@@ -165,10 +167,12 @@ export default async function SettingsPage({
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <div>
+      <CraftedHeader eyebrow="Account, devices and preferences" title="Settings" />
+      <div className="original-only">
         <h1 className="text-2xl font-bold">Settings</h1>
         <p className="text-muted-foreground text-sm mt-0.5">Your account, devices and preferences</p>
       </div>
+      <CraftedSettingsLinks />
 
       {/* Anything Android still has to grant, gathered rather than scattered
           across the cards that happen to need each one. Renders nothing on the
@@ -470,6 +474,7 @@ export default async function SettingsPage({
       {/* ══ Developer ══ Power-user tooling: API keys for the MCP server and
           home-screen widgets. Kept last and collapsed — nobody needs it to use
           the app. */}
+      <div className="ops-internal">
       <SettingsSection title="Developer" emoji="🧪">
       {/* Key manager (client component) */}
       <FitKeyManager initialKeys={keyRows} />
@@ -493,11 +498,14 @@ export default async function SettingsPage({
       {/* Owner-only tooling; both endpoints 403 for everyone else */}
       {isOwner && <SeedDemoButton />}
       </SettingsSection>
+      </div>
 
       {/* ══ Danger zone ══ */}
+      <div id="danger-zone">
       <SettingsSection title="Danger Zone" emoji="⚠️" defaultOpen={false}>
       <DeleteAccount />
       </SettingsSection>
+      </div>
 
       <p className="text-center text-[11px] text-muted-foreground/40 pb-2">
         Emergenthealth v{APP_VERSION} · Built with ♥

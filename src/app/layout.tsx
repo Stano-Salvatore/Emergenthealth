@@ -107,7 +107,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Apply saved accent + base theme before paint to avoid flash */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{const a=localStorage.getItem('accent');if(a&&a!=='indigo')document.documentElement.setAttribute('data-accent',a);const t=localStorage.getItem('base_theme');if(t&&t!=='midnight'&&t!=='light')document.documentElement.setAttribute('data-theme',t);const u=localStorage.getItem('ui_style');if(u&&u!=='original')document.documentElement.setAttribute('data-ui',u);}catch(e){}`,
+            __html: `try{const a=localStorage.getItem('accent');if(a&&a!=='indigo')document.documentElement.setAttribute('data-accent',a);const t=localStorage.getItem('base_theme');if(t&&t!=='midnight'&&t!=='light')document.documentElement.setAttribute('data-theme',t);const u=localStorage.getItem('ui_style');if(u&&u!=='original')document.documentElement.setAttribute('data-ui',u);if(localStorage.getItem('crafted_developer')==='1')document.documentElement.setAttribute('data-crafted-dev','1');}catch(e){}`,
           }}
         />
       </head>

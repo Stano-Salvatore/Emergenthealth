@@ -17,6 +17,7 @@ import { SourceTrail, ThinkingLine, ToolActivity } from "@/components/emergy/Sou
 import type { SourceChip } from "@/lib/chat-sources"
 import { resyncNotifications } from "@/lib/native/notifications"
 import { freshConversation, replyLanded, todaysThread, type TurnToFind } from "@/lib/chat-thread"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 
 // An error we already have a human sentence for — shown to the user verbatim
 // instead of the generic fallback. Thrown only where no server turn is left
@@ -774,14 +775,19 @@ export default function ChatPage() {
       {/* Clear the floating ☰ menu toggle at the top-left on mobile: without
           this indent Emergy's avatar sat right under it. Gone at lg, where the
           sidebar replaces the toggle. */}
-      <div className="flex items-center gap-3 mb-4 pl-9 lg:pl-0">
+      <div className="crafted-only mb-3">
+        <CraftedHeader title="Emergy" eyebrow={subtitle} />
+      </div>
+      <div className="flex items-center gap-3 mb-4 lg:pl-0">
+        <div className="original-only flex items-center gap-3 flex-1 min-w-0 pl-9 lg:pl-0">
         <EmergyAvatar mood={emergyState} fit="icon" size={52}/>
         <div className="flex-1 min-w-0">
           <h1 className="text-2xl font-bold">Emergy</h1>
           <p className="text-muted-foreground text-sm mt-0.5 truncate">{subtitle}</p>
         </div>
+        </div>
 
-        <div ref={historyRef} className="relative shrink-0 flex items-center gap-3">
+        <div ref={historyRef} className="relative shrink-0 flex items-center gap-3 ml-auto">
           <Button
             onClick={() => setHistoryOpen((o) => !o)}
             size="icon"

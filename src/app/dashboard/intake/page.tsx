@@ -18,6 +18,7 @@ import { OverviewTab } from "@/components/intake/OverviewTab"
 import { BodyLoadTab } from "@/components/intake/BodyLoadTab"
 import { WhenRow, PAST_DAY_DEFAULT } from "@/components/intake/WhenRow"
 import { atFromChoice, canBackfillDay, BACKFILL_MAX_DAYS, type WhenChoice } from "@/lib/backfill-time"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 
 interface IntakeLog {
   id: string
@@ -400,9 +401,10 @@ export default function IntakePage() {
 
   return (
     <div className="space-y-5 max-w-2xl">
+      <CraftedHeader title="Log" eyebrow={TAB_META[activeTab].title} />
       {/* header */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
+        <div className="original-only">
           <h1 className="text-2xl font-bold flex items-center gap-2">
             <span aria-hidden>{TAB_META[activeTab].icon}</span> {TAB_META[activeTab].title}
           </h1>

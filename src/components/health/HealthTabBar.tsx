@@ -25,7 +25,7 @@ export function HealthTabBar({ activeTab }: { activeTab: string }) {
               : "text-muted-foreground hover:text-foreground"
           )}
         >
-          <span className="mr-1">{t.emoji}</span>{t.label}
+          <span className="mr-1 original-only">{t.emoji}</span>{t.label}
         </Link>
       ))}
     </div>

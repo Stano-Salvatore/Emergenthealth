@@ -3,6 +3,7 @@
 import { useTheme } from "next-themes"
 import { readLocalString, useClientValue, useLocalSetting } from "@/lib/use-client-value"
 import { LIGHT_THEMES } from "@/lib/theme-mode"
+import { applyUiStyleAttribute } from "@/lib/ui-style"
 import { cn } from "@/lib/utils"
 
 // Light themes get next-themes "light" with the palette riding on data-theme;
@@ -39,6 +40,7 @@ const UI_STYLES = [
   { id: "sharp",    label: "Sharp",    emoji: "✂️", desc: "Square & precise" },
   { id: "vitals",   label: "Vitals",   emoji: "🫀", desc: "Mono telemetry" },
   { id: "retro",    label: "Retro",    emoji: "📼", desc: "Hard offsets" },
+  { id: "crafted",  label: "Crafted",  emoji: "🪴", desc: "Warm paper, hairlines" },
 ]
 
 const ACCENTS = [
@@ -78,8 +80,7 @@ export function ThemeSwitcher() {
   function applyUiStyle(id: string) {
     setUiStyle(id)
     localStorage.setItem("ui_style", id)
-    if (id === "original") document.documentElement.removeAttribute("data-ui")
-    else document.documentElement.setAttribute("data-ui", id)
+    applyUiStyleAttribute(id)
   }
 
   function applyAccent(id: string) {
