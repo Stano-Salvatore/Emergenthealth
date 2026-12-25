@@ -771,7 +771,7 @@ export default function ChatPage() {
     // visible viewport on phones (100vh does not — it assumes the browser's
     // URL bar is hidden), minus the shell's own padding, so the composer can
     // never end up underneath the bottom nav.
-    <div className="flex flex-col h-[calc(100dvh_-_5.75rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] lg:h-[calc(100dvh_-_3rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))]">
+    <div className="flex flex-col h-[calc(100dvh_-_8.25rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] lg:h-[calc(100dvh_-_5.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))]">
       {/* Clear the floating ☰ menu toggle at the top-left on mobile: without
           this indent Emergy's avatar sat right under it. Gone at lg, where the
           sidebar replaces the toggle. */}

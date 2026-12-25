@@ -349,13 +349,13 @@ stopped to give. `correlations.ts` and `daily-score-load.ts` predate the helper
 and merge by hand; the guard allows that, and requires only that no file ever
 reads one mood table alone.
 
-`src/lib/__tests__/bottom-nav.test.ts` pins `BottomNav.tsx` against Sidebar's
-`IN_BOTTOM_NAV`, which are two hand-maintained lists that must agree. Below
-`lg` the bottom nav *is* navigation and the sidebar is a drawer that hides
-anything pinned there as a duplicate. So a tab moved out of `BottomNav` and
-left in `IN_BOTTOM_NAV` is not demoted — it is **gone on a phone**, hidden in
-favour of a tab that no longer exists. Overview is the one deliberate
-exception, and it is asserted as such.
+`src/lib/__tests__/bottom-nav.test.ts` pins `BottomNav.tsx` against the
+sidebar manifest. Below `lg` the bottom nav is the phone's primary
+navigation and the sidebar is a 9-item drawer (Core + Life) plus a collapsed
+Apps folder. The drawer lists Core in full, including pages that also have a
+tab, because Crafted's five tabs *are* Core — hiding them as duplicates
+would empty the drawer. Every tab still needs a sidebar or footer row for
+`lg` and up, where there is no bottom nav.
 
 **The generated manifest is checked against itself now, and here is why.**
 `customize-android.py` decides whether to add a component by asking whether
@@ -672,8 +672,9 @@ Roughly in order, most recent first:
     `cycle-guide.test.ts`. `lib/cycle-load.ts` reads and writes, and returns
     early when tracking is off, because Emergy, the home page and the report
     ask for every user.
-  - **Sidebar:** gated through `OPT_IN_ROUTES` in `nav-items.ts`.
-    `/api/preferences/sidebar` returns `optIn`.
+  - **Nav:** Cycle has no sidebar row; Health's sub-nav shows it when
+    `/api/preferences/sidebar` returns `optIn`. Search still finds the page.
+    `OPT_IN_ROUTES` in `nav-items.ts` remains the switch.
   - **Pill packs:** `MedSchedule.packOnDays`/`packOffDays`/`packStart` are
     applied inside `activeOn`. Every place that builds a schedule shape
     spreads `packOf(row)`, which `med-pack.test.ts` checks.

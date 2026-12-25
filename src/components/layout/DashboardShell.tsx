@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { Suspense, useEffect, useRef } from "react"
 import { Menu } from "lucide-react"
 import { Sidebar } from "./Sidebar"
+import { DashboardSectionNav } from "./SectionNav"
 import { CommandPalette } from "./CommandPalette"
 import { InstallPrompt } from "./InstallPrompt"
 import { AppSharePrompt } from "./AppSharePrompt"
@@ -163,7 +164,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               )
         )}
       >
-        <Sidebar onClose={toggle} />
+        <Sidebar onClose={toggle} reserveBottomNav={!webMode} />
       </div>
 
       {/* Main content */}
@@ -220,9 +221,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             // as an extra cap on very wide viewports. Border is a solid accent
             // color (not a low-contrast neutral) so the boundary actually reads.
             <div className="max-w-[1400px] mx-auto rounded-2xl border-[3px] border-primary bg-card p-6 shadow-2xl shadow-primary/10">
+              <Suspense fallback={null}><DashboardSectionNav /></Suspense>
               {children}
             </div>
-          ) : children}
+          ) : (
+            <>
+              <Suspense fallback={null}><DashboardSectionNav /></Suspense>
+              {children}
+            </>
+          )}
         </div>
       </main>
 

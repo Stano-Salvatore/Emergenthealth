@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { openCommandPalette } from "./CommandPalette"
 import { signOutAndForget } from "@/lib/sign-out"
-import { X, Settings2, GripVertical, Eye, EyeOff, Search } from "lucide-react"
+import { X, Settings2, GripVertical, Eye, EyeOff, Search, ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useState, useEffect, useCallback } from "react"
 import {
@@ -21,67 +21,37 @@ import { CSS } from "@dnd-kit/utilities"
 import { isRouteEnabled } from "@/lib/features"
 import { EmergyAvatar } from "@/components/emergy/EmergyAvatar"
 import { useEmergyState } from "@/lib/emergy-store"
-import { NAV_ITEMS, OPT_IN_ROUTES, type NavItem } from "@/lib/nav-items"
-import { useIsCrafted } from "@/lib/ui-style"
+import {
+  SIDEBAR_ITEMS, APP_ITEMS, APP_CONNECTION_KEY, OPT_IN_ROUTES, sidebarHrefFor, type NavItem,
+} from "@/lib/nav-items"
 
-// Four rooms rather than one 27-item list: where you are now, what your body
-// is doing, the rest of life, and what the data means. Headers only render
-// while the order is untouched — once someone drags an item the grouping is
-// theirs, not ours, so it steps out of the way.
+// Nine primary rows in two named groups, plus a collapsed Apps folder.
+// Folded destinations stay reachable from the parent page's sub-nav and
+// from ⌘K — they no longer each occupy a sidebar row.
 //
-// The list itself lives in lib/nav-items so the ⌘K palette renders the exact
+// The list itself lives in lib/nav-items so the ⌘K palette searches the
 // same map of the app instead of a drifted copy.
 
-const ALL_ITEMS = NAV_ITEMS.filter(i => isRouteEnabled(i.href))
+const ALL_SIDEBAR = SIDEBAR_ITEMS.filter(i => isRouteEnabled(i.href))
+const ALL_APPS = APP_ITEMS.filter(i => isRouteEnabled(i.href))
 
-const DEFAULT_ORDER = ALL_ITEMS.map(i => i.href)
-const DEFAULT_HIDDEN = new Set([
-  "/dashboard/week",
-  "/dashboard/timeline",
-  "/dashboard/stats",
-  "/dashboard/streaks",
-  "/dashboard/gmail",
-  "/dashboard/reading",
-  "/dashboard/lastfm",
-  "/dashboard/rescuetime",
-  "/dashboard/home",
-])
-const NON_HIDEABLE = new Set(["/dashboard", "/dashboard/settings", "/dashboard/chat"])
-// Pinned in the bottom nav, which exists below lg — repeating them in the
-// drawer is pure duplication, so they only show where there's no bottom nav
-// (lg+, incl. web layout mode, whose viewport is widened past lg).
-// Still listed while customizing so they can be reordered.
-// Must stay in step with BottomNav's own tabs. A page removed from there and
-// left here vanishes on a phone entirely — it is hidden from the drawer as a
-// duplicate of a tab that no longer exists. Check-in was exactly that case.
-const IN_BOTTOM_NAV = new Set([
-  "/dashboard/chat",
-  "/dashboard/intake",
-  "/dashboard/habits",
-  "/dashboard/settings",
-])
-const CRAFTED_BOTTOM_NAV = new Set([
-  "/dashboard/health",
-  "/dashboard/chat",
-  "/dashboard/intake",
-  "/dashboard/insights",
-])
-const LS_HIDDEN     = "sidebar-hidden-v2"
-const LS_ORDER      = "sidebar-order-v1"
-// Garden used to sit in DEFAULT_HIDDEN, and those defaults were persisted as
-// if the user chose them — so removing it from the defaults never surfaced it
-// for existing users. Strip it from stored prefs once; re-hiding afterwards
-// sticks because the flag stays set.
-const LS_GARDEN_MIGRATED = "sidebar-garden-unhidden-v1"
-const GARDEN_HREF = "/dashboard/garden"
-// Same problem, second time: pages launched after a user's preferences were
-// saved stay hidden forever, because the old defaults were persisted as if
-// they were choices. Strip these from stored prefs once — re-hiding sticks.
-const LS_LAUNCH_MIGRATED = "sidebar-launch-unhidden-v1"
-const NEWLY_LAUNCHED = ["/dashboard/insights", "/dashboard/fasting", "/dashboard/strava", "/dashboard/symptoms", "/dashboard/report", "/dashboard/experiments"]
+const DEFAULT_ORDER = ALL_SIDEBAR.map(i => i.href)
+const NON_HIDEABLE = new Set(["/dashboard", "/dashboard/chat", "/dashboard/health", "/dashboard/intake", "/dashboard/insights"])
+const LS_HIDDEN     = "sidebar-hidden-v3"
+const LS_ORDER      = "sidebar-order-v3"
+const LS_APPS_OPEN  = "sidebar-apps-open"
+
+function closeIfDrawer(onClose?: () => void) {
+  if (onClose && window.innerWidth < 1024) onClose()
+}
+
+function pathActive(pathname: string, href: string) {
+  if (sidebarHrefFor(pathname) === href) return true
+  return pathname === href || (href !== "/dashboard" && pathname.startsWith(href + "/"))
+}
 
 function SortableItem({
-  item, active, isHidden, editing, onToggleHidden, onClose, inBottomNav,
+  item, active, isHidden, editing, onToggleHidden, onClose,
 }: {
   item: NavItem
   active: boolean
@@ -89,22 +59,16 @@ function SortableItem({
   editing: boolean
   onToggleHidden: () => void
   onClose?: () => void
-  inBottomNav: Set<string>
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: item.href, disabled: !editing })
-
-  // One display utility only — "hidden" and "flex" have equal specificity, so
-  // combining them would leave the winner up to stylesheet order.
-  const dup = !editing && inBottomNav.has(item.href)
 
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        dup ? "hidden lg:flex" : "flex",
-        "items-center rounded-lg",
+        "flex items-center rounded-lg",
         isDragging && "opacity-40 z-50 bg-secondary/60",
       )}
     >
@@ -120,7 +84,7 @@ function SortableItem({
 
       <Link
         href={item.href}
-        onClick={() => { if (onClose && window.innerWidth < 1024) onClose() }}
+        onClick={() => closeIfDrawer(onClose)}
         className={cn(
           "flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-sm transition-all duration-150 flex-1 min-w-0",
           active
@@ -146,20 +110,64 @@ function SortableItem({
   )
 }
 
-export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: boolean }) {
-  const crafted = useIsCrafted()
-  const inBottomNav = crafted ? CRAFTED_BOTTOM_NAV : IN_BOTTOM_NAV
+function NavLink({
+  item, active, onClose, compact,
+}: {
+  item: NavItem
+  active: boolean
+  onClose?: () => void
+  compact?: boolean
+}) {
+  if (compact) {
+    return (
+      <Link
+        href={item.href}
+        title={item.label}
+        onClick={() => closeIfDrawer(onClose)}
+        className={cn(
+          "flex items-center justify-center w-9 h-9 rounded-lg text-base transition-all",
+          active
+            ? "bg-primary/20 border border-primary/25"
+            : "text-muted-foreground hover:bg-secondary/60",
+        )}
+      >
+        {item.emoji}
+      </Link>
+    )
+  }
+  return (
+    <Link
+      href={item.href}
+      onClick={() => closeIfDrawer(onClose)}
+      className={cn(
+        "flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-sm transition-all duration-150",
+        active
+          ? "bg-gradient-to-r from-primary/20 to-primary/5 text-primary font-semibold border border-primary/25 shadow-sm"
+          : "text-muted-foreground hover:text-foreground hover:bg-secondary/60",
+      )}
+    >
+      <span className="text-base leading-none w-5 text-center shrink-0">{item.emoji}</span>
+      <span className="text-sm truncate">{item.label}</span>
+    </Link>
+  )
+}
+
+export function Sidebar({
+  onClose, compact, reserveBottomNav,
+}: {
+  onClose?: () => void
+  compact?: boolean
+  reserveBottomNav?: boolean
+}) {
   const pathname = usePathname()
   const [order,   setOrder]   = useState<string[]>(DEFAULT_ORDER)
   const [hidden,  setHidden]  = useState<Set<string>>(new Set())
   const [optIn,   setOptIn]   = useState<Set<string>>(new Set())
+  const [appsOn,  setAppsOn]  = useState<Set<string>>(new Set(["reading", "location"]))
+  const [appsOpen, setAppsOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [bottomHovered, setBottomHovered] = useState(false)
-  // Shared with every other Emergy on the page — see lib/emergy-store.
   const emergyState = useEmergyState()
-
-  // The brand mark is Emergy himself — keep his colour in step with his
-  // actual state, same polling as the bottom nav.
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -167,72 +175,34 @@ export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: 
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
-  // Hydrating the saved nav order and hidden set out of localStorage, plus a
-  // one-time migration that rewrites them. useSyncExternalStore is the usual
-  // answer for reading browser state during render, but these are an array and
-  // a Set — it compares snapshots with Object.is and would re-render forever on
-  // a fresh object each call. An effect is the right tool here.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    const gardenMigrated = localStorage.getItem(LS_GARDEN_MIGRATED) === "1"
-    const launchMigrated = localStorage.getItem(LS_LAUNCH_MIGRATED) === "1"
-    const migrated = gardenMigrated && launchMigrated
-    // One pass for both migrations: drop anything that was only hidden because
-    // it wasn't launched yet when these preferences were saved.
-    const toUnhide = [
-      ...(gardenMigrated ? [] : [GARDEN_HREF]),
-      ...(launchMigrated ? [] : NEWLY_LAUNCHED),
-    ]
-    const stripGarden = (arr: string[]) => arr.filter(p => !toUnhide.includes(p))
-    const needsStrip = (arr: string[]) => arr.some(p => toUnhide.includes(p))
-    const markMigrated = () => {
-      localStorage.setItem(LS_GARDEN_MIGRATED, "1")
-      localStorage.setItem(LS_LAUNCH_MIGRATED, "1")
-    }
-
     const lsH = localStorage.getItem(LS_HIDDEN)
     const lsO = localStorage.getItem(LS_ORDER)
-    let localOrder: string[] = DEFAULT_ORDER
-    if (lsO) try { localOrder = JSON.parse(lsO); setOrder(localOrder) } catch {}
+    if (lsO) try { setOrder(JSON.parse(lsO)) } catch {}
     if (lsH) {
-      try {
-        let arr: string[] = JSON.parse(lsH)
-        if (!migrated && needsStrip(arr)) {
-          arr = stripGarden(arr)
-          localStorage.setItem(LS_HIDDEN, JSON.stringify(arr))
-        }
-        setHidden(new Set(arr))
-      } catch {}
-    } else setHidden(new Set(DEFAULT_HIDDEN))
+      try { setHidden(new Set(JSON.parse(lsH))) } catch {}
+    }
+    if (localStorage.getItem(LS_APPS_OPEN) === "1") setAppsOpen(true)
     /* eslint-enable react-hooks/set-state-in-effect */
 
     fetch("/api/preferences/sidebar")
       .then(r => r.json())
       .then(d => {
-        // Only override defaults if user has an explicit saved preference
-        let serverHidden: string[] | null = Array.isArray(d.hidden) && d.hidden.length > 0 ? d.hidden : null
+        const serverHidden: string[] | null = Array.isArray(d.hidden) && d.hidden.length > 0 ? d.hidden : null
         const serverOrder: string[] | null = Array.isArray(d.order) && d.order.length > 0 ? d.order : null
-        if (serverHidden && !migrated && needsStrip(serverHidden)) {
-          serverHidden = stripGarden(serverHidden)
-          fetch("/api/preferences/sidebar", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ order: serverOrder ?? localOrder, hidden: serverHidden }),
-          })
-            .then(markMigrated)
-            .catch(() => {})
-        } else {
-          markMigrated()
-        }
-        if (serverHidden) {
+        // Prefs saved against the old 32-item list would hide or reshuffle
+        // the new nine rows. Honour a saved list only when every href is
+        // still a sidebar row.
+        const known = new Set(DEFAULT_ORDER)
+        const usable = (hrefs: string[]) => hrefs.length > 0 && hrefs.every(h => known.has(h))
+        if (serverHidden && serverHidden.every(h => known.has(h))) {
           setHidden(new Set(serverHidden))
           localStorage.setItem(LS_HIDDEN, JSON.stringify(serverHidden))
-        } else if (!lsH) {
-          // No saved pref anywhere — persist the defaults so reset works correctly
-          localStorage.setItem(LS_HIDDEN, JSON.stringify([...DEFAULT_HIDDEN]))
         }
         if (Array.isArray(d.optIn)) setOptIn(new Set(d.optIn))
-        if (serverOrder) {
+        if (Array.isArray(d.apps)) setAppsOn(new Set(d.apps))
+        if (serverOrder && usable(serverOrder)) {
           setOrder(serverOrder)
           localStorage.setItem(LS_ORDER, JSON.stringify(serverOrder))
         }
@@ -276,41 +246,56 @@ export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: 
     persist(DEFAULT_ORDER, new Set())
   }
 
-  // Section headers are only honest while the list is still in its default
-  // order — after a manual reorder they'd label groups the user didn't make.
-  // Retired routes linger in saved orders; they don't count as a reorder.
-  const knownOrder = order.filter(href => ALL_ITEMS.some(i => i.href === href))
+  function toggleApps() {
+    setAppsOpen(v => {
+      const next = !v
+      try { localStorage.setItem(LS_APPS_OPEN, next ? "1" : "0") } catch { /* */ }
+      return next
+    })
+  }
+
+  const knownOrder = order.filter(href => ALL_SIDEBAR.some(i => i.href === href))
   const showSections = !editing &&
     knownOrder.length === DEFAULT_ORDER.length &&
     knownOrder.every((href, i) => href === DEFAULT_ORDER[i])
 
-  // Respect stored order, append any new items not yet saved
   const orderedItems = [
-    ...order.map(href => ALL_ITEMS.find(i => i.href === href)).filter(Boolean) as NavItem[],
-    ...ALL_ITEMS.filter(i => !order.includes(i.href)),
+    ...order.map(href => ALL_SIDEBAR.find(i => i.href === href)).filter(Boolean) as NavItem[],
+    ...ALL_SIDEBAR.filter(i => !order.includes(i.href)),
   ]
-  // An opt-in page stays out of the list, editing included, until it is on.
   const switchedOn = orderedItems.filter(i => !OPT_IN_ROUTES[i.href] || optIn.has(OPT_IN_ROUTES[i.href]))
   const displayItems = editing ? switchedOn : switchedOn.filter(i => !hidden.has(i.href))
+
+  const visibleApps = ALL_APPS.filter(i => {
+    const key = APP_CONNECTION_KEY[i.href]
+    return !key || appsOn.has(key)
+  })
+  const appActive = visibleApps.some(i => pathActive(pathname, i.href))
+  const showApps = visibleApps.length > 0
+  const appsExpanded = appsOpen || appActive || editing
+
+  // Keep the pinned footer above the mobile tab bar. The drawer is full
+  // viewport height and sits under the bar (z-30 vs z-40), so without this
+  // padding Settings and Sign out land behind Home / Log / Emergy.
+  const footerPadClass = reserveBottomNav
+    ? "pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-[env(safe-area-inset-bottom)]"
+    : "pb-[env(safe-area-inset-bottom)]"
 
   if (compact) {
     return (
       <aside
-        className="w-14 shrink-0 h-full flex flex-col border-r border-border"
+        className={cn("w-14 shrink-0 h-full flex flex-col border-r border-border", footerPadClass)}
         style={{
           background: "linear-gradient(180deg, var(--sidebar-from) 0%, var(--sidebar-to) 100%)",
           paddingTop: "env(safe-area-inset-top)",
-          paddingBottom: "env(safe-area-inset-bottom)",
         }}
       >
-        {/* Logo icon — the 3D Emergy mark */}
         <div className="flex items-center justify-center h-14 border-b border-border/60">
           <div className="relative shrink-0 w-7 h-7 rounded-lg bg-card border border-border flex items-center justify-center">
             <EmergyAvatar mood={emergyState} fit="icon" size={24} />
           </div>
         </div>
 
-        {/* Search, matching the expanded sidebar */}
         <button
           onClick={() => { openCommandPalette(); onClose?.() }}
           aria-label="Search"
@@ -319,31 +304,34 @@ export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: 
           <Search className="h-4 w-4" />
         </button>
 
-        {/* Nav — icons only */}
         <nav className="flex-1 py-2 overflow-y-auto scrollbar-none flex flex-col items-center gap-0.5">
-          {displayItems.map(item => {
-            const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"))
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                title={item.label}
-                className={cn(
-                  inBottomNav.has(item.href) ? "hidden lg:flex" : "flex",
-                  "items-center justify-center w-9 h-9 rounded-lg text-base transition-all",
-                  active
-                    ? "bg-primary/20 border border-primary/25"
-                    : "text-muted-foreground hover:bg-secondary/60"
-                )}
-              >
-                {item.emoji}
-              </Link>
-            )
-          })}
+          {displayItems.map(item => (
+            <NavLink
+              key={item.href}
+              item={item}
+              compact
+              active={pathActive(pathname, item.href)}
+              onClose={onClose}
+            />
+          ))}
+          {visibleApps.map(item => (
+            <NavLink
+              key={item.href}
+              item={item}
+              compact
+              active={pathActive(pathname, item.href)}
+              onClose={onClose}
+            />
+          ))}
         </nav>
 
-        {/* Sign out */}
-        <div className="p-2 border-t border-border/60 flex justify-center">
+        <div className="p-2 border-t border-border/60 flex flex-col items-center gap-1">
+          <NavLink
+            item={{ href: "/dashboard/settings", label: "Settings", emoji: "⚙️", section: "Life" }}
+            compact
+            active={pathActive(pathname, "/dashboard/settings")}
+            onClose={onClose}
+          />
           <button
             onClick={() => signOutAndForget("/signin")}
             title="Sign out"
@@ -358,16 +346,17 @@ export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: 
 
   return (
     <aside
-      className="w-56 shrink-0 h-full flex flex-col border-r border-border"
+      className={cn(
+        "w-56 shrink-0 h-full flex flex-col border-r border-border",
+        footerPadClass,
+      )}
       style={{
         background: "linear-gradient(180deg, var(--sidebar-from) 0%, var(--sidebar-to) 100%)",
         paddingTop: "env(safe-area-inset-top)",
-        paddingBottom: "env(safe-area-inset-bottom)",
       }}
     >
-      {/* Logo — the 3D Emergy mark, live to his state */}
       <div className="flex items-center gap-3 px-4 h-14 border-b border-border/60">
-        <div className="relative shrink-0 w-7 h-7 rounded-lg bg-card border border-border flex items-center justify-center">
+        <div className="relative shrink-0 w-7 h-7 rounded-lg bg-card border-border border flex items-center justify-center">
           <EmergyAvatar mood={emergyState} fit="icon" size={24} />
         </div>
         <span className="font-bold text-sm text-gradient flex-1">Emergenthealth</span>
@@ -382,21 +371,15 @@ export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: 
         )}
       </div>
 
-      {/* Search — the fastest way through forty entries, and until now the only
-          one that needed a keyboard. ⌘K was the sole way into the palette, so
-          on a phone it may as well not have existed. */}
       <button
-        onClick={() => { openCommandPalette(); onClose?.() }}
+        onClick={() => { openCommandPalette(); closeIfDrawer(onClose) }}
         className="mx-2 mt-2 mb-1 flex items-center gap-2 rounded-lg border border-border/60 bg-background/40 px-2.5 py-2 text-left text-xs text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
       >
         <Search className="h-3.5 w-3.5 shrink-0" />
         <span className="flex-1">Search…</span>
-        {/* The shortcut is a hint for people who have a keyboard, not the
-            only way in — hidden where there isn't one. */}
         <kbd className="hidden lg:inline text-[10px] text-muted-foreground/60 border border-border/60 rounded px-1">⌘K</kbd>
       </button>
 
-      {/* Nav */}
       <nav className="flex-1 p-2 pt-1 overflow-y-auto scrollbar-thin">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={displayItems.map(i => i.href)} strategy={verticalListSortingStrategy}>
@@ -410,21 +393,45 @@ export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: 
                   )}
                   <SortableItem
                     item={item}
-                    /* "/" appended so /location doesn't also light for
-                       /location-insights — a prefix is only a parent when a
-                       path separator follows it. */
-                    active={pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"))}
+                    active={pathActive(pathname, item.href)}
                     isHidden={hidden.has(item.href)}
                     editing={editing}
                     onToggleHidden={() => toggleHidden(item.href)}
                     onClose={onClose}
-                    inBottomNav={inBottomNav}
                   />
                 </div>
               ))}
             </div>
           </SortableContext>
         </DndContext>
+
+        {showApps && (
+          <div className="mt-2">
+            {showSections && (
+              <button
+                type="button"
+                onClick={toggleApps}
+                className="w-full flex items-center gap-1 px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50 hover:text-muted-foreground"
+                aria-expanded={appsExpanded}
+              >
+                <span className="flex-1 text-left">Apps</span>
+                <ChevronDown className={cn("h-3 w-3 transition-transform", appsExpanded && "rotate-180")} />
+              </button>
+            )}
+            {appsExpanded && (
+              <div className="space-y-0.5">
+                {visibleApps.map(item => (
+                  <NavLink
+                    key={item.href}
+                    item={item}
+                    active={pathActive(pathname, item.href)}
+                    onClose={onClose}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {editing && (
           <p className="text-[10px] text-muted-foreground/40 text-center mt-3 px-2">
@@ -433,7 +440,6 @@ export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: 
         )}
       </nav>
 
-      {/* Bottom */}
       <div
         className="p-3 border-t border-border/60 space-y-1"
         onMouseEnter={() => setBottomHovered(true)}
@@ -446,11 +452,6 @@ export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: 
             <button onClick={reset} className="text-xs text-muted-foreground hover:text-foreground transition-colors">Reset</button>
           </div>
         ) : (
-          // Hidden until hover on a mouse, always visible on touch. It was
-          // hover-only everywhere, so on a phone — where this sidebar is a
-          // drawer and there is no hover — the one control that lets someone
-          // reorder and hide nav items was invisible. The app could be
-          // personalised the whole time; you just couldn't find the door.
           <div className={cn(
             "transition-opacity duration-150 opacity-100 [@media(hover:hover)]:opacity-0",
             bottomHovered && "[@media(hover:hover)]:opacity-100",
@@ -464,6 +465,19 @@ export function Sidebar({ onClose, compact }: { onClose?: () => void; compact?: 
             </button>
           </div>
         )}
+        <Link
+          href="/dashboard/settings"
+          onClick={() => closeIfDrawer(onClose)}
+          className={cn(
+            "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm w-full transition-all",
+            pathActive(pathname, "/dashboard/settings")
+              ? "bg-gradient-to-r from-primary/20 to-primary/5 text-primary font-semibold border border-primary/25"
+              : "text-muted-foreground hover:text-foreground hover:bg-secondary/60",
+          )}
+        >
+          <span className="text-base leading-none w-5 text-center shrink-0">⚙️</span>
+          Settings
+        </Link>
         <button
           onClick={() => signOutAndForget("/signin")}
           className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm w-full text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all"
