@@ -89,7 +89,7 @@ export async function StatusOverview({ userId }: { userId: string }) {
             isn't there, and the screen's job is the opposite of that. It now
             says what is asked for, what arrives, and the gap at which the amber
             dots above actually appear. */}
-        <p className="text-[11px] text-muted-foreground/70 pt-1 leading-snug">
+        <p className="ops-internal text-[11px] text-muted-foreground/70 pt-1 leading-snug">
           Server syncs are queued every {cadenceMinutes} minutes and GitHub runs them when it can,
           often hours later. One goes amber here after {overdueHours} quiet hours.
           Phone syncs run when you open the app.

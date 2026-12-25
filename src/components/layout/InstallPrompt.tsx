@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { X, Download } from "lucide-react"
 import { useClientValue } from "@/lib/use-client-value"
+import { isNativeShell } from "@/lib/native/shell"
 
 const DISMISS_KEY = "install_prompt_dismissed_v1"
 
@@ -27,6 +28,14 @@ export function InstallPrompt() {
   const isIos = useClientValue(isIosBrowser, false)
 
   useEffect(() => {
+    // The Capacitor APK is already the installed app; a PWA banner on top of
+    // it is noise, and Android WebView can still fire beforeinstallprompt.
+    if (isNativeShell()) return
+    try {
+      const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
+      if (cap?.isNativePlatform?.()) return
+    } catch { /* */ }
+
     // Don't show if already installed (standalone mode)
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||

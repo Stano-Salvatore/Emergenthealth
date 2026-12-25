@@ -10,6 +10,8 @@ import { Progress } from "@/components/ui/progress"
 import { HealthEntryForm } from "@/components/health/HealthEntryForm"
 import { OuraSyncButton } from "@/components/health/OuraSyncButton"
 import { HealthTabBar } from "@/components/health/HealthTabBar"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CraftedHealthRings } from "@/components/crafted/CraftedHealthRings"
 import {
   SleepChart, StepsChart, HRChart, WeightChart, ActivityChart,
   ReadinessChart, HRVChart, SpO2Chart, ActivityScoreChart,
@@ -67,6 +69,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   if (activeTab === "weight") {
     return (
       <div className="space-y-6">
+        <CraftedHeader title="Health" />
         <HealthTabBar activeTab={activeTab} />
         <WeightPage />
       </div>
@@ -75,6 +78,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   if (activeTab === "body") {
     return (
       <div className="space-y-6">
+        <CraftedHeader title="Health" />
         <HealthTabBar activeTab={activeTab} />
         <BodyPage />
       </div>
@@ -83,6 +87,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   if (activeTab === "labs" && isFeatureEnabled("labs")) {
     return (
       <div className="space-y-6">
+        <CraftedHeader title="Health" />
         <HealthTabBar activeTab={activeTab} />
         <LabsPage />
       </div>
@@ -291,7 +296,12 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-6">
       {/* ── header ── */}
-      <div className="flex items-start justify-between gap-3 flex-wrap">
+      <CraftedHeader
+        eyebrow={`${logs.length} days of data`}
+        title="Health"
+        action={<HealthEntryForm />}
+      />
+      <div className="original-only flex items-start justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold">Health</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
@@ -335,8 +345,24 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
       ) : (
         <>
           {/* ── today's scores hero ── */}
+          {latestLog && (
+            <CraftedHealthRings
+              dateLabel={format(latestLog.date, "EEE, d MMM")}
+              source={{
+                sleepScore: latestLog.sleepScore,
+                sleepDurationMin: latestLog.sleepDuration,
+                readinessScore: latestLog.readinessScore,
+                activityScore: latestLog.activityScore,
+                steps: latestLog.steps,
+                activeMinutes: latestLog.activeMinutes,
+                hrv: latestLog.hrv,
+                ouraConnected: isOuraConnected,
+              }}
+              goals={{ sleepH: SLEEP_GOAL_H, steps: STEP_GOAL }}
+            />
+          )}
           {latestLog && (latestLog.sleepScore != null || latestLog.readinessScore != null || latestLog.activityScore != null) && (
-            <Card>
+            <Card className="original-only">
               <CardContent className="py-5">
                 <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
                   <p className="text-sm font-medium">{format(latestLog.date, "EEEE, MMM d")}</p>

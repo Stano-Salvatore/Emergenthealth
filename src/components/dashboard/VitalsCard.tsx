@@ -12,12 +12,16 @@
 // instead of five stale rows dressed as tonight's. Above the rows, the night
 // graded as a whole (body-strain.ts): seven signals, not just these five.
 
+import { cache } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { scanUserAnomalies } from "@/lib/anomaly-scan"
+
+const scanOnce = cache(scanUserAnomalies)
 import { userToday } from "@/lib/user-timezone"
 import { vitalText } from "@/lib/vital-format"
 import { loadCycle } from "@/lib/cycle-load"
 import { lutealNote } from "@/lib/cycle-text"
+import { CraftedVitalsTable } from "@/components/crafted/CraftedVitalsTable"
 
 const STRAIN_TONE = {
   none: "border-emerald-500/30 bg-emerald-500/5",
@@ -28,21 +32,25 @@ const STRAIN_TONE = {
 export async function VitalsCard({ userId }: { userId: string }) {
   let scan
   try {
-    scan = await scanUserAnomalies(userId)
+    scan = await scanOnce(userId)
   } catch {
     return null
   }
 
   if (scan.stale || scan.vitalsStale) {
+    const note = `The ring has been quiet since ${(scan.vitalsStale ? scan.vitalsDate : scan.latestDate) ?? "a while ago"} — nothing recent enough to call "last night".`
     return (
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">Last night&apos;s vitals</CardTitle></CardHeader>
-        <CardContent className="pt-0">
-          <p className="text-sm text-muted-foreground">
-            The ring has been quiet since {(scan.vitalsStale ? scan.vitalsDate : scan.latestDate) ?? "a while ago"} — nothing recent enough to call &quot;last night&quot;.
-          </p>
-        </CardContent>
-      </Card>
+      <>
+        <div className="original-only">
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm">Last night&apos;s vitals</CardTitle></CardHeader>
+            <CardContent className="pt-0">
+              <p className="text-sm text-muted-foreground">{note}</p>
+            </CardContent>
+          </Card>
+        </div>
+        <CraftedVitalsTable title="Last night's vitals" vitals={[]} staleNote={note} />
+      </>
     )
   }
   if (scan.vitals.length === 0) return null
@@ -61,12 +69,17 @@ export async function VitalsCard({ userId }: { userId: string }) {
   const measured = scan.vitals.filter(v => v.value != null)
   if (measured.length === 0) {
     return (
-      <Card>
-        <CardHeader className="pb-2"><CardTitle className="text-sm">{title}</CardTitle></CardHeader>
-        <CardContent className="pt-0">
-          <p className="text-sm text-muted-foreground">No overnight readings yet.</p>
-        </CardContent>
-      </Card>
+      <>
+        <div className="original-only">
+          <Card>
+            <CardHeader className="pb-2"><CardTitle className="text-sm">{title}</CardTitle></CardHeader>
+            <CardContent className="pt-0">
+              <p className="text-sm text-muted-foreground">No overnight readings yet.</p>
+            </CardContent>
+          </Card>
+        </div>
+        <CraftedVitalsTable title={title} vitals={[]} staleNote="No overnight readings yet." />
+      </>
     )
   }
   const flaggedCount = measured.filter(v => v.flagged).length
@@ -84,46 +97,60 @@ export async function VitalsCard({ userId }: { userId: string }) {
       ? "all in your usual band"
       : `all ${measured.length} measured in your usual band`
 
+  // Strain and the band line used to disagree: "all in your usual band" sat
+  // above a strain headline built from the same night. Crafted keeps one
+  // status — the band — and only mentions strain when a reading actually left it.
+  const craftedStatus = flaggedCount > 0
+    ? status
+    : scan.strain && scan.strain.level !== "none" && flaggedCount > 0
+      ? scan.strain.headline
+      : status
+
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm flex items-baseline justify-between">
-          <span>{title}</span>
-          <span className="text-xs font-normal text-muted-foreground">{status}</span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="pt-0">
-        {scan.strain && (
-          <div className={`mb-2 rounded-md border px-2.5 py-2 ${STRAIN_TONE[scan.strain.level]}`}>
-            <p className="text-xs font-semibold">{scan.strain.headline}</p>
-            <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{scan.strain.summary}</p>
-            {cycleLine && <p className="text-xs mt-1 leading-snug">🌸 {cycleLine}</p>}
-          </div>
-        )}
-        <ul className="divide-y divide-border/60">
-          {scan.vitals.map(v => (
-            <li key={v.key} className="flex items-center justify-between py-1.5 text-sm">
-              <span className="flex items-center gap-2">
-                <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${v.value == null ? "bg-muted-foreground/40" : v.flagged ? "bg-amber-400" : "bg-emerald-400"}`} />
-                {v.label}
-              </span>
-              <span className="tabular-nums">
-                {v.value != null ? (
-                  <>
-                    <span className="font-semibold">{vitalText(v.key, v.value, v.unit)}</span>
-                    <span className="text-muted-foreground text-xs"> · usual {vitalText(v.key, v.baseline, v.unit)}</span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">—</span>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="text-[11px] text-muted-foreground mt-2">
-          Bands are your own 45-day median, not clinical ranges — a flag is something to notice, never a diagnosis.
-        </p>
-      </CardContent>
-    </Card>
+    <>
+      <div className="original-only">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-baseline justify-between">
+              <span>{title}</span>
+              <span className="text-xs font-normal text-muted-foreground">{status}</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0">
+            {scan.strain && (
+              <div className={`mb-2 rounded-md border px-2.5 py-2 ${STRAIN_TONE[scan.strain.level]}`}>
+                <p className="text-xs font-semibold">{scan.strain.headline}</p>
+                <p className="text-xs text-muted-foreground mt-0.5 leading-snug">{scan.strain.summary}</p>
+                {cycleLine && <p className="text-xs mt-1 leading-snug">🌸 {cycleLine}</p>}
+              </div>
+            )}
+            <ul className="divide-y divide-border/60">
+              {scan.vitals.map(v => (
+                <li key={v.key} className="flex items-center justify-between py-1.5 text-sm">
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${v.value == null ? "bg-muted-foreground/40" : v.flagged ? "bg-amber-400" : "bg-emerald-400"}`} />
+                    {v.label}
+                  </span>
+                  <span className="tabular-nums">
+                    {v.value != null ? (
+                      <>
+                        <span className="font-semibold">{vitalText(v.key, v.value, v.unit)}</span>
+                        <span className="text-muted-foreground text-xs"> · usual {vitalText(v.key, v.baseline, v.unit)}</span>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[11px] text-muted-foreground mt-2">
+              Bands are your own 45-day median, not clinical ranges — a flag is something to notice, never a diagnosis.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+      <CraftedVitalsTable title={title} status={craftedStatus} vitals={scan.vitals} />
+    </>
   )
 }

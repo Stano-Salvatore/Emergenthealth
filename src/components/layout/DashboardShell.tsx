@@ -13,6 +13,7 @@ import { BottomNav } from "./BottomNav"
 import { cn } from "@/lib/utils"
 import { resumeBackgroundLocation } from "@/lib/native/background-location"
 import { readLocalString, useClientValue, useLocalSetting } from "@/lib/use-client-value"
+import { useIsCrafted } from "@/lib/ui-style"
 
 const STORAGE_KEY = "sidebar-open"
 
@@ -42,6 +43,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const mounted = useClientValue(() => true, false)
   const webMode = useClientValue(() => resolveLayoutMode() === "web", false)
   const [open, setOpen] = useLocalSetting(defaultSidebarOpen, true)
+  const crafted = useIsCrafted()
 
   // Android drops the foreground service on reboot and forbids starting one
   // from the background, so the app opening is the only moment tracking can
@@ -89,6 +91,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     try { localStorage.setItem(STORAGE_KEY, String(next)) } catch { /* */ }
     setOpen(next)
   }
+
+  useEffect(() => {
+    const onToggle = () => toggle()
+    window.addEventListener("eh-toggle-sidebar", onToggle)
+    return () => window.removeEventListener("eh-toggle-sidebar", onToggle)
+  })
 
   if (!mounted) return (
     <div className="flex h-[100dvh] overflow-hidden bg-background">
@@ -166,22 +174,27 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           paddingBottom: "env(safe-area-inset-bottom)",
         }}
       >
-        {/* Hamburger — visible when sidebar is closed. Offset below the status
-            bar so it never sits under the Android clock/wifi icons. */}
-        <button
-          onClick={toggle}
-          aria-label="Open sidebar"
-          style={{ top: "calc(0.75rem + env(safe-area-inset-top))" }}
-          className={cn(
-            "fixed left-3 z-10 h-8 w-8 rounded-lg",
-            "bg-background/90 border border-border shadow-sm",
-            "flex items-center justify-center",
-            "transition-all duration-300",
-            open ? "opacity-0 pointer-events-none scale-90" : "opacity-100 scale-100"
-          )}
-        >
-          <Menu className="h-4 w-4 text-muted-foreground" />
-        </button>
+        {/* Hamburger sits in a reserved strip on Original so it cannot cover
+            page titles or weather. Crafted draws its own menu in the header. */}
+        {!crafted && (
+          <div
+            className="lg:hidden sticky top-0 z-10 flex items-center px-3 py-2 bg-background"
+            style={{ paddingTop: "0.25rem" }}
+          >
+            <button
+              onClick={toggle}
+              aria-label="Open sidebar"
+              className={cn(
+                "h-8 w-8 rounded-lg",
+                "bg-background border border-border shadow-sm",
+                "flex items-center justify-center",
+                open ? "opacity-0 pointer-events-none" : "opacity-100"
+              )}
+            >
+              <Menu className="h-4 w-4 text-muted-foreground" />
+            </button>
+          </div>
+        )}
 
         <div className={cn(
           "transition-[padding] duration-300",
@@ -192,7 +205,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           // 12% of a 390px screen on every screen; clearing it vertically
           // costs one row, once. Horizontal space is the scarce one on a
           // phone.
-          webMode ? "p-6" : cn("p-3 lg:p-6 pb-20 lg:pb-6", !open && "lg:pt-6 lg:pl-6 pt-12")
+          webMode ? "p-6" : cn(
+            "p-3 lg:p-6 lg:pb-6",
+            crafted ? "pb-[calc(6.75rem+env(safe-area-inset-bottom))]" : "pb-[calc(7.25rem+env(safe-area-inset-bottom))]",
+            !open && "lg:pt-6 lg:pl-6",
+          )
         )}>
           {webMode ? (
             // Web mode zooms out to a much wider layout viewport than any

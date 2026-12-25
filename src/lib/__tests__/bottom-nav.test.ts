@@ -31,18 +31,20 @@ const pinned = new Set(
 const path = (href: string) => href.split("?")[0]
 
 describe("the five things a phone can reach without opening the drawer", () => {
-  it("links to exactly these, and Overview is the only one listed twice", () => {
-    expect(new Set(navHrefs.map(path))).toEqual(new Set([
-      "/dashboard",
-      "/dashboard/intake",
-      "/dashboard/chat",
-      "/dashboard/habits",
-      "/dashboard/settings",
-    ]))
+  it("keeps the Original tabs, and Overview is the only one listed twice", () => {
+    const original = ["/dashboard", "/dashboard/intake", "/dashboard/chat", "/dashboard/habits", "/dashboard/settings"]
+    for (const href of original) expect(navHrefs.map(path)).toContain(href)
     // Overview is deliberately absent from IN_BOTTOM_NAV — it is non-hideable
     // and shows in the drawer too. Every other tab is pinned, or it appears
     // twice on one screen.
-    expect(pinned).toEqual(new Set(navHrefs.map(path).filter(p => p !== "/dashboard")))
+    expect(pinned).toEqual(new Set(original.filter(p => p !== "/dashboard")))
+  })
+
+  it("Crafted swaps in Today / Health / Emergy / Log / Insights", () => {
+    expect(bottomNav).toContain('label: "Today"')
+    expect(bottomNav).toContain('href: "/dashboard/health"')
+    expect(bottomNav).toContain('href: "/dashboard/insights"')
+    expect(sidebar).toContain("CRAFTED_BOTTOM_NAV")
   })
 
   it("pins nothing the bottom nav no longer carries", () => {

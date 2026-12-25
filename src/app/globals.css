@@ -311,6 +311,7 @@
 [data-ui="sharp"]  { --radius: 0rem;    --card-shadow: 0 0 0 1px var(--border); }
 [data-ui="vitals"] { --radius: 0.35rem; --card-shadow: 0 0 0 1px var(--border); }
 [data-ui="retro"]  { --radius: 0.6rem;  --card-shadow: 4px 4px 0 var(--foreground); }
+[data-ui="crafted"] { --radius: 1rem; --card-shadow: none; }
 
 /* Type voices. The soft styles take Nunito for prose and Baloo for headings;
    Vitals and Retro go mono throughout. Prose everywhere else stays on Geist,
@@ -322,6 +323,94 @@
 [data-ui="glass"] body { font-family: ui-rounded, var(--font-geist-sans), system-ui, sans-serif; }
 [data-ui="vitals"] body, [data-ui="retro"] body,
 [data-ui="vitals"] h1, [data-ui="vitals"] h2, [data-ui="retro"] h1, [data-ui="retro"] h2 { font-family: var(--font-geist-mono), ui-monospace, monospace; }
+[data-ui="crafted"] body { font-variant-numeric: tabular-nums; }
+[data-ui="crafted"] h1, [data-ui="crafted"] h2, [data-ui="crafted"] .font-display {
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+}
+
+/* Crafted palettes sit after every theme and accent so selecting the style
+   always lands on Warm Cream or Matte Dark, whichever mode is active. */
+html.light[data-ui="crafted"] {
+  --background: #FAF3EA;
+  --foreground: #1E1A17;
+  --card: #F2E7D8;
+  --card-foreground: #1E1A17;
+  --popover: #F2E7D8;
+  --popover-foreground: #1E1A17;
+  --primary: #C96A4A;
+  --primary-foreground: #FAF3EA;
+  --secondary: #E7D7C3;
+  --secondary-foreground: #1E1A17;
+  --muted: #E7D7C3;
+  --muted-foreground: #5B5249;
+  --accent: #E7D7C3;
+  --accent-foreground: #1E1A17;
+  --border: #DECDB9;
+  --input: #DECDB9;
+  --ring: #C96A4A;
+  --sidebar-from: #EFE3D3;
+  --sidebar-to: #FAF3EA;
+  --domain-sleep: #4F6BED;
+  --domain-heart: #C96A4A;
+  --domain-move: #4D8B31;
+  --status-on: #4D8B31;
+  --crafted-sleep: #4F6BED;
+  --crafted-good: #4D8B31;
+  --crafted-track: #DFD0BD;
+  --crafted-rule-soft: #E8DAC8;
+  --crafted-nav: #EFE3D3;
+}
+html:not(.light)[data-ui="crafted"] {
+  --background: #0E0E0F;
+  --foreground: #F4F4F2;
+  --card: #161618;
+  --card-foreground: #F4F4F2;
+  --popover: #161618;
+  --popover-foreground: #F4F4F2;
+  --primary: #D98A54;
+  --primary-foreground: #0E0E0F;
+  --secondary: #1D1D20;
+  --secondary-foreground: #F4F4F2;
+  --muted: #1D1D20;
+  --muted-foreground: #A1A1AA;
+  --accent: #1D1D20;
+  --accent-foreground: #F4F4F2;
+  --border: #242427;
+  --input: #242427;
+  --ring: #D98A54;
+  --sidebar-from: #121214;
+  --sidebar-to: #0E0E0F;
+  --domain-sleep: #7FB3D5;
+  --domain-heart: #D98A54;
+  --domain-move: #82B89A;
+  --status-on: #82B89A;
+  --crafted-sleep: #7FB3D5;
+  --crafted-good: #82B89A;
+  --crafted-track: #252528;
+  --crafted-rule-soft: #1C1C1F;
+  --crafted-nav: #121214;
+}
+
+/* Home, vitals, hamburger: Crafted markup is always in the tree so the
+   pre-paint data-ui attribute can show it without a hydration flash. */
+.crafted-only { display: none !important; }
+[data-ui="crafted"] .crafted-only { display: block !important; }
+[data-ui="crafted"] .crafted-only.flex { display: flex !important; }
+[data-ui="crafted"] .original-only { display: none !important; }
+[data-ui="crafted"] .crafted-hide { display: none !important; }
+
+[data-ui="crafted"] .card-health,
+[data-ui="crafted"] .card-calendar,
+[data-ui="crafted"] .card-habits,
+[data-ui="crafted"] .card-reminders,
+[data-ui="crafted"] .card-gmail {
+  background: var(--card);
+}
+
+[data-ui="crafted"] .ops-internal { display: none; }
+html[data-crafted-dev="1"][data-ui="crafted"] .ops-internal { display: revert; }
 
 /* Defensive catch-all: no element (a wide flex row that refuses to shrink, a
    fixed-width chart, an unbroken string) may ever push the page wider than

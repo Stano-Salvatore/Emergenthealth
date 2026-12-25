@@ -71,7 +71,7 @@ async function savedCoords(): Promise<SavedCoords | null> {
   }
 }
 
-export function WeatherWidget() {
+export function WeatherWidget({ compact = false }: { compact?: boolean }) {
   const [weather, setWeather] = useState<Weather | null>(null)
   const geolocation = useClientValue(hasGeolocation, true)
   const [locating, setLocating] = useState(true)
@@ -189,6 +189,7 @@ export function WeatherWidget() {
   }, [])
 
   if (loading) {
+    if (compact) return <span className="tabular-nums">…</span>
     return (
       <div className="flex items-center gap-5 flex-wrap animate-pulse">
         <div className="flex items-center gap-2">
@@ -210,6 +211,14 @@ export function WeatherWidget() {
   if (!weather) return null
 
   const current = getCondition(weather.code)
+
+  if (compact) {
+    return (
+      <span className="tabular-nums">
+        {weather.temp}°C {current.label}
+      </span>
+    )
+  }
 
   return (
     <div className="flex items-center gap-5 flex-wrap">
