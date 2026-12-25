@@ -1088,7 +1088,7 @@ export default function CalendarPage() {
     // 100dvh follows the visible viewport on phones, and the subtraction
     // matches the padding the dashboard shell actually reserves — with 100vh
     // the bottom of the grid ended up under the tab bar.
-    <div className="flex flex-col h-[calc(100dvh_-_5.75rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] lg:h-[calc(100dvh_-_3rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))]">
+    <div className="flex flex-col h-[calc(100dvh_-_8.25rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] lg:h-[calc(100dvh_-_5.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))]">
       {/* ── toolbar ── */}
       <div className="flex items-center justify-between mb-3 flex-shrink-0 gap-2 flex-wrap">
         <div className="flex items-center gap-2">

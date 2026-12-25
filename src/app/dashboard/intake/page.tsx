@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useCallback, useRef } from "react"
+import { useEffect, useState, useCallback } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -188,13 +188,6 @@ export default function IntakePage() {
     setWhenFor(date)
     setWhen(isToday ? null : PAST_DAY_DEFAULT)
   }
-
-  // With the strip's scrollbar hidden, this is what keeps a deep-linked or
-  // just-tapped tab visible instead of parked off the right edge.
-  const activeTabRef = useRef<HTMLButtonElement | null>(null)
-  useEffect(() => {
-    activeTabRef.current?.scrollIntoView({ inline: "center", block: "nearest" })
-  }, [activeTab])
 
   // Today's caffeine total (auto-fed from these drinks) shown on the coffee
   // card. Returns the full state so addEntry can check the bedtime projection.
@@ -421,34 +414,6 @@ export default function IntakePage() {
             </Button>
           </div>
         )}
-      </div>
-
-      {/* Tab bar — more tabs than a 390px screen fits, so it swipes. No
-          scrollbar: the thumb drew a second long bar under the row, fighting
-          the active tab's underline; keeping the active tab scrolled into view
-          is what says there's more to the side. */}
-      <div className="flex border-b border-border overflow-x-auto scrollbar-none">
-        {([
-          { key: "overview", label: "Today", emoji: "📊" },
-          { key: "body", label: "In my body", emoji: "🫀" },
-          { key: "meds", label: "Meds", emoji: "💊" },
-          { key: "intake", label: "Intake", emoji: "🥤" },
-          { key: "food", label: "Food", emoji: "🍽️" },
-        ] as const).map(t => (
-          <button
-            key={t.key}
-            ref={activeTab === t.key ? activeTabRef : undefined}
-            onClick={() => setActiveTab(t.key)}
-            className={cn(
-              "px-4 py-2 text-sm transition-colors whitespace-nowrap shrink-0",
-              activeTab === t.key
-                ? "text-foreground border-b-2 border-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            <span className="mr-1">{t.emoji}</span>{t.label}
-          </button>
-        ))}
       </div>
 
       {activeTab === "overview" ? <OverviewTab onGoTo={setActiveTab} /> : activeTab === "body" ? <BodyLoadTab /> : activeTab === "meds" ? <MedicationsPage /> : activeTab === "food" ? <FoodTab date={date} isToday={isToday} onSaved={() => { load(); loadCaffeine() }} /> : (<>

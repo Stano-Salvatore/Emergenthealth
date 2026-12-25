@@ -7,14 +7,14 @@ const strip = (p: string) => readFileSync(p, "utf8").replace(/\/\*[\s\S]*?\*\//g
 
 describe("cycle tracking is opt-in in the nav", () => {
   it("the page is in the nav map, marked as opt-in", () => {
-    expect(NAV_ITEMS.find(i => i.href === "/dashboard/cycle")?.section).toBe("Body")
+    expect(NAV_ITEMS.find(i => i.href === "/dashboard/cycle")?.section).toBe("Core")
     expect(OPT_IN_ROUTES["/dashboard/cycle"]).toBe("cycle")
   })
 
-  it("the sidebar hides an opt-in page until the server says it is on", () => {
-    const sidebar = strip("src/components/layout/Sidebar.tsx")
-    expect(sidebar).toMatch(/OPT_IN_ROUTES/)
-    expect(sidebar).toMatch(/optIn/)
+  it("the health sub-nav hides Cycle until the server says it is on", () => {
+    const section = strip("src/components/layout/SectionNav.tsx")
+    expect(section).toMatch(/optIn/)
+    expect(strip("src/lib/nav-items.ts")).toMatch(/optIn: "cycle"/)
     expect(strip("src/app/api/preferences/sidebar/route.ts")).toMatch(/optIn/)
   })
 })

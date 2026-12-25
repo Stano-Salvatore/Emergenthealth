@@ -9,7 +9,6 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { HealthEntryForm } from "@/components/health/HealthEntryForm"
 import { OuraSyncButton } from "@/components/health/OuraSyncButton"
-import { HealthTabBar } from "@/components/health/HealthTabBar"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { CraftedHealthRings } from "@/components/crafted/CraftedHealthRings"
 import {
@@ -70,7 +69,6 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
     return (
       <div className="space-y-6">
         <CraftedHeader title="Health" />
-        <HealthTabBar activeTab={activeTab} />
         <WeightPage />
       </div>
     )
@@ -79,7 +77,6 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
     return (
       <div className="space-y-6">
         <CraftedHeader title="Health" />
-        <HealthTabBar activeTab={activeTab} />
         <BodyPage />
       </div>
     )
@@ -88,7 +85,6 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
     return (
       <div className="space-y-6">
         <CraftedHeader title="Health" />
-        <HealthTabBar activeTab={activeTab} />
         <LabsPage />
       </div>
     )
@@ -316,8 +312,6 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
           <HealthEntryForm />
         </div>
       </div>
-
-      <HealthTabBar activeTab="metrics" />
 
       {logs.length === 0 ? (
         <Card className="border-dashed">
