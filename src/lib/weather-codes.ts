@@ -26,3 +26,37 @@ export function weatherLabel(code: number | null | undefined): string {
   if (code <= 82) return "Showers"
   return "Stormy"
 }
+
+/** Lucide glyph name for the same WMO bands `weatherEmoji` uses. */
+export type WeatherGlyphName =
+  | "sun"
+  | "cloud-sun"
+  | "cloud"
+  | "cloud-fog"
+  | "cloud-drizzle"
+  | "cloud-rain"
+  | "cloud-snow"
+  | "cloud-lightning"
+
+export function weatherGlyph(code: number | null | undefined): WeatherGlyphName {
+  if (code == null || code <= 1) return "sun"
+  if (code === 2) return "cloud-sun"
+  if (code <= 3) return "cloud"
+  if (code <= 48) return "cloud-fog"
+  if (code <= 57) return "cloud-drizzle"
+  if (code <= 67) return "cloud-rain"
+  if (code <= 77) return "cloud-snow"
+  if (code <= 82) return "cloud-rain"
+  return "cloud-lightning"
+}
+
+/** Outfit copy from /api/today still carries emoji; Crafted strips them. */
+export function plainOutfit(outfit: string): string {
+  return outfit
+    .replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/[\uFE0E\uFE0F\u200D]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/^\s*·\s*/, "")
+    .replace(/\s*·\s*$/, "")
+    .trim()
+}

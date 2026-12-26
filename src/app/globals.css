@@ -360,6 +360,9 @@ html.light[data-ui="crafted"] {
   --domain-sleep: #5E7194;
   --domain-heart: #C96A4A;
   --domain-move: #4D8B31;
+  --domain-fuel: #3D7A8C;
+  --domain-mind: #8A6A4F;
+  --domain-life: #7A6E62;
   --status-on: #4D8B31;
   --status-watch: #B8863A;
   --status-off: #B85A4A;
@@ -392,6 +395,9 @@ html:not(.light)[data-ui="crafted"] {
   --domain-sleep: #7FB3D5;
   --domain-heart: #D98A54;
   --domain-move: #82B89A;
+  --domain-fuel: #7BA8B5;
+  --domain-mind: #C4A484;
+  --domain-life: #A1A1AA;
   --status-on: #82B89A;
   --status-watch: #D4A574;
   --status-off: #D98980;
@@ -407,6 +413,8 @@ html:not(.light)[data-ui="crafted"] {
 .crafted-only { display: none !important; }
 [data-ui="crafted"] .crafted-only { display: block !important; }
 [data-ui="crafted"] .crafted-only.flex { display: flex !important; }
+[data-ui="crafted"] .crafted-only.inline-flex { display: inline-flex !important; }
+[data-ui="crafted"] .crafted-only.inline { display: inline !important; }
 [data-ui="crafted"] .original-only { display: none !important; }
 [data-ui="crafted"] .crafted-hide { display: none !important; }
 
