@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import Link from "next/link"
 import { WeatherWidget } from "@/components/dashboard/WeatherWidget"
 import { DailyBriefing } from "@/components/dashboard/DailyBriefing"
@@ -25,7 +24,6 @@ export function CraftedToday({
   vitals: React.ReactNode
 }) {
   const rings = craftedRings(source, goals)
-  const [selected, setSelected] = useState(rings[0]?.key ?? "sleep")
   const empty = rings.every(r => r.score == null && r.primary === "—")
 
   return (
@@ -98,23 +96,13 @@ export function CraftedToday({
             <span className="text-[11px] text-muted-foreground tabular-nums">{sourceLabel}</span>
           </div>
           <div className="grid grid-cols-3 gap-1">
-            {rings.map(ring => {
-              const active = ring.key === selected
-              return (
-                <button
-                  key={ring.key}
-                  type="button"
-                  onClick={() => setSelected(ring.key)}
-                  className={`rounded-xl px-1 py-1.5 text-center ${active ? "bg-secondary" : ""}`}
-                >
-                  <CraftedRingArc score={ring.score} color={ringToneColor(ring.tone)} active={active} />
-                  <p className={`mt-1 text-xs ${active ? "font-semibold text-foreground" : "font-medium text-muted-foreground"}`}>
-                    {ring.label}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground tabular-nums font-mono">{ring.primary}</p>
-                </button>
-              )
-            })}
+            {rings.map(ring => (
+              <div key={ring.key} className="px-1 py-1.5 text-center">
+                <CraftedRingArc score={ring.score} color={ringToneColor(ring.tone)} />
+                <p className="mt-1 text-xs font-medium text-muted-foreground">{ring.label}</p>
+                <p className="text-[11px] text-muted-foreground tabular-nums font-mono">{ring.primary}</p>
+              </div>
+            ))}
           </div>
         </div>
       )}

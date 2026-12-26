@@ -351,11 +351,11 @@ reads one mood table alone.
 
 `src/lib/__tests__/bottom-nav.test.ts` pins `BottomNav.tsx` against the
 sidebar manifest. Below `lg` the bottom nav is the phone's primary
-navigation and the sidebar is a 9-item drawer (Core + Life) plus a collapsed
-Apps folder. The drawer lists Core in full, including pages that also have a
-tab, because Crafted's five tabs *are* Core — hiding them as duplicates
-would empty the drawer. Every tab still needs a sidebar or footer row for
-`lg` and up, where there is no bottom nav.
+navigation and the sidebar is an 8-item drawer (Core + Life) plus a collapsed
+Apps folder. The drawer lists Core except Emergy: chat stays on the phone
+tab bar and, at `lg` and up, on the floating mascot. Hiding the remaining
+Core tabs as duplicates would empty the drawer. Every other tab still needs
+a sidebar or footer row for `lg` and up, where there is no bottom nav.
 
 **The generated manifest is checked against itself now, and here is why.**
 `customize-android.py` decides whether to add a component by asking whether

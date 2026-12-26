@@ -18,12 +18,11 @@ const MERGED = new Set([
   "/dashboard/labs",
 ])
 
-describe("the sidebar is nine rows plus Apps and a footer", () => {
+describe("the sidebar is eight rows plus Apps and a footer", () => {
   it("lists Core then Life, in that order", () => {
     expect(SIDEBAR_ITEMS.map(i => i.href)).toEqual([
       "/dashboard",
       "/dashboard/health",
-      "/dashboard/chat",
       "/dashboard/intake",
       "/dashboard/insights",
       "/dashboard/habits",
@@ -31,8 +30,14 @@ describe("the sidebar is nine rows plus Apps and a footer", () => {
       "/dashboard/journal",
       "/dashboard/focus",
     ])
-    expect(SIDEBAR_ITEMS.filter(i => i.section === "Core")).toHaveLength(5)
+    expect(SIDEBAR_ITEMS.filter(i => i.section === "Core")).toHaveLength(4)
     expect(SIDEBAR_ITEMS.filter(i => i.section === "Life")).toHaveLength(4)
+  })
+
+  it("leaves Emergy off the sidebar while keeping the chat page in search", () => {
+    expect(SIDEBAR_ITEMS.map(i => i.href)).not.toContain("/dashboard/chat")
+    expect(NAV_ITEMS.map(i => i.href)).toContain("/dashboard/chat")
+    expect(NAV_ITEMS.find(i => i.href === "/dashboard/chat")?.label).toBe("Emergy")
   })
 
   it("keeps Settings in the footer, not the scrolling list", () => {
@@ -70,6 +75,7 @@ describe("folding a sidebar row does not orphan the page", () => {
       Object.values(SECTION_NAV).flatMap(links => links.map(l => l.href.split("?")[0])),
     )
     const folded = [
+      "/dashboard/chat",
       "/dashboard/brief",
       "/dashboard/checkin",
       "/dashboard/symptoms",
@@ -98,5 +104,6 @@ describe("folding a sidebar row does not orphan the page", () => {
     expect(sidebarHrefFor("/dashboard/fasting")).toBe("/dashboard/intake")
     expect(sidebarHrefFor("/dashboard/reminders")).toBe("/dashboard/calendar")
     expect(sidebarHrefFor("/dashboard/checkin")).toBe("/dashboard")
+    expect(sidebarHrefFor("/dashboard/chat")).toBeNull()
   })
 })
