@@ -57,7 +57,7 @@ export const PHASE_GUIDE: Record<Phase, PhaseGuide> = {
       "They are not right for everyone — for example with stomach ulcers, kidney problems, some kinds of asthma, or in pregnancy. A pharmacist can say whether they suit you.",
       "Paracetamol eases some pain but usually helps less with cramps; it is an option when anti-inflammatories are not.",
       "Iron tablets are for a low level a blood test has shown — heavy periods are one of the most common causes of low iron.",
-      "Painkillers logged under Meds show in \"In my body\" with how much is still active.",
+      "Painkillers logged under Meds show on Log → Today with how much is still active.",
     ],
   },
 

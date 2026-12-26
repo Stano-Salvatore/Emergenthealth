@@ -6,7 +6,9 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
-import { Loader2, RefreshCw } from "lucide-react"
+import { HeartPulse, Loader2, Moon, Pill, RefreshCw } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { SubstanceGlyph } from "@/components/crafted/log-icons"
 import { hoursToBedtime } from "@/lib/caffeine"
 import { PHARMA_DISCLAIMER } from "@/lib/supplement-info"
 import { useCaffeine, CaffeineStatusCards, CaffeineLogTools } from "@/app/dashboard/caffeine/page"
@@ -19,9 +21,9 @@ import type { ActiveSubstance } from "@/lib/body-load"
 import type { UnmodeledDose } from "@/lib/body-load-now"
 
 const KIND_COLOR: Record<ActiveSubstance["kind"], string> = {
-  caffeine: "bg-amber-500",
-  alcohol: "bg-violet-500",
-  med: "bg-rose-500",
+  caffeine: "bg-amber-500 log-bar-mind",
+  alcohol: "bg-violet-500 log-bar-heart",
+  med: "bg-rose-500 log-bar-watch",
 }
 
 function clock(iso: string) {
@@ -46,7 +48,13 @@ function progress(s: ActiveSubstance): number {
   return Math.min(100, Math.max(4, (left / total) * 100))
 }
 
-export function BodyLoadTab() {
+export function BodyLoadTab({
+  embedded = false,
+  onGoTo,
+}: {
+  embedded?: boolean
+  onGoTo?: (tab: string) => void
+} = {}) {
   const [substances, setSubstances] = useState<ActiveSubstance[]>([])
   const [unmodeled, setUnmodeled] = useState<UnmodeledDose[]>([])
   const [loading, setLoading] = useState(true)
@@ -101,17 +109,35 @@ export function BodyLoadTab() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-16 text-muted-foreground">
+      <div className={`flex items-center justify-center text-muted-foreground ${embedded ? "py-3" : "py-16"}`}>
         <Loader2 className="h-5 w-5 animate-spin" />
       </div>
     )
   }
 
+  const nothingCirculating = substances.length === 0 && unmodeled.length === 0
+
   return (
     <div className="space-y-4">
+      {embedded && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">In your body right now</p>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => onGoTo?.("intake")}
+              className="text-[11px] text-muted-foreground hover:text-foreground transition-colors">
+              Log a drink
+            </button>
+            <button type="button" onClick={() => onGoTo?.("meds")}
+              className="text-[11px] text-muted-foreground hover:text-foreground transition-colors">
+              Log a dose
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Caffeine status first — the two cards worth glancing at: what's in
           your system now (with its decay curve) and today's total. */}
-      {!caf.loading && <CaffeineStatusCards data={caf.data} />}
+      {!caf.loading && <CaffeineStatusCards data={caf.data} showDailyTotal={!embedded} />}
 
       {/* Alcohol gets the same treatment directly underneath, on the same 12h
           axis, so the two are comparable at a glance — and so the difference
@@ -126,6 +152,7 @@ export function BodyLoadTab() {
         />
       )}
 
+      {!(embedded && nothingCirculating) && (
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
           {substances.length === 0
@@ -141,6 +168,7 @@ export function BodyLoadTab() {
           <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} /> Refresh
         </button>
       </div>
+      )}
 
       {/* A dose the app has no half-life for may well still be working. Left
           out, the screen said "Clear right now" an hour after a sleeping pill. */}
@@ -149,7 +177,7 @@ export function BodyLoadTab() {
           <CardContent className="pt-3 pb-3 space-y-1">
             {unmodeled.map(u => (
               <p key={u.name} className="text-sm">
-                <span className="mr-1.5">💊</span>{u.name}
+                <span className="mr-1.5 inline-flex align-[-2px]"><CraftedGlyph icon={Pill} emoji="💊" className="h-3.5 w-3.5" /></span>{u.name}
                 <span className="text-xs text-muted-foreground">, taken {clock(u.takenAt)} ({agoLabel(u.takenAt)}), no half-life on file</span>
               </p>
             ))}
@@ -160,16 +188,27 @@ export function BodyLoadTab() {
         </Card>
       )}
 
-      {substances.length === 0 && unmodeled.length === 0 ? (
+      {nothingCirculating ? (
+        embedded ? (
+          <div className="rounded-xl border border-border/60 bg-secondary/20 px-3.5 py-2.5 flex items-center gap-2">
+            <CraftedGlyph icon={HeartPulse} emoji="🫀" className="h-4 w-4 shrink-0" emojiClassName="text-base" />
+            <p className="text-xs text-muted-foreground">
+              Clear right now — log a coffee, drink, or dose to track how long it stays
+            </p>
+          </div>
+        ) : (
         <Card className="border-dashed">
           <CardContent className="pt-8 pb-8 text-center space-y-2">
-            <p className="text-4xl">🫀</p>
+            <p className="flex justify-center">
+              <CraftedGlyph icon={HeartPulse} emoji="🫀" className="h-10 w-10" emojiClassName="text-4xl" />
+            </p>
             <p className="text-sm text-muted-foreground">Clear right now.</p>
             <p className="text-xs text-muted-foreground/60">
               Log a coffee, a drink or a dose and it&apos;ll appear here with how long it stays.
             </p>
           </CardContent>
         </Card>
+        )
       ) : substances.length > 0 && (
         <div className="space-y-2.5">
           {substances.map(s => (
@@ -177,9 +216,9 @@ export function BodyLoadTab() {
               <CardContent className="pt-3 pb-3">
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="text-sm font-semibold">
-                    <span className="mr-1.5">{s.emoji}</span>{s.name}
+                    <span className="mr-1.5 inline-flex align-[-2px]"><SubstanceGlyph kind={s.kind} emoji={s.emoji} /></span>{s.name}
                   </p>
-                  <p className="text-sm font-black">
+                  <p className="text-sm font-black tabular-nums log-ink">
                     {s.unit === "%"
                       ? s.amount > 100 ? `≈${(s.amount / 100).toFixed(1)} doses` : `${s.amount}%`
                       : s.unit === "g" ? `${s.amount} drinks` : `${s.amount} mg`}
@@ -187,7 +226,7 @@ export function BodyLoadTab() {
                   </p>
                 </div>
 
-                <div className="h-1.5 bg-secondary rounded-full overflow-hidden mt-2">
+                <div className="h-1.5 bg-secondary rounded-full overflow-hidden mt-2 log-bar-track">
                   <div
                     className={`h-full rounded-full transition-all ${KIND_COLOR[s.kind]}`}
                     style={{ width: `${progress(s)}%` }}
@@ -235,7 +274,9 @@ export function BodyLoadTab() {
                 const width = Math.min(100, (hoursLeft / 24) * 100)
                 return (
                   <div key={`bar:${s.kind}:${s.name}`} className="flex items-center gap-2">
-                    <span className="w-6 text-xs shrink-0" aria-hidden>{s.emoji}</span>
+                    <span className="w-6 text-xs shrink-0 inline-flex justify-center" aria-hidden>
+                      <SubstanceGlyph kind={s.kind} emoji={s.emoji} className="h-3.5 w-3.5" emojiClassName="text-xs" />
+                    </span>
                     <div className="flex-1 h-4 rounded bg-secondary/60 relative overflow-hidden">
                       <div
                         className={`h-full rounded ${KIND_COLOR[s.kind]} opacity-80`}
@@ -258,7 +299,9 @@ export function BodyLoadTab() {
                   style={{ left: `${(bedH / 24) * 100}%` }}
                 >
                   <div className="w-px h-2 bg-muted-foreground/40" />
-                  <span className="text-[9px] text-muted-foreground/70 whitespace-nowrap">🌙 {bedLabel}</span>
+                  <span className="text-[9px] text-muted-foreground/70 whitespace-nowrap inline-flex items-center gap-0.5">
+                    <CraftedGlyph icon={Moon} emoji="🌙" className="h-2.5 w-2.5" /> {bedLabel}
+                  </span>
                 </div>
               )}
             </div>
@@ -271,16 +314,19 @@ export function BodyLoadTab() {
 
       {atBedtime.length > 0 && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3.5 py-2.5">
-          <p className="text-xs text-amber-400">
-            🌙 Still with you at {bedLabel}: {atBedtime.map(s => s.name).join(", ")}
+          <p className="text-xs text-amber-400 log-watch">
+            <span className="inline-flex items-center gap-1">
+              <CraftedGlyph icon={Moon} emoji="🌙" className="h-3 w-3" />
+              Still with you at {bedLabel}: {atBedtime.map(s => s.name).join(", ")}
+            </span>
             {atBedtime.length > 1 && " — sedating substances stack, and so do their effects on sleep stages"}
           </p>
         </div>
       )}
 
-      {/* Caffeine logging — compound quick-add and today's log, below the
-          status the tab is really for. */}
-      {!caf.loading && (
+      {/* Caffeine logging stays on Intake. Today only glances at what is
+          still circulating, with links to the tabs that record a drink or dose. */}
+      {!embedded && !caf.loading && (
         <CaffeineLogTools
           data={caf.data}
           adding={caf.adding}
@@ -290,10 +336,12 @@ export function BodyLoadTab() {
         />
       )}
 
+      {!(embedded && nothingCirculating) && (
       <p className="text-[10px] text-muted-foreground/50">
         Population-average models applied to one body — useful for planning, not measurement.
         Alcohol here is an estimate of what&apos;s left to process, never a fitness-to-drive check. {PHARMA_DISCLAIMER}
       </p>
+      )}
     </div>
   )
 }

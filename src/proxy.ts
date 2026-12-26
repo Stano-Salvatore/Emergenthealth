@@ -16,8 +16,9 @@ import { isRouteEnabled } from "@/lib/features"
 // just the body. It stands on its own route now.
 const MERGED_ROUTES: Record<string, string> = {
   "/dashboard/medications": "/dashboard/intake?tab=meds",
-  // Caffeine's own tab was folded into "In my body", which now leads with it.
-  "/dashboard/caffeine":    "/dashboard/intake?tab=body",
+  // Caffeine and "In my body" now live on Log → Today.
+  "/dashboard/caffeine":    "/dashboard/intake",
+  "/dashboard/in-my-body":  "/dashboard/intake",
   "/dashboard/weight":      "/dashboard/health?tab=body",
   "/dashboard/body":        "/dashboard/health?tab=body",
   "/dashboard/labs":        "/dashboard/health?tab=labs",
@@ -32,7 +33,9 @@ const MERGED_ROUTES: Record<string, string> = {
 const RETIRED_TABS: { path: string; tab: string; to: string }[] = [
   { path: "/dashboard/health", tab: "correlations", to: "/dashboard/insights" },
   { path: "/dashboard/health", tab: "weight",       to: "/dashboard/health?tab=body" },
-  { path: "/dashboard/intake", tab: "caffeine",     to: "/dashboard/intake?tab=body" },
+  { path: "/dashboard/intake", tab: "caffeine",     to: "/dashboard/intake" },
+  { path: "/dashboard/intake", tab: "body",         to: "/dashboard/intake" },
+  { path: "/dashboard/intake", tab: "in-my-body",   to: "/dashboard/intake" },
 ]
 
 // Held-back V3 features redirect to the dashboard until they launch (see lib/features.ts).

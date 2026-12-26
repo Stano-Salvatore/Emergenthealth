@@ -4,14 +4,15 @@ import { useCallback, useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Trash2 } from "lucide-react"
+import { Coffee, Dna, Hourglass, Trash2 } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { CompoundGlyph } from "@/components/crafted/log-icons"
 import { format } from "date-fns"
 
 import { COMPOUNDS, COMPOUND_LABELS, LIMIT_MG, decayed, hoursToBedtime } from "@/lib/caffeine"
 import { cutoffHoursBeforeBed } from "@/lib/caffeine-personal"
 
-// Caffeine's own tab is gone: "In my body" hosts these pieces now, with its
-// circulating list slotted between the status cards and the logging tools.
+// Caffeine's own tab is gone: Log → Today hosts the circulating pieces now.
 // The state lives in one hook so an add or delete updates every piece at once,
 // wherever the host page chose to put them.
 
@@ -136,13 +137,13 @@ function ActiveNowCard({ activeMg, halfLifeH, personal, bedtime, bedtimeMin, las
   return (
     <Card className="rounded-2xl border border-border bg-card">
       <CardContent className="pt-4 pb-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
+        <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
+          <div className="min-w-0">
             <p className="text-xs text-muted-foreground">In your system now</p>
-            <p className="text-2xl font-black mt-0.5">
+            <p className="text-2xl font-black tabular-nums log-ink mt-0.5">
               {activeMg} <span className="text-sm font-semibold text-muted-foreground">mg</span>
             </p>
-            <p className={`text-xs mt-1 ${atBed > 50 ? "text-amber-400" : "text-muted-foreground"}`}>
+            <p className={`text-xs mt-1 ${atBed > 50 ? "text-amber-400 log-watch" : "text-muted-foreground"}`}>
               ≈{atBed} mg at {bedLabel} {atBed > 50 ? "— may affect sleep" : "— sleep-safe"}
             </p>
             {clearAt && (
@@ -152,12 +153,15 @@ function ActiveNowCard({ activeMg, halfLifeH, personal, bedtime, bedtimeMin, las
             )}
             {lastCoffeeBy && (
               <p className="text-[11px] font-semibold text-primary mt-1">
-                ☕ Last coffee by {lastCoffeeBy}
+                <span className="inline-flex items-center gap-1">
+                  <CraftedGlyph icon={Coffee} emoji="☕" className="h-3 w-3" />
+                  Last coffee by {lastCoffeeBy}
+                </span>
                 <span className="font-normal text-muted-foreground/70"> — to be clear by your usual {bedLabel}</span>
               </p>
             )}
           </div>
-          <div className="flex-1 max-w-[220px] pt-1">
+          <div className="w-full sm:flex-1 sm:max-w-[220px] pt-1">
             <svg viewBox="0 0 100 32" className="w-full h-12" preserveAspectRatio="none">
               <polyline points={points} fill="none" stroke="currentColor"
                 className="text-primary" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
@@ -177,7 +181,9 @@ function ActiveNowCard({ activeMg, halfLifeH, personal, bedtime, bedtimeMin, las
         {/* Whose half-life this curve is drawn with */}
         {personal && (
           <p className="text-[10px] text-muted-foreground/70 mt-2 pt-2 border-t border-border/50">
-            {personal.usedDefault ? "⏱️ " : "🧬 "}
+            <span className="inline-flex align-[-2px] mr-1">
+              <CraftedGlyph icon={personal.usedDefault ? Hourglass : Dna} emoji={personal.usedDefault ? "⏱️" : "🧬"} className="h-3 w-3" />
+            </span>
             {personal.usedDefault
               ? personal.summary
               : <>Your own caffeine half-life: <span className="text-primary font-semibold">{personal.summary}</span>
@@ -192,7 +198,7 @@ function ActiveNowCard({ activeMg, halfLifeH, personal, bedtime, bedtimeMin, las
 }
 
 /** The two status cards: what's active now (with decay curve) and today's total. */
-export function CaffeineStatusCards({ data }: { data: CaffeineData }) {
+export function CaffeineStatusCards({ data, showDailyTotal = true }: { data: CaffeineData; showDailyTotal?: boolean }) {
   const limit = data.limitMg > 0 ? data.limitMg : LIMIT_MG
   const pct = Math.min((data.totalMg / limit) * 100, 100)
   const barColor = progressColor(data.totalMg, limit)
@@ -204,15 +210,17 @@ export function CaffeineStatusCards({ data }: { data: CaffeineData }) {
           bedtime={data.bedtime} bedtimeMin={data.bedtimeMin} lastCoffeeBy={data.lastCoffeeBy} />
       )}
 
-      <Card className="rounded-2xl border border-border bg-card">
+      {showDailyTotal && <Card className="rounded-2xl border border-border bg-card">
         <CardContent className="pt-4 pb-4 space-y-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Today&apos;s intake</span>
-            <span className="font-semibold text-foreground">{data.totalMg} / {limit} mg</span>
+            <span className="font-semibold text-foreground tabular-nums">{data.totalMg} / {limit} mg</span>
           </div>
-          <div className="h-3 bg-secondary rounded-full overflow-hidden">
+          <div className="h-3 bg-secondary rounded-full overflow-hidden log-bar-track">
             <div
-              className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+              className={`h-full rounded-full transition-all duration-500 ${barColor} ${
+                data.totalMg < limit * 0.5 ? "log-bar-good" : data.totalMg <= limit * 0.875 ? "log-bar-watch" : "log-bar-off"
+              }`}
               style={{ width: `${pct}%` }}
             />
           </div>
@@ -223,7 +231,7 @@ export function CaffeineStatusCards({ data }: { data: CaffeineData }) {
             <span>{limit} mg</span>
           </div>
         </CardContent>
-      </Card>
+      </Card>}
     </>
   )
 }
@@ -257,7 +265,7 @@ export function CaffeineLogTools({ data, adding, deleting, onAdd, onDelete }: {
                   adding === key ? "opacity-60" : ""
                 }`}
               >
-                <span className="text-lg">{info.emoji}</span>
+                <CompoundGlyph compound={key} emoji={info.emoji} className="h-5 w-5" emojiClassName="text-lg" />
                 <span className="text-xs font-medium leading-tight text-center">{info.label}</span>
                 <span className="text-[10px] text-muted-foreground">{info.mg} mg</span>
               </Button>
@@ -285,7 +293,9 @@ export function CaffeineLogTools({ data, adding, deleting, onAdd, onDelete }: {
                   key={log.id}
                   className="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-border/50 bg-secondary/20 text-sm"
                 >
-                  <span className="text-base shrink-0">{info?.emoji ?? "☕"}</span>
+                  <span className="shrink-0">
+                    <CompoundGlyph compound={log.compound} emoji={info?.emoji ?? "☕"} className="h-4 w-4" emojiClassName="text-base" />
+                  </span>
                   <span className="flex-1 font-medium">
                     {info?.label ?? log.compound}
                     {isAutoEntry(log.id) && (
@@ -295,7 +305,7 @@ export function CaffeineLogTools({ data, adding, deleting, onAdd, onDelete }: {
                     )}
                   </span>
                   <Badge variant="secondary" className="text-xs shrink-0">
-                    {log.caffeineMg} mg
+                    <span className="tabular-nums">{log.caffeineMg} mg</span>
                   </Badge>
                   <span className="text-xs text-muted-foreground shrink-0">
                     {format(new Date(log.loggedAt), "HH:mm")}
@@ -319,7 +329,7 @@ export function CaffeineLogTools({ data, adding, deleting, onAdd, onDelete }: {
 }
 
 // The standalone route. Unreachable in normal navigation — the proxy folds
-// /dashboard/caffeine into the intake page's "In my body" tab — but kept
+// /dashboard/caffeine into Log → Today — but kept
 // working so nothing that renders it directly ever meets a broken page.
 export default function CaffeinePage() {
   const caf = useCaffeine()
@@ -336,7 +346,8 @@ export default function CaffeinePage() {
     <div className="space-y-6 max-w-2xl mx-auto">
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
-          ☕ Caffeine
+          <CraftedGlyph icon={Coffee} emoji="☕" className="h-6 w-6" emojiClassName="text-2xl" />
+          Caffeine
         </h1>
         <p className="text-muted-foreground text-sm mt-0.5">Track your daily caffeine intake by compound</p>
       </div>

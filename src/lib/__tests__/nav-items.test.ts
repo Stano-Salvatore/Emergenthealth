@@ -97,6 +97,11 @@ describe("folding a sidebar row does not orphan the page", () => {
     }
   })
 
+  it("keeps In my body off the Log tab bar now that Today holds it", () => {
+    expect(SECTION_NAV.log.map(l => l.label)).toEqual(["Today", "Meds", "Intake", "Food", "Fasting"])
+    expect(SECTION_NAV.log.map(l => l.href)).not.toContain("/dashboard/intake?tab=body")
+  })
+
   it("keeps Weight off the Health tab bar now that Body holds it", () => {
     expect(SECTION_NAV.health.map(l => l.href)).not.toContain("/dashboard/health?tab=weight")
     expect(SECTION_NAV.health.map(l => l.label)).not.toContain("Weight")

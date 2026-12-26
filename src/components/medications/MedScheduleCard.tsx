@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
 import { resyncNotifications } from "@/lib/native/notifications"
-import { Plus, Trash2, Bell, BellOff, X } from "lucide-react"
+import { Plus, Trash2, Bell, BellOff, X, Calendar } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { parseDose } from "@/lib/dose"
 
 function scheduledDose(dose: string | null): { doseAmount?: number; doseUnit?: string } {
@@ -265,8 +266,9 @@ export function MedScheduleCard({ onDoseLogged }: { onDoseLogged?: () => void })
     <Card className="border-violet-500/20 bg-violet-500/5">
       <CardContent className="pt-3 pb-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold">
-            📅 Today&apos;s plan
+          <p className="text-xs font-semibold inline-flex items-center gap-1.5">
+            <CraftedGlyph icon={Calendar} emoji="📅" className="h-3.5 w-3.5" />
+            Today&apos;s plan
             {items.length > 0 && (
               <span className="ml-1.5 font-normal text-muted-foreground">
                 {todaysOutstanding === 0 ? "all done" : `${todaysOutstanding} left`}

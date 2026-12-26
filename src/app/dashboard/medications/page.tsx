@@ -2,7 +2,9 @@
 
 import { useEffect, useState, useCallback } from "react"
 import { Card, CardContent } from "@/components/ui/card"
-import { RefreshCw, Search, Pencil, CalendarDays, Tag, X } from "lucide-react"
+import { RefreshCw, Search, Pencil, CalendarDays, Tag, X, Pill, Zap, Clock, Hourglass, AlertTriangle } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { MedCategoryGlyph } from "@/components/crafted/log-icons"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { formatDose, parseDose, parseDoseEdit } from "@/lib/dose"
@@ -296,7 +298,7 @@ function TypeCard({
             "h-9 w-9 rounded-full flex items-center justify-center shrink-0 border text-lg leading-none",
             CATEGORY_BG[group.category] ?? "bg-primary/10 text-primary border-primary/20"
           )}>
-            {group.emoji}
+            <MedCategoryGlyph category={group.category} emoji={group.emoji} className="h-4 w-4" emojiClassName="text-lg leading-none" />
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
@@ -320,7 +322,12 @@ function TypeCard({
             <p className="text-xs text-muted-foreground mt-0.5">
               {group.entries.length} {group.entries.length === 1 ? "entry" : "entries"}
               {lastSeen && ` · last ${format(new Date(lastSeen + "T12:00:00"), "MMM d")}`}
-              {group.uuids.length > 1 && ` · ${group.uuids.length} Oura tags merged`}
+              {group.uuids.length > 1 && (
+                <>
+                  <span className="original-only">{` · ${group.uuids.length} Oura tags merged`}</span>
+                  <span className="crafted-only inline">{` · ${group.uuids.length} synced tags merged`}</span>
+                </>
+              )}
             </p>
             {group.variants.length > 0 && (
               <p className="text-[10px] text-muted-foreground/60 mt-0.5 truncate">
@@ -340,13 +347,25 @@ function TypeCard({
         {info && (
           <div className="mt-2 ml-12 rounded-lg bg-secondary/40 border border-border/50 px-2.5 py-2 space-y-1">
             {activePct != null && activePct >= 3 && (
-              <p className="text-[11px] text-emerald-400">
-                ⚡ ≈{activePct}% of the last dose still circulating (taken {hoursAgo}h ago, half-life ≈{info.halfLifeH}h)
+              <p className="text-[11px] text-emerald-400 log-good inline-flex items-start gap-1">
+                <CraftedGlyph icon={Zap} emoji="⚡" className="h-3 w-3 mt-0.5 shrink-0" />
+                ≈{activePct}% of the last dose still circulating (taken {hoursAgo}h ago, half-life ≈{info.halfLifeH}h)
               </p>
             )}
-            <p className="text-[11px] text-muted-foreground">⏳ {info.duration}</p>
-            <p className="text-[11px] text-muted-foreground">🕐 {info.timing}</p>
-            {info.caution && <p className="text-[11px] text-amber-400/80">⚠️ {info.caution}</p>}
+            <p className="text-[11px] text-muted-foreground inline-flex items-start gap-1">
+              <CraftedGlyph icon={Hourglass} emoji="⏳" className="h-3 w-3 mt-0.5 shrink-0" />
+              {info.duration}
+            </p>
+            <p className="text-[11px] text-muted-foreground inline-flex items-start gap-1">
+              <CraftedGlyph icon={Clock} emoji="🕐" className="h-3 w-3 mt-0.5 shrink-0" />
+              {info.timing}
+            </p>
+            {info.caution && (
+              <p className="text-[11px] text-amber-400/80 log-watch inline-flex items-start gap-1">
+                <CraftedGlyph icon={AlertTriangle} emoji="⚠️" className="h-3 w-3 mt-0.5 shrink-0" />
+                {info.caution}
+              </p>
+            )}
           </div>
         )}
 
@@ -546,12 +565,14 @@ export default function MedicationsPage() {
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <span className="text-2xl">💊</span>
-            Tag Log
+          <h1 className="text-2xl font-semibold flex items-center gap-2">
+            <CraftedGlyph icon={Pill} emoji="💊" className="h-6 w-6" emojiClassName="text-2xl" />
+            <span className="original-only">Tag Log</span>
+            <span className="crafted-only inline">Medications</span>
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">
-            Medications, vitamins &amp; drinks logged via Oura Ring tags
+            <span className="original-only">Medications, vitamins &amp; drinks logged via Oura Ring tags</span>
+            <span className="crafted-only inline">Medications, vitamins, and drinks</span>
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -593,7 +614,7 @@ export default function MedicationsPage() {
                     : "bg-secondary/50 text-muted-foreground border-border hover:text-foreground hover:border-primary/30"
                 )}
               >
-                <span className="text-base leading-none">{cat.emoji}</span>
+                <MedCategoryGlyph category={cat.id} emoji={cat.emoji} />
                 {cat.label}
                 {count > 0 && (
                   <span className={cn(
@@ -643,7 +664,10 @@ export default function MedicationsPage() {
               intrinsic width and will not shrink — squeezed the label to one
               word per line at phone width: "Log / a / dose". */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <p className="text-xs font-semibold whitespace-nowrap">💊 Log a dose</p>
+            <p className="text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5">
+              <CraftedGlyph icon={Pill} emoji="💊" className="h-3.5 w-3.5" />
+              Log a dose
+            </p>
             <div className="flex items-center gap-1 flex-wrap justify-end">
               {[[0, "now"], [30, "30m ago"], [60, "1h ago"], [180, "3h ago"]].map(([mins, label]) => (
                 <button
@@ -745,7 +769,7 @@ export default function MedicationsPage() {
           <CardContent className="pt-3 pb-3">
             <p className="text-xs text-amber-400">
               <span className="font-semibold">{unnamedTypeCount} unnamed tag {unnamedTypeCount === 1 ? "type" : "types"}</span>
-              {" "}— tap ✏️ on any entry to name it. Naming one renames all entries of that type.
+              {" "}— tap the pencil on any entry to name it. Naming one renames all entries of that type.
             </p>
           </CardContent>
         </Card>
@@ -764,10 +788,13 @@ export default function MedicationsPage() {
       {!error && items.length === 0 && !loading && (
         <Card className="border-dashed">
           <CardContent className="pt-8 pb-8 text-center space-y-2">
-            <p className="text-4xl">💊</p>
+            <p className="flex justify-center">
+              <CraftedGlyph icon={Pill} emoji="💊" className="h-10 w-10" emojiClassName="text-4xl" />
+            </p>
             <p className="text-sm text-muted-foreground">No tags found yet.</p>
             <p className="text-xs text-muted-foreground/60">
-              Log tags in your Oura app (e.g. &quot;Vitamin D&quot;, &quot;Coffee&quot;), then click Sync above.
+              <span className="original-only">Log tags in your Oura app (e.g. &quot;Vitamin D&quot;, &quot;Coffee&quot;), then click Sync above.</span>
+              <span className="crafted-only inline">Log a dose above, or sync tags from a connected device (e.g. &quot;Vitamin D&quot;, &quot;Coffee&quot;).</span>
             </p>
           </CardContent>
         </Card>
@@ -824,7 +851,7 @@ export default function MedicationsPage() {
                     <div key={cat}>
                       {!activeCategory && (
                         <p className="text-xs font-medium text-muted-foreground/50 mb-1.5 flex items-center gap-1.5 pl-1">
-                          <span>{CATEGORIES.find(c => c.id === cat)?.emoji}</span>
+                          <MedCategoryGlyph category={cat} emoji={CATEGORIES.find(c => c.id === cat)?.emoji ?? "🏷️"} />
                           {cat}
                         </p>
                       )}
@@ -836,7 +863,7 @@ export default function MedicationsPage() {
                                 "mt-0.5 h-8 w-8 rounded-full flex items-center justify-center shrink-0 border text-lg leading-none",
                                 CATEGORY_BG[item.category] ?? "bg-primary/10 text-primary border-primary/20"
                               )}>
-                                {item.emoji}
+                                <MedCategoryGlyph category={item.category} emoji={item.emoji} className="h-4 w-4" emojiClassName="text-lg leading-none" />
                               </div>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
@@ -889,7 +916,7 @@ export default function MedicationsPage() {
             <div>
               <h3 className="font-semibold text-base">Name this tag type</h3>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Renames all entries across all days{renaming.uuids.length > 1 ? ` (${renaming.uuids.length} merged Oura tag types)` : ""}.
+                Renames all entries across all days{renaming.uuids.length > 1 ? ` (${renaming.uuids.length} merged tag types)` : ""}.
               </p>
             </div>
             <input

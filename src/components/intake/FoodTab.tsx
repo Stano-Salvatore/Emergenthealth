@@ -8,7 +8,10 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { format } from "date-fns"
-import { Camera, Loader2, Pencil, Plus, ScanLine, Sparkles, Trash2, UtensilsCrossed, X } from "lucide-react"
+import { Beef, BookOpen, Camera, Coffee, CupSoda, Droplets, Flame, Loader2, MapPin, Pencil, Pill, Plus, ScanLine, Sparkles, Sprout, Trash2, UtensilsCrossed, Wheat, X } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { MealGlyph } from "@/components/crafted/log-icons"
+import type { LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { capturePhoto, downscaleDataUrl } from "@/lib/native/camera"
 import { barcodeSupported, detectBarcode } from "@/lib/barcode"
@@ -469,10 +472,10 @@ export function FoodTab({ date, isToday, onSaved }: { date: string; isToday: boo
     <div className="space-y-5">
       {/* day summary */}
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-        <MacroCard label="Calories" value={`${totals.calories}`} unit="kcal" color="text-orange-400" emoji="🔥" />
-        <MacroCard label="Protein" value={totals.proteinG.toFixed(0)} unit="g" color="text-rose-400" emoji="🥩" />
-        <MacroCard label="Carbs" value={totals.carbsG.toFixed(0)} unit="g" color="text-amber-400" emoji="🍞" />
-        <MacroCard label="Fat" value={totals.fatG.toFixed(0)} unit="g" color="text-yellow-400" emoji="🧈" />
+        <MacroCard label="Calories" value={`${totals.calories}`} unit="kcal" color="text-orange-400" emoji="🔥" icon={Flame} />
+        <MacroCard label="Protein" value={totals.proteinG.toFixed(0)} unit="g" color="text-rose-400" emoji="🥩" icon={Beef} />
+        <MacroCard label="Carbs" value={totals.carbsG.toFixed(0)} unit="g" color="text-amber-400" emoji="🍞" icon={Wheat} />
+        <MacroCard label="Fat" value={totals.fatG.toFixed(0)} unit="g" color="text-yellow-400" emoji="🧈" icon={Droplets} />
       </div>
 
       {/* Micronutrients were extracted from every meal and never added up —
@@ -487,19 +490,28 @@ export function FoodTab({ date, isToday, onSaved }: { date: string; isToday: boo
           </p>
           <div className="flex flex-wrap gap-1.5">
             {microChips.map(m => (
-              <span key={m.name} className="px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-[11px] text-emerald-400">
-                {m.name} ≈{Math.round(m.dailyPct)}%{isSupplemented(m.name) && <span title="Also taken as a supplement (Oura)"> + 💊</span>}
+              <span key={m.name} className="log-micro-pill px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-[11px] text-emerald-400 tabular-nums">
+                {m.name} ≈{Math.round(m.dailyPct)}%{isSupplemented(m.name) && (
+                  <span title="Also taken as a supplement" className="inline-flex items-center gap-0.5">
+                    {" + "}
+                    <CraftedGlyph icon={Pill} emoji="💊" className="h-3 w-3" />
+                  </span>
+                )}
               </span>
             ))}
             {supplementOnly.map(s => (
-              <span key={s} title="Supplement logged via Oura"
-                className="px-2 py-0.5 rounded-full border border-violet-500/30 bg-violet-500/10 text-[11px] text-violet-400">
-                💊 {s}
+              <span key={s} title="Supplement logged via a synced tag"
+                className="log-supp-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-violet-500/30 bg-violet-500/10 text-[11px] text-violet-400">
+                <CraftedGlyph icon={Pill} emoji="💊" className="h-3 w-3" /> {s}
               </span>
             ))}
           </div>
           {supplements.length > 0 && (
-            <p className="text-[10px] text-muted-foreground mt-1.5">💊 = logged as a supplement in the Oura app</p>
+            <p className="text-[10px] text-muted-foreground mt-1.5 inline-flex items-center gap-1">
+              <CraftedGlyph icon={Pill} emoji="💊" className="h-3 w-3" />
+              <span className="original-only">= logged as a supplement in the Oura app</span>
+              <span className="crafted-only inline">= logged as a supplement</span>
+            </p>
           )}
         </div>
       )}
@@ -523,7 +535,7 @@ export function FoodTab({ date, isToday, onSaved }: { date: string; isToday: boo
 
       {error && (
         <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5">
-          <span className="text-base shrink-0">📷</span>
+          <CraftedGlyph icon={Camera} emoji="📷" className="h-4 w-4" emojiClassName="text-base shrink-0" />
           <p className="flex-1 text-xs text-amber-400">{error}</p>
           <button onClick={() => setError(null)} aria-label="Dismiss"
             className="p-1 rounded-md text-amber-400/60 hover:text-amber-400 transition-colors shrink-0">
@@ -554,7 +566,7 @@ export function FoodTab({ date, isToday, onSaved }: { date: string; isToday: boo
                           ? "border-primary bg-primary/10 text-foreground font-medium"
                           : "border-border text-muted-foreground hover:text-foreground"
                       )}>
-                      <span>{m.emoji}</span>{m.label}
+                      <MealGlyph mealType={m.key} emoji={m.emoji} className="h-3.5 w-3.5" emojiClassName="" />{m.label}
                     </button>
                   ))}
                 </div>
@@ -567,29 +579,35 @@ export function FoodTab({ date, isToday, onSaved }: { date: string; isToday: boo
                 {draft.analysis.items.map((it, i) => (
                   <div key={i} className="flex items-baseline gap-2 px-3 py-1.5 text-xs">
                     <span className="flex-1 min-w-0 truncate">
-                      {it.kind === "drink" && <span className="mr-1" title="Also logged as a drink">🥤</span>}
+                      {it.kind === "drink" && <span className="mr-1 inline-flex align-[-2px]" title="Also logged as a drink"><CraftedGlyph icon={CupSoda} emoji="🥤" className="h-3 w-3" /></span>}
                       {it.name}
                       <span className="ml-1.5 cursor-help" title={it.source === "db" ? `USDA database: ${it.dbName}` : "Estimated by Emergy"}>
-                        {it.source === "db" ? "📖" : "≈"}
+                        {it.source === "db" ? <CraftedGlyph icon={BookOpen} emoji="📖" className="h-3 w-3" /> : "≈"}
                       </span>
                     </span>
                     <span className="text-muted-foreground shrink-0">{it.portion}</span>
-                    <span className="font-medium text-orange-400 shrink-0 w-14 text-right">{it.calories} kcal</span>
+                    <span className="font-medium text-orange-400 log-ink shrink-0 w-14 text-right tabular-nums">{it.calories} kcal</span>
                   </div>
                 ))}
               </div>
             )}
             {draft.analysis && draft.analysis.items.length > 0 && (
               <p className="text-[10px] text-muted-foreground">
-                📖 = USDA database values for the estimated portion · ≈ = Emergy&apos;s estimate
+                <span className="inline-flex items-center gap-1">
+                  <CraftedGlyph icon={BookOpen} emoji="📖" className="h-3 w-3" />
+                  = USDA database values for the estimated portion · ≈ = Emergy&apos;s estimate
+                </span>
               </p>
             )}
             {draft.analysis?.items.some(it => it.kind === "drink") && (
-              <p className="text-[10px] text-muted-foreground">🥤 Drinks are also added to your drinks tracker (volume &amp; caffeine).</p>
+              <p className="text-[10px] text-muted-foreground inline-flex items-center gap-1">
+                <CraftedGlyph icon={CupSoda} emoji="🥤" className="h-3 w-3" />
+                Drinks are also added to your drinks tracker (volume &amp; caffeine).
+              </p>
             )}
             {draftCaffeineMg > 0 && (
               <div className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2">
-                <span className="text-sm shrink-0">☕</span>
+                <CraftedGlyph icon={Coffee} emoji="☕" className="h-3.5 w-3.5" emojiClassName="text-sm shrink-0" />
                 <p className="text-[11px] text-amber-400">
                   Adds ≈{draftCaffeineMg} mg caffeine
                   {draftCaffeineAtBed > 5
@@ -632,7 +650,7 @@ export function FoodTab({ date, isToday, onSaved }: { date: string; isToday: boo
                 <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">Vitamins &amp; minerals (est.)</p>
                 <div className="flex flex-wrap gap-1.5">
                   {draft.analysis.micros.map((m, i) => (
-                    <span key={i} className="px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-400">
+                    <span key={i} className="log-micro-pill px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-400 tabular-nums">
                       {m.name} {m.dailyPct > 0 ? `${m.dailyPct}%` : `${m.amount}${m.unit}`}
                     </span>
                   ))}
@@ -641,7 +659,10 @@ export function FoodTab({ date, isToday, onSaved }: { date: string; isToday: boo
             )}
 
             {draft.analysis?.healthNote && (
-              <p className="text-xs text-muted-foreground italic">🌱 {draft.analysis.healthNote}</p>
+              <p className="text-xs text-muted-foreground italic inline-flex items-start gap-1">
+                <CraftedGlyph icon={Sprout} emoji="🌱" className="h-3.5 w-3.5 mt-0.5" />
+                {draft.analysis.healthNote}
+              </p>
             )}
 
             {/* accuracy tools — only for photo-based drafts */}
@@ -717,7 +738,7 @@ export function FoodTab({ date, isToday, onSaved }: { date: string; isToday: boo
                           ? "border-primary bg-primary/10 text-foreground font-medium"
                           : "border-border text-muted-foreground hover:text-foreground"
                       )}>
-                      <span>{m.emoji}</span>{m.label}
+                      <MealGlyph mealType={m.key} emoji={m.emoji} className="h-3.5 w-3.5" emojiClassName="" />{m.label}
                     </button>
                   ))}
                 </div>
@@ -741,7 +762,7 @@ export function FoodTab({ date, isToday, onSaved }: { date: string; isToday: boo
               </div>
             ) : (
               <div key={log.id}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl border bg-card hover:bg-secondary/30 transition-colors group">
+                className="flex items-start gap-3 px-3 py-2.5 rounded-xl border bg-card hover:bg-secondary/30 transition-colors group min-w-0">
                 {log.photo ? (
                   <button onClick={() => setPhotoView({ src: log.photo!, name: log.name })}
                     aria-label={`View photo of ${log.name}`} className="shrink-0">
@@ -750,28 +771,34 @@ export function FoodTab({ date, isToday, onSaved }: { date: string; isToday: boo
                   </button>
                 ) : (
                   <div className="w-11 h-11 rounded-lg bg-secondary flex items-center justify-center text-lg shrink-0">
-                    {MEAL_EMOJI[log.mealType] ?? "🥡"}
+                    <MealGlyph mealType={log.mealType} emoji={MEAL_EMOJI[log.mealType] ?? "🥡"} className="h-5 w-5" />
                   </div>
                 )}
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{log.name}</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground tabular-nums">
                     ≈{log.calories} kcal
                     {log.proteinG != null && ` · P ${Math.round(log.proteinG)}g`}
                     {log.carbsG != null && ` · C ${Math.round(log.carbsG)}g`}
                     {log.fatG != null && ` · F ${Math.round(log.fatG)}g`}
                   </p>
                   {log.micros && log.micros.length > 0 && (
-                    <p className="text-[10px] text-emerald-400/80 truncate">
-                      {[...log.micros].sort((a, b) => b.dailyPct - a.dailyPct).slice(0, 3)
-                        .map(m => `${m.name} ${m.dailyPct}%`).join(" · ")}
-                    </p>
+                    <div className="mt-0.5 flex flex-wrap gap-1">
+                      {[...log.micros].sort((a, b) => b.dailyPct - a.dailyPct).slice(0, 3).map(m => (
+                        <span key={m.name} className="log-micro-pill max-w-full rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-400/80 tabular-nums break-words">
+                          {m.name} {m.dailyPct}%
+                        </span>
+                      ))}
+                    </div>
                   )}
                   {log.place && (
-                    <p className="text-[10px] text-muted-foreground/70 truncate">📍 {log.place}</p>
+                    <p className="text-[10px] text-muted-foreground/70 break-words inline-flex items-start gap-1">
+                      <CraftedGlyph icon={MapPin} emoji="📍" className="h-3 w-3 mt-0.5 shrink-0" />
+                      {log.place}
+                    </p>
                   )}
                 </div>
-                <span className="text-xs text-muted-foreground shrink-0">
+                <span className="text-xs text-muted-foreground shrink-0 tabular-nums pt-0.5">
                   {format(new Date(log.loggedAt), "HH:mm")}
                 </span>
                 <div className="flex items-center shrink-0">
@@ -817,14 +844,16 @@ export function FoodTab({ date, isToday, onSaved }: { date: string; isToday: boo
   )
 }
 
-function MacroCard({ label, value, unit, color, emoji }: {
-  label: string; value: string; unit: string; color: string; emoji: string
+function MacroCard({ label, value, unit, color, emoji, icon }: {
+  label: string; value: string; unit: string; color: string; emoji: string; icon: LucideIcon
 }) {
   return (
     <Card>
       <CardContent className="pt-4 pb-3 text-center">
-        <p className="text-2xl mb-0.5">{emoji}</p>
-        <p className={`text-xl font-black ${color}`}>{value}<span className="text-xs font-medium text-muted-foreground ml-1">{unit}</span></p>
+        <p className="mb-0.5 flex justify-center">
+          <CraftedGlyph icon={icon} emoji={emoji} className="h-5 w-5" emojiClassName="text-2xl" />
+        </p>
+        <p className={`text-xl font-black tabular-nums log-ink ${color}`}>{value}<span className="text-xs font-medium text-muted-foreground ml-1">{unit}</span></p>
         <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
       </CardContent>
     </Card>
