@@ -44,5 +44,13 @@ export async function POST(req: Request) {
     select: { date: true, weight: true },
   })
 
+  // Mirror onto BodyMeasurement so the Body history and BMI stay in step
+  // with a weigh-in logged from Quick log or the old Weight form.
+  await prisma.bodyMeasurement.upsert({
+    where: { userId_date: { userId, date: dateObj } },
+    create: { userId, date: dateObj, weightKg: weight, source: "manual" },
+    update: { weightKg: weight },
+  }).catch(() => null)
+
   return NextResponse.json({ date: log.date.toISOString().split("T")[0], weight: log.weight })
 }

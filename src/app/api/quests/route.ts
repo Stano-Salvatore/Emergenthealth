@@ -225,7 +225,7 @@ export async function GET() {
       done: false,
       xp: 3,
       type: "weight",
-      link: "/dashboard/weight",
+      link: "/dashboard/health?tab=body",
     })
   }
 

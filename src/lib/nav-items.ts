@@ -94,7 +94,7 @@ export const TAB_ITEMS: NavItem[] = [
   { href: "/dashboard/intake?tab=body",   label: "In my body",       emoji: "☕", section: "Core" },
   { href: "/dashboard/intake?tab=food",   label: "Food",             emoji: "🍽️", section: "Core" },
   { href: "/dashboard/intake?tab=intake", label: "Water",            emoji: "💧", section: "Core" },
-  { href: "/dashboard/health?tab=weight", label: "Weight",           emoji: "⚖️", section: "Core" },
+  { href: "/dashboard/health?tab=body",   label: "Weight",           emoji: "⚖️", section: "Core" },
   { href: "/dashboard/health?tab=body",   label: "Body composition", emoji: "📐", section: "Core" },
   { href: "/dashboard/health?tab=labs",   label: "Blood work",       emoji: "🧪", section: "Core" },
 ]
@@ -119,7 +119,6 @@ export const SECTION_NAV: Record<SectionGroup, SectionLink[]> = {
   ],
   health: [
     { href: "/dashboard/health",            label: "Metrics",       emoji: "❤️" },
-    { href: "/dashboard/health?tab=weight", label: "Weight",        emoji: "⚖️" },
     { href: "/dashboard/health?tab=body",   label: "Body",          emoji: "📏" },
     { href: "/dashboard/health?tab=labs",   label: "Blood work",    emoji: "🧪", feature: "labs" },
     { href: "/dashboard/symptoms",          label: "Symptoms",      emoji: "🩹" },

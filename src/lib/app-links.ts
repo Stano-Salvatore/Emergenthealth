@@ -22,7 +22,7 @@ export const APP_LINKS: AppLink[] = [
   { path: "/dashboard/experiments", label: "Experiments", what: "on/off tests of one change" },
   { path: "/dashboard/health", label: "Health", what: "sleep and vitals history" },
   { path: "/dashboard/health?tab=labs", label: "Labs", what: "blood work and how each marker moved" },
-  { path: "/dashboard/health?tab=weight", label: "Weight", what: "weight and body measurements" },
+  { path: "/dashboard/health?tab=body", label: "Body", what: "weight, measurements, blood pressure and custom metrics" },
   { path: "/dashboard/intake", label: "Log", what: "today's drinks and food" },
   { path: "/dashboard/intake?tab=food", label: "Food", what: "meals and calories" },
   { path: "/dashboard/intake?tab=meds", label: "Medications", what: "schedules, today's doses, tick one off" },
@@ -49,7 +49,8 @@ const ALIASES: Record<string, string> = {
   "/dashboard/medications": "/dashboard/intake?tab=meds",
   "/dashboard/caffeine": "/dashboard/intake?tab=body",
   "/dashboard/labs": "/dashboard/health?tab=labs",
-  "/dashboard/weight": "/dashboard/health?tab=weight",
+  "/dashboard/weight": "/dashboard/health?tab=body",
+  "/dashboard/health?tab=weight": "/dashboard/health?tab=body",
 }
 
 export function linkFor(href: string | null | undefined): AppLink | null {

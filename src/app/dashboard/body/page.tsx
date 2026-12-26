@@ -8,6 +8,10 @@ import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 import { Trash2, ChevronDown, ChevronUp, TrendingUp, TrendingDown, Ruler, HeartPulse, Activity } from "lucide-react"
 import { WeightGoalCard } from "@/components/body/WeightGoalCard"
+import { WeightOverTimeChart, type WeightEntry } from "@/components/body/WeightOverTimeChart"
+import { TableScroll } from "@/components/ui/table-scroll"
+import { isWeightOnlyRow } from "@/lib/body-history"
+import { healthyWeightRange } from "@/lib/targets"
 
 // ─── Blood Pressure ────────────────────────────────────────────────────────────
 
@@ -209,7 +213,7 @@ function BloodPressureSection() {
             <CardTitle className="text-sm">Last {readings.length} reading{readings.length !== 1 ? "s" : ""}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="min-w-0 max-w-full overflow-x-auto">
+            <TableScroll>
               <table className="w-max min-w-full text-xs">
                 <thead>
                   <tr className="text-muted-foreground border-b border-border/40">
@@ -253,7 +257,7 @@ function BloodPressureSection() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           </CardContent>
         </Card>
       )}
@@ -320,15 +324,10 @@ function BmlTrend({ current, prev }: { current: number | null; prev: number | nu
   )
 }
 
-function BodyMeasurementsSection() {
+function BodyMeasurementsSection({ reloadToken = 0 }: { reloadToken?: number }) {
   const [readings, setReadings] = useState<BmlReading[]>([])
   const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [saveMsg, setSaveMsg] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
-  const [form, setForm] = useState({ waistCm: "", chestCm: "", hipsCm: "", neckCm: "", bicepCm: "", bodyFatPct: "", notes: "" })
-
-  const inputCls = "h-9 bg-secondary/50 border-border text-sm focus:ring-primary/50"
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -341,44 +340,7 @@ function BodyMeasurementsSection() {
     }
   }, [])
 
-  useEffect(() => { load() }, [load])
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    const payload: Record<string, number | string> = {}
-    for (const { key } of BML_METRICS) {
-      const raw = form[key as keyof typeof form]
-      const v = parseFloat(raw)
-      if (!isNaN(v)) payload[key] = v
-    }
-    if (form.notes.trim()) payload.notes = form.notes.trim()
-
-    if (Object.keys(payload).filter(k => k !== "notes").length === 0) {
-      setSaveMsg("Enter at least one measurement")
-      setTimeout(() => setSaveMsg(null), 2500)
-      return
-    }
-
-    setSaving(true)
-    setSaveMsg(null)
-    try {
-      const res = await fetch("/api/body-measurements", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      })
-      if (res.ok) {
-        setSaveMsg("Saved")
-        setForm({ waistCm: "", chestCm: "", hipsCm: "", neckCm: "", bicepCm: "", bodyFatPct: "", notes: "" })
-        await load()
-      } else {
-        setSaveMsg("Error saving")
-      }
-    } finally {
-      setSaving(false)
-      setTimeout(() => setSaveMsg(null), 2500)
-    }
-  }
+  useEffect(() => { load() }, [load, reloadToken])
 
   async function handleDelete(id: string) {
     setDeleting(id)
@@ -408,57 +370,9 @@ function BodyMeasurementsSection() {
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Body measurements</p>
-        <p className="text-sm text-muted-foreground mt-0.5">Track waist, chest, hips, neck, bicep, and body fat over time</p>
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Measurement log</p>
+        <p className="text-sm text-muted-foreground mt-0.5">Waist, chest, hips, neck, bicep and body fat from the log form above</p>
       </div>
-
-      {/* Log form */}
-      <Card>
-        <CardHeader className="pb-2 pt-4">
-          <CardTitle className="text-sm">Log measurements</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {BML_METRICS.map(({ key, label, unit }) => (
-                <div key={key} className="space-y-1">
-                  <Label className="text-xs">{label}{unit === "%" ? " (%)" : " (cm)"}</Label>
-                  <Input
-                    type="number"
-                    step="0.1"
-                    placeholder="—"
-                    value={form[key as keyof typeof form]}
-                    onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
-                    className={inputCls}
-                    min={0}
-                    max={key === "bodyFatPct" ? 100 : 300}
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Notes (optional)</Label>
-              <Input
-                type="text"
-                placeholder="Optional notes"
-                value={form.notes}
-                onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
-                className={inputCls}
-              />
-            </div>
-            <div className="flex items-center gap-3">
-              <Button type="submit" disabled={saving} size="sm">
-                {saving ? "Saving…" : "Log measurements"}
-              </Button>
-              {saveMsg && (
-                <span className={cn("text-xs", saveTone(saveMsg))}>
-                  {saveMsg}
-                </span>
-              )}
-            </div>
-          </form>
-        </CardContent>
-      </Card>
 
       {/* Latest reading summary chips */}
       {!loading && latest && chips.length > 0 && (
@@ -482,7 +396,7 @@ function BodyMeasurementsSection() {
             <CardTitle className="text-sm">Last {display10.length} reading{display10.length !== 1 ? "s" : ""}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="min-w-0 max-w-full overflow-x-auto">
+            <TableScroll>
               <table className="w-max min-w-full text-xs">
                 <thead>
                   <tr className="text-muted-foreground border-b border-border/40">
@@ -530,7 +444,7 @@ function BodyMeasurementsSection() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableScroll>
           </CardContent>
         </Card>
       )}
@@ -551,7 +465,7 @@ function BodyMeasurementsSection() {
         <Card>
           <CardContent className="py-8 flex flex-col items-center gap-2 text-muted-foreground">
             <Ruler className="h-8 w-8 opacity-40" />
-            <p className="text-sm">No measurements yet — log your first to track progress over time.</p>
+            <p className="text-sm">No tape measurements yet. Log them with the form above.</p>
           </CardContent>
         </Card>
       )}
@@ -579,6 +493,7 @@ interface Measurement {
 interface ApiResponse {
   measurements: Measurement[]
   heightCm: number | null
+  weightSeries?: WeightEntry[]
 }
 
 function bmiLabel(bmi: number): { label: string; tone: string; dot: string } {
@@ -632,7 +547,7 @@ const METRICS: { key: MetricKey; label: string; unit: string }[] = [
 ]
 
 export default function BodyPage() {
-  const [data, setData] = useState<ApiResponse>({ measurements: [], heightCm: null })
+  const [data, setData] = useState<ApiResponse>({ measurements: [], heightCm: null, weightSeries: [] })
   const [loading, setLoading] = useState(true)
   const [advanced, setAdvanced] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -640,6 +555,8 @@ export default function BodyPage() {
   const [deleting, setDeleting] = useState<string | null>(null)
   const [heightInput, setHeightInput] = useState("")
   const [savingHeight, setSavingHeight] = useState(false)
+  const [weightRange, setWeightRange] = useState(90)
+  const [tapeReload, setTapeReload] = useState(0)
 
   const _td = new Date()
   const today = [_td.getFullYear(), String(_td.getMonth()+1).padStart(2,"0"), String(_td.getDate()).padStart(2,"0")].join("-")
@@ -650,6 +567,7 @@ export default function BodyPage() {
     hipsCm: "",
     chestCm: "",
     neckCm: "",
+    bicepCm: "",
     bodyFatPct: "",
     musclePct: "",
     notes: "",
@@ -659,8 +577,12 @@ export default function BodyPage() {
     setLoading(true)
     try {
       const res = await fetch("/api/body")
-      const json = await res.json()
-      setData(json)
+      const json = await res.json() as ApiResponse
+      setData({
+        measurements: Array.isArray(json.measurements) ? json.measurements : [],
+        heightCm: json.heightCm ?? null,
+        weightSeries: Array.isArray(json.weightSeries) ? json.weightSeries : [],
+      })
     } finally {
       setLoading(false)
     }
@@ -675,26 +597,53 @@ export default function BodyPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    const body: Record<string, unknown> = { date: form.date }
+    const fields: (keyof typeof form)[] = ["weightKg", "waistCm", "hipsCm", "chestCm", "neckCm", "bodyFatPct", "musclePct"]
+    for (const f of fields) {
+      const v = num(form[f] as string)
+      if (v !== undefined) body[f] = v
+    }
+    if (form.notes.trim()) body.notes = form.notes.trim()
+
+    const tape: Record<string, number | string> = {}
+    for (const key of ["waistCm", "chestCm", "hipsCm", "neckCm", "bicepCm", "bodyFatPct"] as const) {
+      const v = num(form[key])
+      if (v !== undefined) tape[key] = v
+    }
+    if (form.notes.trim()) tape.notes = form.notes.trim()
+
+    const hasDaily = Object.keys(body).some(k => k !== "date" && k !== "notes")
+    const hasTape = Object.keys(tape).some(k => k !== "notes")
+    if (!hasDaily && !hasTape) {
+      setSaveMsg("Enter at least one measurement")
+      setTimeout(() => setSaveMsg(null), 2500)
+      return
+    }
+
     setSaving(true)
     setSaveMsg(null)
     try {
-      const body: Record<string, unknown> = { date: form.date }
-      const fields: (keyof typeof form)[] = ["weightKg", "waistCm", "hipsCm", "chestCm", "neckCm", "bodyFatPct", "musclePct"]
-      for (const f of fields) {
-        const v = num(form[f] as string)
-        if (v !== undefined) body[f] = v
+      const writes: Promise<Response>[] = []
+      if (hasDaily || form.notes.trim()) {
+        writes.push(fetch("/api/body", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }))
       }
-      if (form.notes.trim()) body.notes = form.notes.trim()
-
-      const res = await fetch("/api/body", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      })
-      if (res.ok) {
+      if (hasTape) {
+        writes.push(fetch("/api/body-measurements", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(tape),
+        }))
+      }
+      const results = await Promise.all(writes)
+      if (results.every(r => r.ok)) {
         setSaveMsg("Saved")
-        setForm(f => ({ ...f, weightKg: "", waistCm: "", hipsCm: "", chestCm: "", neckCm: "", bodyFatPct: "", musclePct: "", notes: "" }))
+        setForm(f => ({ ...f, weightKg: "", waistCm: "", hipsCm: "", chestCm: "", neckCm: "", bicepCm: "", bodyFatPct: "", musclePct: "", notes: "" }))
         await load()
+        setTapeReload(n => n + 1)
       } else {
         setSaveMsg("Error saving")
       }
@@ -705,6 +654,7 @@ export default function BodyPage() {
   }
 
   async function handleDelete(id: string) {
+    if (isWeightOnlyRow(id)) return
     setDeleting(id)
     try {
       await fetch("/api/body", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) })
@@ -732,6 +682,9 @@ export default function BodyPage() {
   }
 
   const { measurements, heightCm } = data
+  const weightSeries = data.weightSeries ?? []
+  const latestWeight = weightSeries.length ? weightSeries[weightSeries.length - 1].weight : (measurements.find(m => m.weightKg != null)?.weightKg ?? null)
+  const healthy = healthyWeightRange(heightCm, latestWeight)
 
   function sparkValues(key: MetricKey) {
     return [...measurements].reverse().slice(-10).map(m => m[key]).filter((v): v is number => v !== null)
@@ -753,10 +706,30 @@ export default function BodyPage() {
           <Ruler className="h-6 w-6 text-muted-foreground" aria-hidden />
           Body & trackers
         </h1>
-        <p className="text-sm text-muted-foreground mt-0.5">Weight, measurements, blood pressure and custom metrics</p>
+        <p className="text-sm text-muted-foreground mt-0.5">Weight from connected devices and manual entry, plus measurements, blood pressure and custom metrics</p>
       </div>
 
       <WeightGoalCard />
+
+      {healthy && latestWeight != null && (
+        <div className={cn(
+          "rounded-xl border px-4 py-3 text-sm",
+          healthy.position === "inside"
+            ? "border-status-on/25 bg-status-on/5 text-foreground"
+            : "border-status-watch/25 bg-status-watch/10 text-foreground",
+        )}>
+          <p className="font-medium">
+            Healthy range for {heightCm} cm: <span className="tabular-nums">{healthy.minKg}–{healthy.maxKg} kg</span>
+          </p>
+          <p className="text-xs mt-0.5 text-muted-foreground">
+            {healthy.position === "inside"
+              ? `You're inside it, at BMI ${healthy.bmi}.`
+              : healthy.position === "under"
+              ? `You're ${(healthy.minKg - latestWeight).toFixed(1)} kg below it, at BMI ${healthy.bmi}.`
+              : `You're ${(latestWeight - healthy.maxKg).toFixed(1)} kg above it, at BMI ${healthy.bmi}.`}
+          </p>
+        </div>
+      )}
 
       {/* Height setup prompt */}
       {!heightCm && (
@@ -781,6 +754,13 @@ export default function BodyPage() {
           </CardContent>
         </Card>
       )}
+
+      <WeightOverTimeChart
+        entries={weightSeries}
+        loading={loading}
+        range={weightRange}
+        onRange={setWeightRange}
+      />
 
       {/* Trend cards */}
       {measurements.length > 0 && (
@@ -875,6 +855,10 @@ export default function BodyPage() {
                   <Label className="text-xs">Muscle (%)</Label>
                   <Input type="number" step="0.1" placeholder="e.g. 42" value={form.musclePct} onChange={e => setForm(f => ({ ...f, musclePct: e.target.value }))} className={inputCls} />
                 </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Bicep (cm)</Label>
+                  <Input type="number" step="0.1" placeholder="e.g. 32" value={form.bicepCm} onChange={e => setForm(f => ({ ...f, bicepCm: e.target.value }))} className={inputCls} />
+                </div>
                 <div className="space-y-1 col-span-2 sm:col-span-4">
                   <Label className="text-xs">Notes</Label>
                   <Input type="text" placeholder="Optional notes" value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} className={inputCls} />
@@ -898,7 +882,7 @@ export default function BodyPage() {
 
       {/* History table */}
       {measurements.length > 0 && (
-        <Card>
+        <Card className="min-w-0">
           <CardHeader className="pb-2 pt-4">
             <CardTitle className="text-sm">History</CardTitle>
           </CardHeader>
@@ -919,7 +903,7 @@ export default function BodyPage() {
                 ))}
               </div>
             ) : (
-              <div className="min-w-0 max-w-full overflow-x-auto">
+              <TableScroll>
                 <table className="w-max min-w-full text-xs">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border/40">
@@ -956,22 +940,24 @@ export default function BodyPage() {
                               </span>
                             ) : "—"}
                           </td>
-                          <td className="py-2 pl-2 pr-1">
-                            <button
-                              onClick={() => handleDelete(m.id)}
-                              disabled={deleting === m.id}
-                              className="p-1 rounded text-muted-foreground hover:text-status-off hover:bg-status-off/10 transition-colors disabled:opacity-40"
-                              aria-label="Delete"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                          <td className="py-2 pl-2 pr-3">
+                            {!isWeightOnlyRow(m.id) && (
+                              <button
+                                onClick={() => handleDelete(m.id)}
+                                disabled={deleting === m.id}
+                                className="p-1 rounded text-muted-foreground hover:text-status-off hover:bg-status-off/10 transition-colors disabled:opacity-40"
+                                aria-label="Delete"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
                           </td>
                         </tr>
                       )
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableScroll>
             )}
           </CardContent>
         </Card>
@@ -988,7 +974,7 @@ export default function BodyPage() {
 
       {/* Body Measurements section */}
       <div className="pt-2 border-t border-border/40">
-        <BodyMeasurementsSection />
+        <BodyMeasurementsSection reloadToken={tapeReload} />
       </div>
 
       <hr className="border-border/40 my-6" />

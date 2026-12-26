@@ -6,6 +6,7 @@ import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import type { HealthReport } from "@/lib/health-report"
 import { labValueText } from "@/lib/lab-flags"
 import { printPage, printSupport } from "@/lib/native/print"
+import { TableScroll as SharedTableScroll } from "@/components/ui/table-scroll"
 
 // The one thing this app produced that a doctor could not use was everything.
 // JSON is for scripts, the dashboard is for browsing; fifteen minutes across a
@@ -61,13 +62,13 @@ function Section({ title, children }: { title: string; children: React.ReactNode
  * so it did not even scroll. Print is unaffected: paper is wide enough.
  */
 function TableScroll({ children }: { children: React.ReactNode }) {
-  return <div className="overflow-x-auto print:overflow-visible">{children}</div>
+  return <SharedTableScroll>{children}</SharedTableScroll>
 }
 
-const TABLE = "w-full min-w-[34rem] print:min-w-0"
+const TABLE = "w-max min-w-full print:w-full print:min-w-0"
 
-const TH = "text-left font-medium text-[11px] uppercase tracking-wide text-muted-foreground print:text-black/60 py-1 pr-3"
-const TD = "py-1 pr-3 align-top"
+const TH = "text-left font-medium text-[11px] uppercase tracking-wide text-muted-foreground print:text-black/60 py-1 pr-4 whitespace-nowrap"
+const TD = "py-1 pr-4 align-top whitespace-nowrap"
 
 export default function ReportPage() {
   const [days, setDays] = useState(90)
@@ -134,7 +135,7 @@ export default function ReportPage() {
   }, [days, nonce])
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-3xl min-w-0">
       <div className="print-hide mb-4">
         <CraftedHeader />
       </div>

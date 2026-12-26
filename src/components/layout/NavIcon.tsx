@@ -2,9 +2,9 @@
 
 import {
   Activity, Bell, BookOpen, Calculator, Calendar, CalendarDays, Clock,
-  FileText, Flame, Flower2, Footprints, Heart, HeartPulse, Home,
+  Dumbbell, FileText, Flame, Flower2, Heart, HeartPulse, Home,
   LayoutGrid, Leaf, Lightbulb, LineChart, Mail, MapPin, Music, Newspaper,
-  NotebookPen, Pill, Scale, Search, Settings, Sprout, Sunrise, Target,
+  NotebookPen, Pill, Search, Settings, Sprout, Sunrise, Target,
   Timer, Utensils, Watch, type LucideIcon,
 } from "lucide-react"
 import { EmergyAvatar } from "@/components/emergy/EmergyAvatar"
@@ -33,7 +33,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/dashboard/symptoms": HeartPulse,
   "/dashboard/cycle": Flower2,
   "/dashboard/report": FileText,
-  "/dashboard/strava": Footprints,
+  "/dashboard/strava": Dumbbell,
   "/dashboard/fasting": Timer,
   "/dashboard/reminders": Bell,
   "/dashboard/garden": Leaf,
@@ -47,7 +47,6 @@ const ICONS: Record<string, LucideIcon> = {
   "/dashboard/intake?tab=body": HeartPulse,
   "/dashboard/intake?tab=food": Utensils,
   "/dashboard/intake?tab=intake": LayoutGrid,
-  "/dashboard/health?tab=weight": Scale,
   "/dashboard/health?tab=body": Watch,
   "/dashboard/health?tab=labs": Activity,
 }

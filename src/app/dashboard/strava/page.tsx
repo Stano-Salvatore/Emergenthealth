@@ -287,7 +287,7 @@ function PageHeader({ connected }: { connected: boolean | null }) {
     <div className="flex items-center justify-between gap-3 flex-wrap">
       <div>
         <h1 className="text-2xl font-semibold flex items-center gap-2">
-          <Footprints className="h-6 w-6 text-muted-foreground" aria-hidden /> Training
+          <Dumbbell className="h-6 w-6 text-muted-foreground" aria-hidden /> Training
         </h1>
         <p className="text-muted-foreground text-sm mt-0.5">
           Sessions you log, sessions Strava sends, and what your body says about today

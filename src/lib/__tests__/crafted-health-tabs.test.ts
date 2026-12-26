@@ -14,19 +14,19 @@ describe("Crafted Health sub-tabs", () => {
   const report = strip("src/app/dashboard/report/page.tsx")
   const cycle = strip("src/app/dashboard/cycle/page.tsx")
 
-  it("leaves the duplicate Health heading off Weight, Body and Blood work", () => {
-    expect(health).toMatch(/activeTab === "weight"[\s\S]*<CraftedHeader\s*\/>/)
+  it("leaves the duplicate Health heading off Body and Blood work", () => {
     expect(health).toMatch(/activeTab === "body"[\s\S]*<CraftedHeader\s*\/>/)
     expect(health).toMatch(/activeTab === "labs"[\s\S]*<CraftedHeader\s*\/>/)
-    expect(health).not.toMatch(/CraftedHeader title=["']Health["'] \/>\s*\n\s*<(Weight|Body|Labs)Page/)
+    expect(health).not.toMatch(/CraftedHeader title=["']Health["'] \/>\s*\n\s*<(Body|Labs)Page/)
+    expect(health).toMatch(/tab=body/)
   })
 
-  it("uses device-neutral Weight copy and spelled-out day ranges", () => {
-    expect(weight).toMatch(/connected devices and manual entry/)
-    expect(weight).toMatch(/wearable or health app/)
-    expect(weight).toMatch(/vs \$\{range\} days ago/)
-    expect(weight).not.toMatch(/Oura sync/)
-    expect(weight).not.toMatch(/text-blue-400/)
+  it("uses device-neutral Weight copy on Body, now that Weight lives there", () => {
+    expect(body).toMatch(/connected devices and manual entry/)
+    expect(strip("src/components/body/WeightOverTimeChart.tsx")).toMatch(/wearable or health app/)
+    expect(body).not.toMatch(/Oura sync/)
+    expect(body).not.toMatch(/text-blue-400/)
+    expect(weight).toMatch(/tab=body/)
   })
 
   it("keeps Body figures in neutral ink and status on tokens", () => {
@@ -54,7 +54,9 @@ describe("Crafted Health sub-tabs", () => {
     expect(symptoms).not.toMatch(/🩹/)
     expect(symptoms).not.toMatch(/🌤️/)
     expect(strava).toMatch(/ActivityGlyph/)
+    expect(strava).toMatch(/Dumbbell/)
     expect(strava).not.toMatch(/🏃/)
+    expect(strip("src/components/layout/NavIcon.tsx")).toMatch(/\/dashboard\/strava": Dumbbell/)
     expect(report).toMatch(/Health report/)
     expect(cycle).not.toMatch(/🌸/)
     expect(strip("src/components/cycle/DayLogger.tsx")).not.toMatch(/s\.emoji/)
