@@ -187,7 +187,7 @@ export default async function SettingsPage({
       {upgraded && (
         <Card className="border-green-500/30 bg-green-500/5">
           <CardContent className="pt-4 pb-3">
-            <p className="text-sm font-medium text-green-400">Welcome to Pro! 🎉</p>
+            <p className="text-sm font-medium text-status-on">Welcome to Pro</p>
             <p className="text-xs text-muted-foreground mt-0.5">Your subscription is active. All Pro features are now unlocked.</p>
           </CardContent>
         </Card>
@@ -209,8 +209,8 @@ export default async function SettingsPage({
       {ouraConnected && (
         <Card className="border-green-500/30 bg-green-500/5">
           <CardContent className="pt-4 pb-3">
-            <p className="text-sm font-medium text-green-400">Oura Ring connected successfully!</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Your health data is now accessible via the MCP server. Generate an API key below to connect Claude.</p>
+            <p className="text-sm font-medium text-status-on">Oura Ring connected</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Your health data is ready. Generate an API key in Developer tools if you want to connect another app.</p>
           </CardContent>
         </Card>
       )}
@@ -235,8 +235,8 @@ export default async function SettingsPage({
       {stravaConnected && (
         <Card className="border-green-500/30 bg-green-500/5">
           <CardContent className="pt-4 pb-3">
-            <p className="text-sm font-medium text-green-400">Strava connected successfully!</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Hit &quot;Sync now&quot; to pull your recent activities.</p>
+            <p className="text-sm font-medium text-status-on">Strava connected</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Use Sync now to pull your recent activities.</p>
           </CardContent>
         </Card>
       )}
@@ -261,7 +261,7 @@ export default async function SettingsPage({
       )}
 
       {/* ══ Account & plan ══ */}
-      <SettingsSection title="Account & Plan" emoji="👤">
+      <SettingsSection title="Account and plan" icon="user">
       <Card className={plan === "pro" ? "border-primary/30 bg-primary/5" : ""}>
         <CardContent className="pt-4 pb-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -271,7 +271,7 @@ export default async function SettingsPage({
                   {plan === "pro" ? "Pro plan" : "Free plan"}
                 </p>
                 {plan === "pro" && (
-                  <span className="rounded-full bg-primary/20 text-primary text-[10px] font-bold px-2 py-0.5 uppercase tracking-wide">
+                  <span className="rounded-full bg-primary/20 text-primary text-[10px] font-semibold px-2 py-0.5 uppercase tracking-wide">
                     Pro
                   </span>
                 )}
@@ -321,7 +321,7 @@ export default async function SettingsPage({
       </SettingsSection>
 
       {/* ══ Appearance ══ */}
-      <SettingsSection title="Appearance" emoji="🎨">
+      <SettingsSection title="Appearance" icon="palette">
       <Card>
         <CardContent className="pt-4 pb-4 space-y-5">
           <ThemeSwitcher />
@@ -334,7 +334,7 @@ export default async function SettingsPage({
       </SettingsSection>
 
       {/* ══ Notifications ══ */}
-      <SettingsSection id="notifications" title="Notifications" emoji="🔔">
+      <SettingsSection id="notifications" title="Notifications" icon="bell">
       {/* Push notifications */}
       <PushNotifications />
       {/* Daily nudge notifications — Android only */}
@@ -347,7 +347,7 @@ export default async function SettingsPage({
           his name, the voice he replies in, the phone's own sensors. Grouped
           together because "does he work when the app is shut" is one question
           and it used to be answered in three different places. */}
-      <SettingsSection title="Emergy on this phone" emoji="🌱">
+      <SettingsSection title="Emergy on this phone" icon="phone">
       {/* First, because it explains the rest: half of "the toggle below does
           nothing" is an APK from before the toggle existed. Native only. */}
       <AppUpdateCard />
@@ -364,7 +364,7 @@ export default async function SettingsPage({
       </SettingsSection>
 
       {/* ══ Connected apps & devices ══ */}
-      <SettingsSection id="data-connections" title="Data connections" emoji="🔗">
+      <SettingsSection id="data-connections" title="Data connections" icon="link">
       <TelegramCard />
 
       {/* Oura Ring connection (client component) */}
@@ -391,7 +391,7 @@ export default async function SettingsPage({
           knows. The switch that turns background tracking on lives with the
           rest of the "Emergy on this phone" toggles; here are the sources
           feeding the same map. */}
-      <SettingsSection title="Location & weather" emoji="📍">
+      <SettingsSection title="Location and weather" icon="pin">
       {/* OwnTracks live location */}
       {keys[0]?.token && (
         <Card>
@@ -416,7 +416,7 @@ export default async function SettingsPage({
       </SettingsSection>
 
       {/* ══ Goals & reports ══ */}
-      <SettingsSection title="Goals & reports" emoji="🎯">
+      <SettingsSection title="Goals and reports" icon="target">
       {/* Personal goals */}
       <GoalsEditor />
 
@@ -425,7 +425,7 @@ export default async function SettingsPage({
         <Card className="hover:bg-muted/30 transition-colors">
           <CardContent className="pt-4 pb-4 flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-medium">🌸 Cycle tracking</p>
+              <p className="text-sm font-medium">Cycle tracking</p>
               <p className="text-xs text-muted-foreground mt-0.5">Periods, phases and the pill — turn it on or change it on its page.</p>
             </div>
             <span className="text-xs text-primary shrink-0">Open →</span>
@@ -449,7 +449,7 @@ export default async function SettingsPage({
       </SettingsSection>
 
       {/* ══ Import & export ══ */}
-      <SettingsSection title="Import & export" emoji="💾">
+      <SettingsSection title="Import and export" icon="download">
       {/* Samsung Health — one-time CSV import for historical data */}
       <SamsungHealthImporter />
       {/* Google Timeline — the same importer as the Location page: GPS points,
@@ -475,7 +475,7 @@ export default async function SettingsPage({
           home-screen widgets. Kept last and collapsed — nobody needs it to use
           the app. */}
       <div className="ops-internal">
-      <SettingsSection title="Developer" emoji="🧪">
+      <SettingsSection title="Developer" icon="flask">
       {/* Key manager (client component) */}
       <FitKeyManager initialKeys={keyRows} />
 
@@ -502,13 +502,13 @@ export default async function SettingsPage({
 
       {/* ══ Danger zone ══ */}
       <div id="danger-zone">
-      <SettingsSection title="Danger Zone" emoji="⚠️" defaultOpen={false}>
+      <SettingsSection title="Danger zone" icon="alert" defaultOpen={false}>
       <DeleteAccount />
       </SettingsSection>
       </div>
 
       <p className="text-center text-[11px] text-muted-foreground/40 pb-2">
-        Emergenthealth v{APP_VERSION} · Built with ♥
+        Emergenthealth v{APP_VERSION}
       </p>
       {/* The only route to these inside the app — the global corner links are
           hidden here, where they landed on top of the bottom nav. */}

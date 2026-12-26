@@ -51,7 +51,7 @@ export function VoiceSettings() {
     return (
       <Card>
         <CardContent className="pt-4 pb-4">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">🔊 Emergy&apos;s voice</p>
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">Emergy&apos;s voice</p>
           <p className="text-sm text-muted-foreground">
             This device doesn&apos;t offer speech or dictation, so there&apos;s nothing to configure here.
           </p>
@@ -72,7 +72,7 @@ export function VoiceSettings() {
     <Card>
       <CardContent className="pt-4 pb-4 space-y-3">
         <div>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">🔊 Emergy&apos;s voice</p>
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">Emergy&apos;s voice</p>
           <p className="text-xs text-muted-foreground">
             Read replies aloud and dictate instead of typing. Voices come from this device, so the choice is saved here rather than on your account.
           </p>

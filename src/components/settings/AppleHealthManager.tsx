@@ -156,7 +156,7 @@ export function AppleHealthManager({ shortcutUrl = null }: { shortcutUrl?: strin
     <Card id="apple-health" className={last ? "border-green-500/20 bg-green-500/5" : "border-border/50"}>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium flex items-center gap-2">
-          <span aria-hidden>🍎</span> Apple Watch &amp; Apple Health
+          Apple Watch and Apple Health
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">

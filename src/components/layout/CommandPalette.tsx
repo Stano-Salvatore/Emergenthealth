@@ -6,6 +6,7 @@ import { Search } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { isRouteEnabled } from "@/lib/features"
 import { NAV_ITEMS, TAB_ITEMS } from "@/lib/nav-items"
+import { NavIcon } from "@/components/layout/NavIcon"
 
 // The palette searches the same manifest the sidebar renders (it used to keep
 // its own copy, which drifted until the two disagreed about what the app
@@ -153,7 +154,7 @@ export function CommandPalette() {
                   i === selected ? "bg-primary/10 text-primary" : "text-foreground hover:bg-secondary/50"
                 )}
               >
-                <span className="text-base w-5 text-center shrink-0">{item.emoji}</span>
+                <NavIcon href={item.href} className="h-4 w-4 shrink-0" emergy={item.href === "/dashboard/chat"} />
                 <span className="text-sm font-medium">{item.label}</span>
                 <span className="ml-auto text-xs text-muted-foreground">{item.section}</span>
               </button>

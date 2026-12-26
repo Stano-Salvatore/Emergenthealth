@@ -51,7 +51,7 @@ export function MobileSignInButton({ label }: { label: string }) {
       </Button>
       {bridgeReady !== null && (
         <p className="text-center text-[11px]" style={{ color: bridgeReady ? '#22c55e' : '#f59e0b' }}>
-          {bridgeReady ? '● Native bridge active' : '● Fallback mode — tap to sign in'}
+          {bridgeReady ? 'Ready to sign in on this phone' : 'Tap to sign in'}
         </p>
       )}
     </div>

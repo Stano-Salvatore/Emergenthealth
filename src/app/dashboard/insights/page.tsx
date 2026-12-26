@@ -279,7 +279,7 @@ export default function InsightsPage() {
 
   return (
     <div className="space-y-6">
-      <CraftedHeader eyebrow="Permutation-tested" title="Insights" />
+      <CraftedHeader eyebrow="Patterns from your days" title="Insights" />
       {/* ── Header ── */}
       <div className="original-only">
         <h1 className="text-2xl font-bold">Insights</h1>

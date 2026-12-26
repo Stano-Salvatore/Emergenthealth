@@ -374,7 +374,7 @@ export function NotificationNudges() {
         {/* Test */}
         <div className="flex items-center justify-between border-t border-border/40 pt-3">
           <p className="text-xs text-muted-foreground">
-            {test === "scheduled" ? "Sent — should appear in ~3s 👀"
+            {test === "scheduled" ? "Sent — should appear in about 3 seconds"
               : test === "denied" ? "Blocked — enable notifications first"
               : test === "unavailable" ? "Not supported on this build"
               : "Check it works on this phone"}
@@ -416,6 +416,7 @@ export function NotificationNudges() {
             the code on screen — and a stale build looks exactly like broken
             notifications. This line answers it from the phone itself, no USB
             debugging needed: compare against the latest deploy's commit. */}
+        <div className="ops-internal">
         <p className="text-[10px] font-mono text-muted-foreground/60 border-t border-border/40 pt-2">
           web build {(process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7) || "sha unavailable"}
         </p>
@@ -424,10 +425,11 @@ export function NotificationNudges() {
             stuck = the WebView froze this page's task queues, and nothing any
             web code does will run until the phone unfreezes it. */}
         <p className="text-[10px] font-mono text-muted-foreground/60">
-          <span className="inline-block animate-pulse text-green-400">●</span>{" "}
+          <span className="inline-block animate-pulse text-status-on">●</span>{" "}
           heartbeat — timer {beat.timer}s · pump {beat.pump}s · WebView{" "}
           {typeof navigator !== "undefined" ? (/Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1] ?? "?") : "?"}
         </p>
+        </div>
       </CardContent>
     </Card>
   )

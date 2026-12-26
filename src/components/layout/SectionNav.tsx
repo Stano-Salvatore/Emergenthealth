@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react"
 import { cn } from "@/lib/utils"
 import { isFeatureEnabled, isRouteEnabled } from "@/lib/features"
 import { SECTION_NAV, sectionGroupFor, type SectionLink } from "@/lib/nav-items"
+import { NavIcon } from "@/components/layout/NavIcon"
 
 function linkActive(link: SectionLink, pathname: string, tab: string | null): boolean {
   const [path, query] = link.href.split("?")
@@ -67,7 +68,7 @@ export function SectionNav({ group }: { group: NonNullable<ReturnType<typeof sec
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <span className="mr-1 original-only">{link.emoji}</span>
+            <NavIcon href={link.href} className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" emergy={link.href === "/dashboard/chat"} />
             {link.label}
           </Link>
         )

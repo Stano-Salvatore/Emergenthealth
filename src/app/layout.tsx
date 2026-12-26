@@ -89,15 +89,21 @@ export async function generateViewport(): Promise<Viewport> {
   const scale = rawZoom ? parseFloat(rawZoom) : 1
   const zoom = !scale || Number.isNaN(scale) || scale <= 0 ? 1 : scale
 
+  // Midnight is the default theme; the pre-paint script below replaces this
+  // with the active surface as soon as localStorage is readable. Indigo
+  // (#4f46e5) used to sit here and Android painted a status bar that matched
+  // neither Warm Cream nor Matte Dark.
+  const themeColor = "#09090f"
+
   if (zoom > 0.999 && zoom < 1.001) {
-    return { themeColor: "#4f46e5", width: "device-width", initialScale: 1, viewportFit: "cover" }
+    return { themeColor, width: "device-width", initialScale: 1, viewportFit: "cover" }
   }
 
   const rawWidth = store.get("device_width_css")?.value
   const deviceWidth = rawWidth ? parseInt(rawWidth, 10) : 400
   const width = Math.round((Number.isNaN(deviceWidth) || deviceWidth <= 0 ? 400 : deviceWidth) / zoom)
 
-  return { themeColor: "#4f46e5", width, initialScale: zoom, viewportFit: "cover" }
+  return { themeColor, width, initialScale: zoom, viewportFit: "cover" }
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -107,7 +113,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Apply saved accent + base theme before paint to avoid flash */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{const a=localStorage.getItem('accent');if(a&&a!=='indigo')document.documentElement.setAttribute('data-accent',a);const t=localStorage.getItem('base_theme');if(t&&t!=='midnight'&&t!=='light')document.documentElement.setAttribute('data-theme',t);const u=localStorage.getItem('ui_style');if(u&&u!=='original')document.documentElement.setAttribute('data-ui',u);if(localStorage.getItem('crafted_developer')==='1')document.documentElement.setAttribute('data-crafted-dev','1');}catch(e){}`,
+            __html: `try{const a=localStorage.getItem('accent');if(a&&a!=='indigo')document.documentElement.setAttribute('data-accent',a);const t=localStorage.getItem('base_theme');if(t&&t!=='midnight'&&t!=='light')document.documentElement.setAttribute('data-theme',t);const u=localStorage.getItem('ui_style');if(u&&u!=='original')document.documentElement.setAttribute('data-ui',u);if(localStorage.getItem('crafted_developer')==='1')document.documentElement.setAttribute('data-crafted-dev','1');const light=t==='light'||t==='sunny'||t==='blossom'||t==='sage'||t==='paper'||t==='lilac'||t==='sand'||t==='mint';let c=light?'#f5f5fb':'#09090f';if(u==='crafted')c=light?'#FAF3EA':'#0E0E0F';document.documentElement.style.background=c;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',c);}catch(e){}`,
           }}
         />
       </head>

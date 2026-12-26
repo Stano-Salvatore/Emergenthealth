@@ -37,7 +37,7 @@ export function CraftedRingArc({
         dominantBaseline="middle"
         fill={muted ? "var(--muted-foreground)" : "var(--foreground)"}
         fontSize="18"
-        fontWeight="700"
+        fontWeight="600"
         className="tabular-nums"
       >
         {muted ? "—" : score}

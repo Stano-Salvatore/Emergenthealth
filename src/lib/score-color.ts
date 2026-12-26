@@ -22,9 +22,9 @@ export const STATUS_HEX: Record<ScoreStatus, string> = {
 
 /** The same three, as text classes, for figures and labels. */
 export const STATUS_TEXT: Record<ScoreStatus, string> = {
-  on: "text-emerald-400",
-  watch: "text-amber-400",
-  off: "text-red-400",
+  on: "text-status-on",
+  watch: "text-status-watch",
+  off: "text-status-off",
 }
 
 /** Nothing synced yet — neutral, not "off target". A missing score is not a bad one. */

@@ -14,7 +14,7 @@ describe("scoreStatus", () => {
   it("gives one score exactly one colour", () => {
     expect(scoreHex(84)).toBe(scoreHex(84))
     expect(scoreHex(84)).toBe(STATUS_HEX.watch)
-    expect(scoreText(84)).toBe("text-amber-400")
+    expect(scoreText(84)).toBe("text-status-watch")
   })
 
   // Status is three steps and nothing else — a fourth band is how the drift
@@ -39,15 +39,15 @@ describe("a missing score", () => {
 
 describe("sleepVerdictText", () => {
   it("reads a good night as on target", () => {
-    expect(sleepVerdictText(true, 8)).toBe("text-emerald-400")
+    expect(sleepVerdictText(true, 8)).toBe("text-status-on")
   })
 
   it("reads a short-but-not-terrible night as watch", () => {
-    expect(sleepVerdictText(false, 6.5)).toBe("text-amber-400")
+    expect(sleepVerdictText(false, 6.5)).toBe("text-status-watch")
   })
 
   it("reads under six hours as off target", () => {
-    expect(sleepVerdictText(false, 5)).toBe("text-red-400")
+    expect(sleepVerdictText(false, 5)).toBe("text-status-off")
   })
 
   // Preserved from the four hand-written copies this replaced, not endorsed:
@@ -55,6 +55,6 @@ describe("sleepVerdictText", () => {
   // opposite of how a missing SCORE is treated above. Worth deciding, but it is
   // a behaviour change, not a colour one, so it is not being made here.
   it("still reads an unknown night as off target, as it always did", () => {
-    expect(sleepVerdictText(null, null)).toBe("text-red-400")
+    expect(sleepVerdictText(null, null)).toBe("text-status-off")
   })
 })
