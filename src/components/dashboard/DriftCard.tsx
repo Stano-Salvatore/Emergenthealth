@@ -90,7 +90,7 @@ export function DriftCard() {
               <span className="text-base font-medium truncate">{lead.label}</span>
             </span>
             <span className="shrink-0 text-right">
-              <span className={`text-xl font-bold tabular-nums font-display ${lead.verdict === "better" ? "text-emerald-400" : "text-amber-400"}`}>
+              <span className={`text-xl font-semibold tabular-nums font-display log-ink ${lead.verdict === "better" ? "text-emerald-400" : "text-amber-400"}`}>
                 {fmtDrift(lead.recentMean, lead.unit)}
               </span>
               <span className="text-xs text-muted-foreground"> from {fmtDrift(lead.priorMean, lead.unit)}</span>

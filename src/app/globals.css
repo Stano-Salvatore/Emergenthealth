@@ -453,6 +453,41 @@ html:not(.light)[data-ui="crafted"] {
 [data-ui="crafted"] .log-goal-badge:hover { background: var(--crafted-good, var(--status-on)); }
 [data-ui="crafted"] .log-watch { color: var(--status-watch); }
 [data-ui="crafted"] .log-good { color: var(--crafted-good, var(--status-on)); }
+[data-ui="crafted"] .log-off { color: var(--status-off); }
+
+/* Crafted Insights: figures stay in ink; status lives on deltas, discs, and dots. */
+[data-ui="crafted"] .insight-ink {
+  color: var(--foreground) !important;
+  font-variant-numeric: tabular-nums;
+}
+[data-ui="crafted"] .log-ink { color: var(--foreground) !important; }
+[data-ui="crafted"] .insight-cat { color: var(--muted-foreground) !important; }
+[data-ui="crafted"] .insight-label { color: var(--muted-foreground) !important; }
+[data-ui="crafted"] .mood-bar-1,
+[data-ui="crafted"] .mood-bar-2 { background: var(--status-off) !important; }
+[data-ui="crafted"] .mood-bar-3 { background: var(--status-watch) !important; }
+[data-ui="crafted"] .mood-bar-4,
+[data-ui="crafted"] .mood-bar-5 { background: var(--status-on) !important; }
+[data-ui="crafted"] .cal-disc-on {
+  background: color-mix(in oklab, var(--status-on) 42%, var(--card)) !important;
+  color: var(--foreground) !important;
+}
+[data-ui="crafted"] .cal-disc-watch {
+  background: color-mix(in oklab, var(--status-watch) 42%, var(--card)) !important;
+  color: var(--foreground) !important;
+}
+[data-ui="crafted"] .cal-disc-off {
+  background: color-mix(in oklab, var(--status-off) 42%, var(--card)) !important;
+  color: var(--foreground) !important;
+}
+[data-ui="crafted"] .cal-disc-plain {
+  background: var(--secondary) !important;
+  color: var(--foreground) !important;
+}
+[data-ui="crafted"] .cal-symptom { background: var(--status-watch) !important; }
+[data-ui="crafted"] .sleep-stage-deep { background: var(--crafted-sleep, var(--domain-sleep)); }
+[data-ui="crafted"] .sleep-stage-rem { background: color-mix(in oklab, var(--crafted-sleep, var(--domain-sleep)) 70%, var(--card)); }
+[data-ui="crafted"] .sleep-stage-light { background: color-mix(in oklab, var(--crafted-sleep, var(--domain-sleep)) 40%, var(--card)); }
 
 [data-ui="crafted"] .card-health,
 [data-ui="crafted"] .card-calendar,

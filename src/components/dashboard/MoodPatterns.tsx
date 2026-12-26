@@ -18,11 +18,11 @@ interface MoodHistoryResponse {
 
 // Mood scale: 1=red, 2=orange, 3=yellow, 4=lime, 5=green
 const MOOD_BAR_COLORS: Record<number, string> = {
-  1: "bg-red-500",
-  2: "bg-orange-500",
-  3: "bg-yellow-400",
-  4: "bg-lime-500",
-  5: "bg-green-500",
+  1: "bg-red-500 mood-bar-1",
+  2: "bg-orange-500 mood-bar-2",
+  3: "bg-yellow-400 mood-bar-3",
+  4: "bg-lime-500 mood-bar-4",
+  5: "bg-green-500 mood-bar-5",
 }
 
 const MOOD_TEXT_COLORS: Record<number, string> = {
@@ -154,7 +154,7 @@ export function MoodPatterns() {
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-            <Smile className="h-4 w-4 text-primary" /> Mood Patterns
+            <Smile className="h-4 w-4 text-primary" /> Mood patterns
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -178,7 +178,7 @@ export function MoodPatterns() {
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-          <Smile className="h-4 w-4 text-primary" /> Mood Patterns
+          <Smile className="h-4 w-4 text-primary" /> Mood patterns
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -187,7 +187,7 @@ export function MoodPatterns() {
           {/* Average mood summary */}
           <div className="flex flex-col items-center justify-end shrink-0 w-12 pb-5">
             <span className="text-3xl leading-none mb-0.5">{moodEmoji(weekAvg)}</span>
-            <span className={`text-sm font-bold ${MOOD_TEXT_COLORS[Math.round(weekAvg)] ?? "text-foreground"}`}>
+            <span className={`text-sm font-semibold tabular-nums log-ink insight-ink ${MOOD_TEXT_COLORS[Math.round(weekAvg)] ?? "text-foreground"}`}>
               {weekAvg.toFixed(1)}
             </span>
             <span className="text-[9px] text-muted-foreground">avg</span>
@@ -223,7 +223,7 @@ export function MoodPatterns() {
         <div className="flex items-center gap-4 text-xs flex-wrap">
           <div>
             <span className="text-muted-foreground">7-day avg </span>
-            <span className={`font-semibold ${MOOD_TEXT_COLORS[Math.round(weekAvg)] ?? ""}`}>
+            <span className={`font-semibold tabular-nums log-ink ${MOOD_TEXT_COLORS[Math.round(weekAvg)] ?? ""}`}>
               {weekAvg.toFixed(1)}/5 · {moodLabel(weekAvg)}
             </span>
           </div>

@@ -55,6 +55,11 @@ describe("the long view is wired end to end", () => {
   it("the stats page shows it", () => {
     expect(stripped("src/app/dashboard/stats/page.tsx")).toMatch(/LongView/)
   })
+  it("monthly bars have a resolved height, so live months are not blank", () => {
+    const view = stripped("src/components/stats/LongView.tsx")
+    expect(view).toMatch(/items-stretch gap-1 h-16/)
+    expect(view).toMatch(/h-full flex flex-col/)
+  })
   it("Emergy can answer at quarter scale, and can point at the page", () => {
     const chat = stripped("src/lib/claude.ts")
     expect(chat).toContain('"season"')

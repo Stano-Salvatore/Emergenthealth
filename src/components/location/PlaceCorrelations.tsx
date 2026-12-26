@@ -4,6 +4,8 @@ import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
+import { MapPin, AlertTriangle } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 
 // The per-place half of the retired Place patterns page: for each saved place,
 // visit-night averages vs the all-days baseline, per metric. It lives on the
@@ -149,7 +151,8 @@ function LocationRow({
     <div className="flex flex-col gap-1.5 py-3 border-b border-border/50 last:border-0">
       <div className="flex items-center gap-2 flex-wrap">
         {/* Emoji + label */}
-        <span className="text-xl leading-none shrink-0" role="img">{result.emoji}</span>
+        <span className="text-xl leading-none shrink-0 original-only" role="img">{result.emoji}</span>
+        <MapPin className="crafted-only h-4 w-4 text-muted-foreground shrink-0" aria-hidden />
         <span className="font-medium text-sm flex-1 min-w-0">{result.label}</span>
 
         {/* Confidence badge */}
@@ -200,7 +203,9 @@ function EmptyState() {
   return (
     <Card className="border-dashed border-border/50">
       <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-        <div className="mb-3 text-5xl leading-none select-none">📍</div>
+        <div className="mb-3 leading-none select-none">
+          <CraftedGlyph icon={MapPin} emoji="📍" className="h-10 w-10" emojiClassName="text-5xl" />
+        </div>
         <h3 className="text-base font-semibold text-foreground">No visit data yet</h3>
         <p className="mt-2 text-sm text-muted-foreground max-w-xs">
           Check in at a place — or save it, so arriving checks you in on its own —
@@ -280,7 +285,7 @@ export default function PlaceCorrelations() {
       {/* ── Steps caveat ── */}
       {metric === "steps" && stepsCaveat && (
         <div className="flex items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-400">
-          <span className="shrink-0 mt-0.5">⚠️</span>
+          <CraftedGlyph icon={AlertTriangle} emoji="⚠️" className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{stepsCaveat}</span>
         </div>
       )}
@@ -289,8 +294,8 @@ export default function PlaceCorrelations() {
       <Card className="border-border/50 bg-card">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-semibold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-            <span role="img">📍</span>
-            {currentMetaConfig.label} by Location
+            <CraftedGlyph icon={MapPin} emoji="📍" className="h-3.5 w-3.5" />
+            {currentMetaConfig.label} by location
           </CardTitle>
         </CardHeader>
         <CardContent>

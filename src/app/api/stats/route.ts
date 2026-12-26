@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { hydrationMl } from "@/lib/hydration"
 import { getGoals } from "@/lib/goals"
 import { localDateStr } from "@/lib/local-date"
+import { utcWeekday } from "@/lib/stats-dow"
 import { currentDayStreak } from "@/lib/xp"
 import { NextResponse } from "next/server"
 import { subDays, format } from "date-fns"
@@ -74,7 +75,9 @@ export async function GET() {
   const byDow: Record<number, { sleep: number[]; steps: number[]; readiness: number[] }> = {}
   for (let i = 0; i < 7; i++) byDow[i] = { sleep: [], steps: [], readiness: [] }
   for (const l of recent30) {
-    const dow = l.date.getDay()
+    // Date-only columns are UTC midnight of the calendar day. `getDay()` is
+    // the server's local weekday, which slips a day on any host west of UTC.
+    const dow = utcWeekday(l.date)
     if (l.sleepDuration != null) byDow[dow].sleep.push(l.sleepDuration / 60)
     if (l.steps != null) byDow[dow].steps.push(l.steps)
     if (l.readinessScore != null) byDow[dow].readiness.push(l.readinessScore)
@@ -89,7 +92,8 @@ export async function GET() {
   const focusByDow: Record<number, number[]> = {}
   for (let i = 0; i < 7; i++) focusByDow[i] = []
   for (const s of focusSessions) {
-    focusByDow[new Date(s.endedAt).getDay()].push(s.durationMin)
+    const focusDay = localDateStr(timezone, new Date(s.endedAt))
+    focusByDow[new Date(focusDay + "T12:00:00Z").getUTCDay()].push(s.durationMin)
   }
   const focusDowStats = [0, 1, 2, 3, 4, 5, 6].map(d => ({
     day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d],

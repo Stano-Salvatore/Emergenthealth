@@ -57,7 +57,7 @@ export function WatchedPatterns() {
             <Star className="h-4 w-4 text-amber-400" /> Watched patterns
           </p>
           <p className="text-xs text-muted-foreground mt-1">
-            Tap the ⭐ on any pattern to watch it. You&apos;ll get a notification if a watched pattern
+            Tap the star on any pattern to watch it. You&apos;ll get a notification if a watched pattern
             changes direction, becomes solid, or moves a long way.
           </p>
         </CardContent>
@@ -93,10 +93,10 @@ export function WatchedPatterns() {
                 </button>
                 {item ? (
                   <>
-                    <span className="text-sm shrink-0 leading-relaxed">{item.emoji}</span>
+                    <span className="text-sm shrink-0 leading-relaxed original-only">{item.emoji}</span>
                     <p className="text-xs text-muted-foreground flex-1 min-w-0 leading-relaxed">{item.finding}</p>
                     <span className="text-[9px] text-muted-foreground/50 shrink-0 mt-1 uppercase tracking-wide">{item.periodLabel}</span>
-                    <span className={`text-[10px] font-bold shrink-0 tabular-nums mt-0.5 ${item.delta > 0 ? "text-green-400" : "text-red-400"}`}>
+                    <span className={`text-[10px] font-semibold shrink-0 tabular-nums mt-0.5 log-ink ${item.delta > 0 ? "text-green-400 log-good" : "text-red-400 log-off"}`}>
                       {item.delta > 0 ? "+" : ""}{item.delta.toFixed(0)}%
                     </span>
                   </>
