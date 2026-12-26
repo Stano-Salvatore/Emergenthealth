@@ -8,8 +8,10 @@ import { NAV_ITEMS, SIDEBAR_ITEMS, FOOTER_ITEMS, SECTION_NAV } from "@/lib/nav-i
 // Below `lg` the bottom nav is the whole of navigation and the sidebar is a
 // drawer. The drawer used to hide anything pinned in the bottom nav as a
 // duplicate — so the two files had to agree, and they agreed only by hand.
-// The 9-item drawer is short enough to list Core in full, including the tabs,
-// so a page cannot vanish by being hidden in favour of a tab that moved.
+// The 8-item drawer is short enough to list Core, including the tabs that
+// still have a sidebar row, so a page cannot vanish by being hidden in
+// favour of a tab that moved. Emergy stays on the phone tab bar and, at
+// lg+, on the floating mascot — it is not a sidebar row.
 
 const bottomNav = readFileSync("src/components/layout/BottomNav.tsx", "utf8")
 const sidebar = readFileSync("src/components/layout/Sidebar.tsx", "utf8")
@@ -38,16 +40,21 @@ describe("the five things a phone can reach without opening the drawer", () => {
   })
 
   it("the drawer no longer hides a tab as a duplicate", () => {
-    // Crafted's five tabs ARE the Core section. Hiding them as duplicates
-    // would empty the drawer on a phone.
+    // Crafted's Core tabs except Emergy still sit in the drawer. Hiding
+    // them as duplicates would empty the drawer on a phone.
     expect(sidebar).not.toMatch(/IN_BOTTOM_NAV/)
     expect(sidebar).not.toMatch(/hidden lg:flex/)
   })
 
-  it("every tab has a sidebar or footer row above lg", () => {
-    // lg and up there is no bottom nav, so the sidebar is the only way to
-    // these — and it renders from nav-items, not from this file.
+  it("every tab except Emergy has a sidebar or footer row above lg", () => {
+    // lg and up there is no bottom nav. Emergy is reached from the floating
+    // mascot; every other tab still needs a sidebar or footer row.
     for (const href of new Set(navHrefs.map(path))) {
+      if (href === "/dashboard/chat") {
+        expect(sidebarOrFooter, "Emergy should not also occupy a sidebar row")
+          .not.toContain(href)
+        continue
+      }
       expect(sidebarOrFooter, `${href} is a tab with no sidebar or footer row above lg`)
         .toContain(href)
     }

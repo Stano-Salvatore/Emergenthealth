@@ -1,5 +1,5 @@
 // The single manifest of the app's destinations. The sidebar renders the
-// nine primary rows plus the Apps folder; the ⌘K command palette searches
+// eight primary rows plus the Apps folder; the ⌘K command palette searches
 // every destination, including pages that now live as sub-views of a parent.
 //
 // Lives outside both components because they import each other's UI helpers;
@@ -18,12 +18,12 @@ export type SectionLink = {
   feature?: "fasting" | "labs" | "strava"
 }
 
-// The nine rows the sidebar actually draws, matching the Crafted bottom tabs
-// for Core and adding the four Life destinations. Settings sits in the footer.
+// The eight rows the sidebar actually draws: Crafted's Core tabs except
+// Emergy (the bottom bar and the desktop mascot already open chat) plus
+// the four Life destinations. Settings sits in the footer.
 export const SIDEBAR_ITEMS: NavItem[] = [
   { href: "/dashboard",          label: "Overview", emoji: "🏠", section: "Core" },
   { href: "/dashboard/health",   label: "Health",   emoji: "❤️", section: "Core" },
-  { href: "/dashboard/chat",     label: "Emergy",   emoji: "🌱", section: "Core" },
   { href: "/dashboard/intake",   label: "Log",      emoji: "🥤", section: "Core" },
   { href: "/dashboard/insights", label: "Insights", emoji: "🔍", section: "Core" },
 
@@ -52,6 +52,7 @@ export const FOOTER_ITEMS: NavItem[] = [
 // Pages folded into a parent. They earn no sidebar row, but search, bookmarks
 // and the parent page's own sub-nav still land on them.
 const FOLDED_ITEMS: NavItem[] = [
+  { href: "/dashboard/chat",        label: "Emergy",          emoji: "🌱", section: "Core" },
   { href: "/dashboard/brief",       label: "Brief",           emoji: "🗞️", section: "Core" },
   { href: "/dashboard/checkin",     label: "Check-in",        emoji: "🌅", section: "Core" },
   { href: "/dashboard/symptoms",    label: "Symptoms",        emoji: "🩹", section: "Core" },
@@ -206,13 +207,21 @@ const GROUP_SIDEBAR_HREF: Record<SectionGroup, string> = {
   journal:  "/dashboard/journal",
 }
 
+function isSidebarRow(href: string): boolean {
+  return SIDEBAR_ITEMS.some(i => i.href === href)
+    || APP_ITEMS.some(i => i.href === href)
+    || FOOTER_ITEMS.some(i => i.href === href)
+}
+
 /** Sidebar row that should light for this path, including folded children. */
 export function sidebarHrefFor(pathname: string): string | null {
-  if (SIDEBAR_ITEMS.some(i => i.href === pathname)) return pathname
-  if (APP_ITEMS.some(i => i.href === pathname)) return pathname
-  if (FOOTER_ITEMS.some(i => i.href === pathname)) return pathname
+  if (isSidebarRow(pathname)) return pathname
   const group = sectionGroupFor(pathname)
-  return group ? GROUP_SIDEBAR_HREF[group] : null
+  if (!group) return null
+  const parent = GROUP_SIDEBAR_HREF[group]
+  // Emergy's chat page has no sidebar row; lighting a missing href would
+  // highlight nothing and still claim a parent that is not drawn.
+  return isSidebarRow(parent) ? parent : null
 }
 
 /** App href → connection key returned by /api/preferences/sidebar. */

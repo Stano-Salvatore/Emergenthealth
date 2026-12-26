@@ -26,9 +26,10 @@ import {
   SIDEBAR_ITEMS, APP_ITEMS, APP_CONNECTION_KEY, OPT_IN_ROUTES, sidebarHrefFor, type NavItem,
 } from "@/lib/nav-items"
 
-// Nine primary rows in two named groups, plus a collapsed Apps folder.
+// Eight primary rows in two named groups, plus a collapsed Apps folder.
 // Folded destinations stay reachable from the parent page's sub-nav and
-// from ⌘K — they no longer each occupy a sidebar row.
+// from ⌘K — they no longer each occupy a sidebar row. Emergy is one of
+// those: the phone tab bar and the desktop mascot already open chat.
 //
 // The list itself lives in lib/nav-items so the ⌘K palette searches the
 // same map of the app instead of a drifted copy.
@@ -37,7 +38,7 @@ const ALL_SIDEBAR = SIDEBAR_ITEMS.filter(i => isRouteEnabled(i.href))
 const ALL_APPS = APP_ITEMS.filter(i => isRouteEnabled(i.href))
 
 const DEFAULT_ORDER = ALL_SIDEBAR.map(i => i.href)
-const NON_HIDEABLE = new Set(["/dashboard", "/dashboard/chat", "/dashboard/health", "/dashboard/intake", "/dashboard/insights"])
+const NON_HIDEABLE = new Set(["/dashboard", "/dashboard/health", "/dashboard/intake", "/dashboard/insights"])
 const LS_HIDDEN     = "sidebar-hidden-v3"
 const LS_ORDER      = "sidebar-order-v3"
 const LS_APPS_OPEN  = "sidebar-apps-open"
@@ -94,7 +95,7 @@ function SortableItem({
           isHidden && "opacity-35",
         )}
       >
-        <NavIcon href={item.href} className="h-4 w-4 shrink-0" emergy={item.href === "/dashboard/chat"} />
+        <NavIcon href={item.href} className="h-4 w-4 shrink-0" />
         <span className={cn("text-sm truncate", isHidden && "line-through")}>{item.label}</span>
       </Link>
 
@@ -132,7 +133,7 @@ function NavLink({
             : "text-muted-foreground hover:bg-secondary/60",
         )}
       >
-        <NavIcon href={item.href} className="h-4 w-4" emergy={item.href === "/dashboard/chat"} />
+        <NavIcon href={item.href} className="h-4 w-4" />
       </Link>
     )
   }
@@ -147,7 +148,7 @@ function NavLink({
           : "text-muted-foreground hover:text-foreground hover:bg-secondary/60",
       )}
     >
-      <NavIcon href={item.href} className="h-4 w-4 shrink-0" emergy={item.href === "/dashboard/chat"} />
+      <NavIcon href={item.href} className="h-4 w-4 shrink-0" />
       <span className="text-sm truncate">{item.label}</span>
     </Link>
   )
@@ -192,9 +193,9 @@ export function Sidebar({
       .then(d => {
         const serverHidden: string[] | null = Array.isArray(d.hidden) && d.hidden.length > 0 ? d.hidden : null
         const serverOrder: string[] | null = Array.isArray(d.order) && d.order.length > 0 ? d.order : null
-        // Prefs saved against the old 32-item list would hide or reshuffle
-        // the new nine rows. Honour a saved list only when every href is
-        // still a sidebar row.
+        // Prefs saved against an older list (32 items, then nine with
+        // Emergy) would hide or reshuffle the current eight rows. Honour
+        // a saved list only when every href is still a sidebar row.
         const known = new Set(DEFAULT_ORDER)
         const usable = (hrefs: string[]) => hrefs.length > 0 && hrefs.every(h => known.has(h))
         if (serverHidden && serverHidden.every(h => known.has(h))) {
