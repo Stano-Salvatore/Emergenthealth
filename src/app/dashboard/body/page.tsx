@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
-import { Trash2, ChevronDown, ChevronUp, TrendingUp, TrendingDown, Ruler } from "lucide-react"
+import { Trash2, ChevronDown, ChevronUp, TrendingUp, TrendingDown, Ruler, HeartPulse, Activity } from "lucide-react"
 import { WeightGoalCard } from "@/components/body/WeightGoalCard"
 
 // ─── Blood Pressure ────────────────────────────────────────────────────────────
@@ -20,11 +20,17 @@ interface BpReading {
   notes: string | null
 }
 
-function bpCategory(sys: number, dia: number): { label: string; color: string } {
-  if (sys < 120 && dia < 80) return { label: "Normal", color: "text-green-400" }
+function bpCategory(sys: number, dia: number): { label: string; tone: string; dot: string } {
+  if (sys < 120 && dia < 80) return { label: "Normal", tone: "text-status-on", dot: "bg-status-on" }
   if ((sys >= 120 && sys <= 139) || (dia >= 80 && dia <= 89))
-    return { label: "Elevated", color: "text-yellow-400" }
-  return { label: "High", color: "text-red-400" }
+    return { label: "Elevated", tone: "text-status-watch", dot: "bg-status-watch" }
+  return { label: "High", tone: "text-status-off", dot: "bg-status-off" }
+}
+
+function saveTone(msg: string) {
+  return msg.includes("Error") || msg.includes("required") || msg.includes("Enter")
+    ? "text-status-off"
+    : "text-status-on"
 }
 
 function BloodPressureSection() {
@@ -69,7 +75,7 @@ function BloodPressureSection() {
         }),
       })
       if (res.ok) {
-        setSaveMsg("Saved!")
+        setSaveMsg("Saved")
         setForm({ systolic: "", diastolic: "", pulse: "", notes: "" })
         await load()
       } else {
@@ -106,7 +112,10 @@ function BloodPressureSection() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold flex items-center gap-2">❤️ Blood Pressure</h2>
+        <h2 className="text-lg font-semibold flex items-center gap-2">
+          <HeartPulse className="h-5 w-5 text-muted-foreground" aria-hidden />
+          Blood pressure
+        </h2>
         <p className="text-sm text-muted-foreground mt-0.5">Log and track your blood pressure readings</p>
       </div>
 
@@ -165,16 +174,16 @@ function BloodPressureSection() {
 
             {/* Color-coding legend */}
             <div className="flex flex-wrap gap-3 text-xs">
-              <span className="flex items-center gap-1.5 text-green-400">
-                <span className="inline-block w-2 h-2 rounded-full bg-green-400" />
+              <span className="flex items-center gap-1.5 text-foreground">
+                <span className="inline-block w-2 h-2 rounded-full bg-status-on" />
                 Normal (&lt;120/80)
               </span>
-              <span className="flex items-center gap-1.5 text-yellow-400">
-                <span className="inline-block w-2 h-2 rounded-full bg-yellow-400" />
+              <span className="flex items-center gap-1.5 text-foreground">
+                <span className="inline-block w-2 h-2 rounded-full bg-status-watch" />
                 Elevated (120–139 / 80–89)
               </span>
-              <span className="flex items-center gap-1.5 text-red-400">
-                <span className="inline-block w-2 h-2 rounded-full bg-red-400" />
+              <span className="flex items-center gap-1.5 text-foreground">
+                <span className="inline-block w-2 h-2 rounded-full bg-status-off" />
                 High (≥140/90)
               </span>
             </div>
@@ -184,7 +193,7 @@ function BloodPressureSection() {
                 {saving ? "Saving…" : "Log reading"}
               </Button>
               {saveMsg && (
-                <span className={cn("text-xs", saveMsg.includes("Error") ? "text-red-400" : "text-green-400")}>
+                <span className={cn("text-xs", saveTone(saveMsg))}>
                   {saveMsg}
                 </span>
               )}
@@ -200,12 +209,12 @@ function BloodPressureSection() {
             <CardTitle className="text-sm">Last {readings.length} reading{readings.length !== 1 ? "s" : ""}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+            <div className="min-w-0 max-w-full overflow-x-auto">
+              <table className="w-max min-w-full text-xs">
                 <thead>
                   <tr className="text-muted-foreground border-b border-border/40">
-                    <th className="text-left py-2 pr-3 font-medium">Date</th>
-                    <th className="text-right py-2 px-2 font-medium">BP (mmHg)</th>
+                    <th className="text-left py-2 pr-3 font-medium whitespace-nowrap">Date</th>
+                    <th className="text-right py-2 px-2 font-medium whitespace-nowrap">BP (mmHg)</th>
                     <th className="text-right py-2 px-2 font-medium">Pulse</th>
                     <th className="text-left py-2 px-2 font-medium">Status</th>
                     <th className="text-left py-2 px-2 font-medium">Notes</th>
@@ -218,17 +227,22 @@ function BloodPressureSection() {
                     return (
                       <tr key={r.id} className="border-b border-border/20 last:border-0 hover:bg-secondary/30 transition-colors">
                         <td className="py-2 pr-3 text-muted-foreground whitespace-nowrap">{formatDate(r.loggedAt)}</td>
-                        <td className="text-right py-2 px-2 tabular-nums font-semibold">
-                          <span className={cat.color}>{r.systolic}/{r.diastolic}</span>
+                        <td className="text-right py-2 px-2 tabular-nums font-medium text-foreground">
+                          {r.systolic}/{r.diastolic}
                         </td>
                         <td className="text-right py-2 px-2 tabular-nums">{r.pulse ?? "—"}</td>
-                        <td className={cn("py-2 px-2 font-medium", cat.color)}>{cat.label}</td>
+                        <td className="py-2 px-2">
+                          <span className={cn("inline-flex items-center gap-1.5 font-medium", cat.tone)}>
+                            <span className={cn("inline-block w-2 h-2 rounded-full", cat.dot)} />
+                            {cat.label}
+                          </span>
+                        </td>
                         <td className="py-2 px-2 text-muted-foreground max-w-[120px] truncate">{r.notes ?? "—"}</td>
                         <td className="py-2 pl-2">
                           <button
                             onClick={() => handleDelete(r.id)}
                             disabled={deleting === r.id}
-                            className="p-1 rounded text-muted-foreground hover:text-red-400 hover:bg-red-400/10 transition-colors disabled:opacity-40"
+                            className="p-1 rounded text-muted-foreground hover:text-status-off hover:bg-status-off/10 transition-colors disabled:opacity-40"
                             aria-label="Delete"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -259,7 +273,7 @@ function BloodPressureSection() {
       {!loading && readings.length === 0 && (
         <Card>
           <CardContent className="py-8 flex flex-col items-center gap-2 text-muted-foreground">
-            <span className="text-3xl">❤️</span>
+            <HeartPulse className="h-8 w-8 opacity-40" aria-hidden />
             <p className="text-sm">No readings yet. Log your first reading above.</p>
           </CardContent>
         </Card>
@@ -290,7 +304,7 @@ const BML_METRICS: { key: BmlMetricKey; label: string; unit: string }[] = [
   { key: "hipsCm",    label: "Hips",     unit: " cm" },
   { key: "neckCm",    label: "Neck",     unit: " cm" },
   { key: "bicepCm",   label: "Bicep",    unit: " cm" },
-  { key: "bodyFatPct",label: "Body Fat", unit: "%"   },
+  { key: "bodyFatPct",label: "Body fat", unit: "%"   },
 ]
 
 function BmlTrend({ current, prev }: { current: number | null; prev: number | null }) {
@@ -299,7 +313,7 @@ function BmlTrend({ current, prev }: { current: number | null; prev: number | nu
   if (Math.abs(diff) < 0.05) return <span className="text-xs text-muted-foreground">—</span>
   const up = diff > 0
   return (
-    <span className={cn("inline-flex items-center gap-0.5 text-xs font-medium", up ? "text-red-400" : "text-green-400")}>
+    <span className={cn("inline-flex items-center gap-0.5 text-xs font-medium tabular-nums", up ? "text-status-off" : "text-status-on")}>
       {up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
       {Math.abs(diff).toFixed(1)}
     </span>
@@ -354,7 +368,7 @@ function BodyMeasurementsSection() {
         body: JSON.stringify(payload),
       })
       if (res.ok) {
-        setSaveMsg("Saved!")
+        setSaveMsg("Saved")
         setForm({ waistCm: "", chestCm: "", hipsCm: "", neckCm: "", bicepCm: "", bodyFatPct: "", notes: "" })
         await load()
       } else {
@@ -394,7 +408,7 @@ function BodyMeasurementsSection() {
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Body Measurements</p>
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Body measurements</p>
         <p className="text-sm text-muted-foreground mt-0.5">Track waist, chest, hips, neck, bicep, and body fat over time</p>
       </div>
 
@@ -434,10 +448,10 @@ function BodyMeasurementsSection() {
             </div>
             <div className="flex items-center gap-3">
               <Button type="submit" disabled={saving} size="sm">
-                {saving ? "Saving…" : "Log Measurements"}
+                {saving ? "Saving…" : "Log measurements"}
               </Button>
               {saveMsg && (
-                <span className={cn("text-xs", saveMsg.includes("Error") || saveMsg.includes("Enter") ? "text-red-400" : "text-green-400")}>
+                <span className={cn("text-xs", saveTone(saveMsg))}>
                   {saveMsg}
                 </span>
               )}
@@ -453,7 +467,7 @@ function BodyMeasurementsSection() {
           {chips.map(({ key, label, unit }) => (
             <span
               key={key}
-              className="inline-flex items-center rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-xs font-medium"
+              className="inline-flex items-center rounded-full border border-border bg-secondary/60 px-2.5 py-0.5 text-xs font-medium tabular-nums"
             >
               {label}: {(latest[key] as number).toFixed(1)}{unit}
             </span>
@@ -468,13 +482,13 @@ function BodyMeasurementsSection() {
             <CardTitle className="text-sm">Last {display10.length} reading{display10.length !== 1 ? "s" : ""}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+            <div className="min-w-0 max-w-full overflow-x-auto">
+              <table className="w-max min-w-full text-xs">
                 <thead>
                   <tr className="text-muted-foreground border-b border-border/40">
-                    <th className="text-left py-2 pr-3 font-medium">Date</th>
+                    <th className="text-left py-2 pr-3 font-medium whitespace-nowrap">Date</th>
                     {activeMetrics.map(({ key, label }) => (
-                      <th key={key} className="text-right py-2 px-2 font-medium">{label}</th>
+                      <th key={key} className="text-right py-2 px-2 font-medium whitespace-nowrap">{label}</th>
                     ))}
                     <th className="py-2 pl-2" />
                   </tr>
@@ -505,7 +519,7 @@ function BodyMeasurementsSection() {
                           <button
                             onClick={() => handleDelete(r.id)}
                             disabled={deleting === r.id}
-                            className="p-1 rounded text-muted-foreground hover:text-red-400 hover:bg-red-400/10 transition-colors disabled:opacity-40"
+                            className="p-1 rounded text-muted-foreground hover:text-status-off hover:bg-status-off/10 transition-colors disabled:opacity-40"
                             aria-label="Delete"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -567,11 +581,11 @@ interface ApiResponse {
   heightCm: number | null
 }
 
-function bmiLabel(bmi: number): { label: string; color: string } {
-  if (bmi < 18.5) return { label: "Underweight", color: "text-yellow-400" }
-  if (bmi < 25) return { label: "Normal", color: "text-green-400" }
-  if (bmi < 30) return { label: "Overweight", color: "text-orange-400" }
-  return { label: "Obese", color: "text-red-400" }
+function bmiLabel(bmi: number): { label: string; tone: string; dot: string } {
+  if (bmi < 18.5) return { label: "Underweight", tone: "text-status-watch", dot: "bg-status-watch" }
+  if (bmi < 25) return { label: "Normal", tone: "text-status-on", dot: "bg-status-on" }
+  if (bmi < 30) return { label: "Overweight", tone: "text-status-watch", dot: "bg-status-watch" }
+  return { label: "Obese", tone: "text-status-off", dot: "bg-status-off" }
 }
 
 function Sparkline({ values }: { values: number[] }) {
@@ -597,8 +611,9 @@ function DeltaBadge({ current, prev, unit }: { current: number; prev: number | n
   if (Math.abs(diff) < 0.01) return <span className="text-xs text-muted-foreground">no change</span>
   const positive = diff > 0
   return (
-    <span className={cn("text-xs font-medium", positive ? "text-red-400" : "text-green-400")}>
-      {positive ? "↑" : "↓"} {Math.abs(diff)}{unit}
+    <span className={cn("inline-flex items-center gap-0.5 text-xs font-medium tabular-nums", positive ? "text-status-off" : "text-status-on")}>
+      {positive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+      {Math.abs(diff)}{unit}
     </span>
   )
 }
@@ -608,7 +623,7 @@ type MetricKey = "weightKg" | "waistCm" | "hipsCm" | "chestCm" | "neckCm" | "bod
 const METRICS: { key: MetricKey; label: string; unit: string }[] = [
   { key: "weightKg", label: "Weight", unit: " kg" },
   { key: "waistCm", label: "Waist", unit: " cm" },
-  { key: "bodyFatPct", label: "Body Fat", unit: "%" },
+  { key: "bodyFatPct", label: "Body fat", unit: "%" },
   { key: "musclePct", label: "Muscle", unit: "%" },
   { key: "hipsCm", label: "Hips", unit: " cm" },
   { key: "chestCm", label: "Chest", unit: " cm" },
@@ -677,7 +692,7 @@ export default function BodyPage() {
         body: JSON.stringify(body),
       })
       if (res.ok) {
-        setSaveMsg("Saved!")
+        setSaveMsg("Saved")
         setForm(f => ({ ...f, weightKg: "", waistCm: "", hipsCm: "", chestCm: "", neckCm: "", bodyFatPct: "", musclePct: "", notes: "" }))
         await load()
       } else {
@@ -734,7 +749,10 @@ export default function BodyPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">📏 Body & Trackers</h1>
+        <h1 className="text-2xl font-semibold flex items-center gap-2">
+          <Ruler className="h-6 w-6 text-muted-foreground" aria-hidden />
+          Body & trackers
+        </h1>
         <p className="text-sm text-muted-foreground mt-0.5">Weight, measurements, blood pressure and custom metrics</p>
       </div>
 
@@ -742,7 +760,7 @@ export default function BodyPage() {
 
       {/* Height setup prompt */}
       {!heightCm && (
-        <Card className="border-yellow-500/30 bg-yellow-500/5">
+        <Card className="border-status-watch/30 bg-status-watch/5">
           <CardContent className="pt-4 pb-4">
             <p className="text-sm font-medium mb-2">Set your height to enable BMI calculation</p>
             <div className="flex items-center gap-2">
@@ -777,11 +795,14 @@ export default function BodyPage() {
               <Card key={key}>
                 <CardContent className="pt-3 pb-3">
                   <p className="text-xs text-muted-foreground mb-1">{label}</p>
-                  <p className={cn("text-lg font-bold tabular-nums", isBmi && bmiInfo ? bmiInfo.color : "text-foreground")}>
+                  <p className="text-lg font-semibold tabular-nums text-foreground">
                     {latest.toFixed(1)}{unit}
                   </p>
                   {isBmi && bmiInfo && (
-                    <p className={cn("text-xs", bmiInfo.color)}>{bmiInfo.label}</p>
+                    <p className={cn("inline-flex items-center gap-1.5 text-xs font-medium", bmiInfo.tone)}>
+                      <span className={cn("inline-block w-2 h-2 rounded-full", bmiInfo.dot)} />
+                      {bmiInfo.label}
+                    </p>
                   )}
                   <div className="flex items-center justify-between mt-1.5">
                     <DeltaBadge current={latest} prev={prev} unit={unit} />
@@ -800,7 +821,7 @@ export default function BodyPage() {
           <div className="flex items-center justify-between">
             <CardTitle className="text-sm">Log measurement</CardTitle>
             {heightCm && (
-              <span className="text-xs text-muted-foreground">Height: {heightCm} cm</span>
+              <span className="text-xs text-muted-foreground tabular-nums">Height: {heightCm} cm</span>
             )}
           </div>
         </CardHeader>
@@ -821,7 +842,7 @@ export default function BodyPage() {
                 <Input type="number" step="0.1" placeholder="e.g. 82" value={form.waistCm} onChange={e => setForm(f => ({ ...f, waistCm: e.target.value }))} className={inputCls} />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Body Fat (%)</Label>
+                <Label className="text-xs">Body fat (%)</Label>
                 <Input type="number" step="0.1" placeholder="e.g. 18.5" value={form.bodyFatPct} onChange={e => setForm(f => ({ ...f, bodyFatPct: e.target.value }))} className={inputCls} />
               </div>
             </div>
@@ -866,7 +887,7 @@ export default function BodyPage() {
                 {saving ? "Saving…" : "Log entry"}
               </Button>
               {saveMsg && (
-                <span className={cn("text-xs", saveMsg.includes("Error") ? "text-red-400" : "text-green-400")}>
+                <span className={cn("text-xs", saveTone(saveMsg))}>
                   {saveMsg}
                 </span>
               )}
@@ -898,20 +919,20 @@ export default function BodyPage() {
                 ))}
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
+              <div className="min-w-0 max-w-full overflow-x-auto">
+                <table className="w-max min-w-full text-xs">
                   <thead>
                     <tr className="text-muted-foreground border-b border-border/40">
-                      <th className="text-left py-2 pr-3 font-medium">Date</th>
-                      <th className="text-right py-2 px-2 font-medium">Weight</th>
-                      <th className="text-right py-2 px-2 font-medium">Waist</th>
-                      <th className="text-right py-2 px-2 font-medium">Hips</th>
-                      <th className="text-right py-2 px-2 font-medium">Chest</th>
-                      <th className="text-right py-2 px-2 font-medium">Neck</th>
-                      <th className="text-right py-2 px-2 font-medium">Fat%</th>
-                      <th className="text-right py-2 px-2 font-medium">Muscle%</th>
-                      <th className="text-right py-2 px-2 font-medium">BMI</th>
-                      <th className="py-2 pl-2" />
+                      <th className="text-left py-2 pr-3 font-medium whitespace-nowrap">Date</th>
+                      <th className="text-right py-2 px-2 font-medium whitespace-nowrap">Weight</th>
+                      <th className="text-right py-2 px-2 font-medium whitespace-nowrap">Waist</th>
+                      <th className="text-right py-2 px-2 font-medium whitespace-nowrap">Hips</th>
+                      <th className="text-right py-2 px-2 font-medium whitespace-nowrap">Chest</th>
+                      <th className="text-right py-2 px-2 font-medium whitespace-nowrap">Neck</th>
+                      <th className="text-right py-2 px-2 font-medium whitespace-nowrap">Fat %</th>
+                      <th className="text-right py-2 px-2 font-medium whitespace-nowrap">Muscle %</th>
+                      <th className="text-right py-2 px-2 font-medium whitespace-nowrap">BMI</th>
+                      <th className="py-2 pl-2 pr-1" />
                     </tr>
                   </thead>
                   <tbody>
@@ -920,21 +941,26 @@ export default function BodyPage() {
                       return (
                         <tr key={m.id} className="border-b border-border/20 last:border-0 hover:bg-secondary/30 transition-colors">
                           <td className="py-2 pr-3 text-muted-foreground whitespace-nowrap">{m.date}</td>
-                          <td className="text-right py-2 px-2 tabular-nums">{m.weightKg != null ? `${m.weightKg.toFixed(1)} kg` : "—"}</td>
-                          <td className="text-right py-2 px-2 tabular-nums">{m.waistCm != null ? `${m.waistCm}` : "—"}</td>
-                          <td className="text-right py-2 px-2 tabular-nums">{m.hipsCm != null ? `${m.hipsCm}` : "—"}</td>
-                          <td className="text-right py-2 px-2 tabular-nums">{m.chestCm != null ? `${m.chestCm}` : "—"}</td>
-                          <td className="text-right py-2 px-2 tabular-nums">{m.neckCm != null ? `${m.neckCm}` : "—"}</td>
-                          <td className="text-right py-2 px-2 tabular-nums">{m.bodyFatPct != null ? `${m.bodyFatPct}%` : "—"}</td>
-                          <td className="text-right py-2 px-2 tabular-nums">{m.musclePct != null ? `${m.musclePct}%` : "—"}</td>
-                          <td className={cn("text-right py-2 px-2 tabular-nums font-medium", bmiInfo?.color)}>
-                            {m.bmi != null ? m.bmi.toFixed(1) : "—"}
+                          <td className="text-right py-2 px-2 tabular-nums whitespace-nowrap">{m.weightKg != null ? `${m.weightKg.toFixed(1)} kg` : "—"}</td>
+                          <td className="text-right py-2 px-2 tabular-nums whitespace-nowrap">{m.waistCm != null ? `${m.waistCm}` : "—"}</td>
+                          <td className="text-right py-2 px-2 tabular-nums whitespace-nowrap">{m.hipsCm != null ? `${m.hipsCm}` : "—"}</td>
+                          <td className="text-right py-2 px-2 tabular-nums whitespace-nowrap">{m.chestCm != null ? `${m.chestCm}` : "—"}</td>
+                          <td className="text-right py-2 px-2 tabular-nums whitespace-nowrap">{m.neckCm != null ? `${m.neckCm}` : "—"}</td>
+                          <td className="text-right py-2 px-2 tabular-nums whitespace-nowrap">{m.bodyFatPct != null ? `${m.bodyFatPct}%` : "—"}</td>
+                          <td className="text-right py-2 px-2 tabular-nums whitespace-nowrap">{m.musclePct != null ? `${m.musclePct}%` : "—"}</td>
+                          <td className="text-right py-2 px-2 tabular-nums font-medium text-foreground whitespace-nowrap">
+                            {m.bmi != null ? (
+                              <span className="inline-flex items-center justify-end gap-1.5">
+                                {m.bmi.toFixed(1)}
+                                {bmiInfo && <span className={cn("inline-block w-2 h-2 rounded-full", bmiInfo.dot)} title={bmiInfo.label} />}
+                              </span>
+                            ) : "—"}
                           </td>
-                          <td className="py-2 pl-2">
+                          <td className="py-2 pl-2 pr-1">
                             <button
                               onClick={() => handleDelete(m.id)}
                               disabled={deleting === m.id}
-                              className="p-1 rounded text-muted-foreground hover:text-red-400 hover:bg-red-400/10 transition-colors disabled:opacity-40"
+                              className="p-1 rounded text-muted-foreground hover:text-status-off hover:bg-status-off/10 transition-colors disabled:opacity-40"
                               aria-label="Delete"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -954,7 +980,7 @@ export default function BodyPage() {
       {!loading && measurements.length === 0 && (
         <Card>
           <CardContent className="py-12 flex flex-col items-center gap-2 text-muted-foreground">
-            <span className="text-4xl">📏</span>
+            <Ruler className="h-10 w-10 opacity-40" aria-hidden />
             <p className="text-sm">No measurements yet. Log your first entry above.</p>
           </CardContent>
         </Card>
@@ -978,7 +1004,10 @@ export default function BodyPage() {
       <div className="pt-2 border-t border-border/40">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold flex items-center gap-2">📐 Custom Trackers</h2>
+            <h2 className="text-base font-semibold flex items-center gap-2">
+              <Activity className="h-4 w-4 text-muted-foreground" aria-hidden />
+              Custom trackers
+            </h2>
             <p className="text-xs text-muted-foreground mt-0.5">Log and chart any metric you define</p>
           </div>
           <a href="/dashboard/custom" className="text-xs text-primary/70 hover:text-primary transition-colors flex items-center gap-1">

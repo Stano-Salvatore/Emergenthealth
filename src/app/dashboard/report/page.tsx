@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react"
 import { Check, FileText, Mail, Printer, RefreshCw } from "lucide-react"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import type { HealthReport } from "@/lib/health-report"
 import { labValueText } from "@/lib/lab-flags"
 import { printPage, printSupport } from "@/lib/native/print"
@@ -36,7 +37,7 @@ function Delta({ now, prev, decimals, higherIsBetter }: { now: number | null; pr
   if (Math.abs(diff) < 1 / (f * 2)) return <span className="text-muted-foreground/60">no change</span>
   const better = higherIsBetter ? diff > 0 : diff < 0
   return (
-    <span className={better ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}>
+    <span className={`tabular-nums ${better ? "text-status-on" : "text-status-watch"}`}>
       {shown > 0 ? "+" : ""}{shown}
     </span>
   )
@@ -45,7 +46,7 @@ function Delta({ now, prev, decimals, higherIsBetter }: { now: number | null; pr
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="report-section mt-6">
-      <h2 className="text-[13px] font-bold uppercase tracking-widest text-primary print:text-black border-b border-border print:border-black/30 pb-1 mb-2">
+      <h2 className="text-[13px] font-semibold uppercase tracking-widest text-primary print:text-black border-b border-border print:border-black/30 pb-1 mb-2">
         {title}
       </h2>
       {children}
@@ -65,7 +66,7 @@ function TableScroll({ children }: { children: React.ReactNode }) {
 
 const TABLE = "w-full min-w-[34rem] print:min-w-0"
 
-const TH = "text-left font-semibold text-[11px] uppercase tracking-wide text-muted-foreground print:text-black/60 py-1 pr-3"
+const TH = "text-left font-medium text-[11px] uppercase tracking-wide text-muted-foreground print:text-black/60 py-1 pr-3"
 const TD = "py-1 pr-3 align-top"
 
 export default function ReportPage() {
@@ -134,11 +135,14 @@ export default function ReportPage() {
 
   return (
     <div className="max-w-3xl">
+      <div className="print-hide mb-4">
+        <CraftedHeader />
+      </div>
       {/* ── Controls (never printed) ── */}
       <div className="print-hide">
         <div className="flex items-start justify-between gap-3 flex-wrap mb-1">
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <FileText className="h-6 w-6 text-primary shrink-0" /> Health report
+          <h1 className="text-2xl font-semibold flex items-center gap-2">
+            <FileText className="h-6 w-6 text-muted-foreground shrink-0" /> Health report
           </h1>
           <div className="flex items-center gap-2">
             <button
@@ -185,9 +189,9 @@ export default function ReportPage() {
             </button>
           ))}
         </div>
-        {error && <p className="text-sm text-red-400 bg-red-500/10 rounded-lg px-3 py-2 mb-4">{error}</p>}
+        {error && <p className="text-sm text-status-off bg-status-off/10 rounded-lg px-3 py-2 mb-4">{error}</p>}
         {sent && sent !== "sent" && (
-          <p className="text-sm text-amber-400 bg-amber-500/10 rounded-lg px-3 py-2 mb-4">{sent}</p>
+          <p className="text-sm text-status-watch bg-status-watch/10 rounded-lg px-3 py-2 mb-4">{sent}</p>
         )}
         {loading && (
           <div className="space-y-3 animate-pulse">
@@ -200,7 +204,7 @@ export default function ReportPage() {
       {report && !loading && (
         <article className="report-doc text-sm leading-relaxed">
           <header className="report-section border-b-2 border-primary print:border-black pb-3">
-            <h1 className="text-xl font-bold">Health summary</h1>
+            <h1 className="text-xl font-semibold">Health summary</h1>
             <p className="text-muted-foreground print:text-black/70 text-[13px] mt-0.5">
               {report.user.name ?? "Patient"} · {fmtDay(report.from)} – {fmtDay(report.to)} ({report.periodDays} days)
             </p>
@@ -234,7 +238,7 @@ export default function ReportPage() {
 
           <Section title="Data coverage">
             <p>
-              Wearable data on <strong>{report.coverage.daysWithWearable} of {report.periodDays} days</strong>
+              Wearable data on <strong className="tabular-nums">{report.coverage.daysWithWearable} of {report.periodDays} days</strong>
               {report.coverage.longestGapDays > 1 && <> · longest uninterrupted gap {report.coverage.longestGapDays} days</>}.
               Averages below are computed only over days with a reading; missing days are not counted as zero.
             </p>
@@ -258,13 +262,13 @@ export default function ReportPage() {
                   {report.metrics.map(m => (
                     <tr key={m.key} className="border-t border-border/50 print:border-black/10">
                       <td className={TD}>{m.label}</td>
-                      <td className={`${TD} font-semibold`}>{m.avg}{m.unit}</td>
-                      <td className={TD}>{m.min}–{m.max}</td>
+                      <td className={`${TD} font-semibold tabular-nums`}>{m.avg}{m.unit}</td>
+                      <td className={`${TD} tabular-nums`}>{m.min}–{m.max}</td>
                       <td className={TD}>
                         {m.prevAvg != null ? `${m.prevAvg}${m.unit} (${m.prevDays} d)` : m.prevDays > 0 ? `too few (${m.prevDays} d)` : "—"}
                       </td>
                       <td className={TD}><Delta now={m.avg} prev={m.prevAvg} decimals={m.decimals} higherIsBetter={m.higherIsBetter} /></td>
-                      <td className={TD}>
+                      <td className={`${TD} tabular-nums`}>
                         {m.days}
                         {m.excludedDays ? (
                           <span className="block text-[11px] text-muted-foreground print:text-black/60">
@@ -297,7 +301,7 @@ export default function ReportPage() {
                 <tbody>
                   {report.meds.map(m => (
                     <tr key={m.name} className="border-t border-border/50 print:border-black/10">
-                      <td className={TD}>{m.name}{m.stopped && <span className="text-amber-500 text-xs"> (stopped)</span>}</td>
+                      <td className={TD}>{m.name}{m.stopped && <span className="text-status-watch text-xs"> (stopped)</span>}</td>
                       <td className={TD}>{m.dose ?? "—"}</td>
                       <td className={TD}>{m.typicalDose ?? "—"}</td>
                       <td className={TD}>{m.times.length ? m.times.join(", ") : "—"}{m.daysOfWeek.length > 0 && m.daysOfWeek.length < 7 ? " (some days)" : ""}</td>
@@ -453,7 +457,7 @@ export default function ReportPage() {
                   {report.labs.map(l => (
                     <tr key={l.marker} className="border-t border-border/50 print:border-black/10">
                       <td className={TD}>{l.marker}</td>
-                      <td className={`${TD} font-semibold ${l.flag === "high" || l.flag === "low" ? "text-red-600 dark:text-red-400" : ""}`}>
+                      <td className={`${TD} font-semibold tabular-nums ${l.flag === "high" || l.flag === "low" ? "text-status-off" : "text-foreground"}`}>
                         {labValueText(l.value, l.qualifier)} {l.unit}
                         {l.flag === "high" && " ↑"}
                         {l.flag === "low" && " ↓"}

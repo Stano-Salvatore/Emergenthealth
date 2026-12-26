@@ -74,7 +74,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   if (activeTab === "weight") {
     return (
       <div className="space-y-6">
-        <CraftedHeader title="Health" />
+        <CraftedHeader />
         <WeightPage />
       </div>
     )
@@ -82,7 +82,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   if (activeTab === "body") {
     return (
       <div className="space-y-6">
-        <CraftedHeader title="Health" />
+        <CraftedHeader />
         <BodyPage />
       </div>
     )
@@ -90,7 +90,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   if (activeTab === "labs" && isFeatureEnabled("labs")) {
     return (
       <div className="space-y-6">
-        <CraftedHeader title="Health" />
+        <CraftedHeader />
         <LabsPage />
       </div>
     )
@@ -306,7 +306,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
       />
       <div className="original-only flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold">Health</h1>
+          <h1 className="text-2xl font-semibold">Health</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
             {/* Provenance only when it is known. Rows carry no source, so
                 this used to credit a ring to Health Connect, Samsung and
@@ -457,12 +457,12 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
 
           {/* ── sleep debt ── */}
           {debt && (
-            <Card className={debtMin > 120 ? "border-red-500/30" : debtMin > 0 ? "border-amber-500/30" : "border-green-500/30"}>
+            <Card className={debtMin > 120 ? "border-status-off/30" : debtMin > 0 ? "border-status-watch/30" : "border-status-on/30"}>
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
                     <Moon className="h-4 w-4 text-primary" />
-                    Sleep Debt — last {debt.nights} nights
+                    Sleep debt — last {debt.nights} nights
                   </CardTitle>
                   <Badge variant="secondary" className={`text-xs font-semibold flex items-center gap-1 ${debtMin > 120 ? "text-status-off" : debtMin > 0 ? "text-status-watch" : "text-status-on"}`}>
                     {debtMin > 120 ? <TrendingDown className="h-3 w-3" /> : debtMin > 0 ? <Minus className="h-3 w-3" /> : <TrendingUp className="h-3 w-3" />}
@@ -475,10 +475,10 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-xs text-muted-foreground">
                     <span>Actual sleep</span>
-                    <span>{(debtActualMin / 60).toFixed(1)}h of {(debtGoalMin / 60).toFixed(0)}h goal</span>
+                    <span className="tabular-nums">{(debtActualMin / 60).toFixed(1)}h of {(debtGoalMin / 60).toFixed(0)}h goal</span>
                   </div>
                   <Progress value={Math.min((debtActualMin / debtGoalMin) * 100, 100)}
-                    className={`h-2 ${debtMin > 120 ? "[&>div]:bg-red-500" : debtMin > 0 ? "[&>div]:bg-amber-500" : "[&>div]:bg-green-500"}`} />
+                    className={`h-2 ${debtMin > 120 ? "[&>div]:bg-status-off" : debtMin > 0 ? "[&>div]:bg-status-watch" : "[&>div]:bg-status-on"}`} />
                 </div>
 
                 {/* Per-night bars */}
@@ -509,12 +509,12 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
 
                 {/* Tip */}
                 {debtMin > 120 && (
-                  <p className="text-xs text-muted-foreground bg-red-500/5 border border-red-500/15 rounded-lg px-3 py-2">
+                  <p className="text-xs text-muted-foreground bg-status-off/5 border border-status-off/15 rounded-lg px-3 py-2">
                     You are {(debtMin / 60).toFixed(1)}h short this week. Adding 30–45 min earlier each night is gentler than trying to repay a large debt in one go.
                   </p>
                 )}
                 {debtMin <= 0 && (
-                  <p className="text-xs text-muted-foreground bg-green-500/5 border border-green-500/15 rounded-lg px-3 py-2">
+                  <p className="text-xs text-muted-foreground bg-status-on/5 border border-status-on/15 rounded-lg px-3 py-2">
                     You are on track — {(Math.abs(debtMin) / 60).toFixed(1)}h ahead of your sleep goal this week.
                   </p>
                 )}
@@ -529,7 +529,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
                     <Moon className="h-4 w-4 text-primary" />
-                    Sleep Regularity — last {rhythmNow.pairs + 1} nights
+                    Sleep regularity — last {rhythmNow.pairs + 1} nights
                   </CardTitle>
                   {rhythmShift != null && Math.abs(rhythmShift) >= 2 && (
                     <Badge variant="secondary" className={`text-xs font-semibold flex items-center gap-1 ${rhythmShift > 0 ? "text-status-on" : "text-status-watch"}`}>
@@ -556,7 +556,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                   on two days running. 100 is the same hours every day; 0 is today telling you nothing about tomorrow.
                   {rhythmBefore != null && rhythmShift != null && Math.abs(rhythmShift) < 2 && " Level with the month before."}
                 </p>
-                <p className="text-[11px] text-muted-foreground/80 leading-relaxed border-l-2 border-amber-500/40 pl-2">
+                <p className="text-[11px] text-muted-foreground/80 leading-relaxed border-l-2 border-status-watch/40 pl-2">
                   Read off the time you were in bed, which is the window the ring reports — lying awake at 04:00 counts
                   as asleep here. Nights with no recording are left out rather than counted as a day spent up, so this
                   is {rhythmNow.pairs} {rhythmNow.pairs === 1 ? "pair" : "pairs"} of days, not every pair in the month.
@@ -698,7 +698,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
 
                 {/* Body & recovery section */}
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">Body & Recovery</p>
+                  <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">Body & recovery</p>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     <StatBox icon={<Heart className="h-4 w-4 text-heart" />} label="Resting HR"
                       value={latestLog.restingHR != null ? `${latestLog.restingHR} bpm` : "—"} />
@@ -972,7 +972,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
       {stravaActivities.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Recent Workouts</CardTitle>
+            <CardTitle className="text-sm font-medium">Recent workouts</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y">
@@ -1072,7 +1072,7 @@ function StatBox({ icon, label, value }: { icon: React.ReactNode; label: string;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">{icon}<span>{label}</span></div>
-      <span className="text-sm font-semibold">{value}</span>
+      <span className="text-sm font-semibold tabular-nums">{value}</span>
     </div>
   )
 }

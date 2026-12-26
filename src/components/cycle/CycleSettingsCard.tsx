@@ -138,7 +138,7 @@ export function CycleSettingsCard({ settings, today, setup, onSaved }: Props) {
         </span>
       </label>
 
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-status-off">{error}</p>}
 
       <div className={cn("flex gap-2", setup ? "flex-col" : "flex-row flex-wrap")}>
         <Button onClick={() => save(setup ? { enabled: true } : {})} disabled={busy}>

@@ -102,13 +102,13 @@ export function DayLogger({ day, today, log, earliest, onDay, onSaved }: Props) 
               onClick={() => save({ flow: current.flow === f ? null : f })}
               className={cn(
                 "rounded-xl border py-2 flex flex-col items-center gap-1 text-[11px] transition-colors",
-                current.flow === f ? "border-rose-400 bg-rose-500/15 text-foreground font-medium" : "border-border text-muted-foreground hover:text-foreground",
+                current.flow === f ? "border-heart bg-heart/15 text-foreground font-medium" : "border-border text-muted-foreground hover:text-foreground",
               )}
             >
               <span className="flex h-4 items-center">
-                {f === "spotting" ? <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                {f === "spotting" ? <span className="h-1.5 w-1.5 rounded-full bg-heart" />
                   : FLOW_DROPS[f] === 0 ? <span className="text-xs">—</span>
-                  : Array.from({ length: FLOW_DROPS[f] }, (_, i) => <Droplet key={i} className="h-3.5 w-3.5 text-rose-400 fill-rose-400/60" />)}
+                  : Array.from({ length: FLOW_DROPS[f] }, (_, i) => <Droplet key={i} className="h-3.5 w-3.5 text-heart fill-heart/60" />)}
               </span>
               {FLOW_LABEL[f]}
             </button>
@@ -130,7 +130,7 @@ export function DayLogger({ day, today, log, earliest, onDay, onSaved }: Props) 
         <p className="text-xs font-medium text-muted-foreground mb-2">Body</p>
         <div className="flex flex-wrap gap-1.5">
           {CYCLE_SYMPTOMS.map(s => (
-            <Chip key={s.key} on={(current.symptoms ?? []).includes(s.key)} onClick={() => toggle("symptoms", s.key)}>{s.emoji} {s.label}</Chip>
+            <Chip key={s.key} on={(current.symptoms ?? []).includes(s.key)} onClick={() => toggle("symptoms", s.key)}>{s.label}</Chip>
           ))}
         </div>
       </section>
@@ -139,7 +139,7 @@ export function DayLogger({ day, today, log, earliest, onDay, onSaved }: Props) 
         <p className="text-xs font-medium text-muted-foreground mb-2">Mood</p>
         <div className="flex flex-wrap gap-1.5">
           {CYCLE_MOODS.map(m => (
-            <Chip key={m.key} on={(current.moods ?? []).includes(m.key)} onClick={() => toggle("moods", m.key)}>{m.emoji} {m.label}</Chip>
+            <Chip key={m.key} on={(current.moods ?? []).includes(m.key)} onClick={() => toggle("moods", m.key)}>{m.label}</Chip>
           ))}
         </div>
       </section>
@@ -169,7 +169,7 @@ export function DayLogger({ day, today, log, earliest, onDay, onSaved }: Props) 
         </div>
       </details>
 
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-status-off">{error}</p>}
     </div>
   )
 }

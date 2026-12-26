@@ -6,7 +6,8 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
-import { Loader2, Trash2, Plus, ChevronDown } from "lucide-react"
+import { Loader2, Trash2, Plus, ChevronDown, Bandage, CloudSun } from "lucide-react"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 
@@ -83,11 +84,11 @@ const STARTERS = [
 ]
 
 const SEVERITY = [
-  { value: 1, label: "Barely", color: "bg-emerald-500" },
-  { value: 2, label: "Mild", color: "bg-lime-500" },
-  { value: 3, label: "Moderate", color: "bg-amber-500" },
-  { value: 4, label: "Bad", color: "bg-orange-500" },
-  { value: 5, label: "Severe", color: "bg-red-500" },
+  { value: 1, label: "Barely", color: "bg-status-on" },
+  { value: 2, label: "Mild", color: "bg-status-on/70" },
+  { value: 3, label: "Moderate", color: "bg-status-watch" },
+  { value: 4, label: "Bad", color: "bg-status-watch/80" },
+  { value: 5, label: "Severe", color: "bg-status-off" },
 ]
 
 const WHEN = [
@@ -178,8 +179,9 @@ export default function SymptomsPage() {
 
   return (
     <div className="space-y-6">
+      <CraftedHeader />
       <div>
-        <h1 className="text-2xl font-bold">Symptoms</h1>
+        <h1 className="text-2xl font-semibold">Symptoms</h1>
         <p className="text-muted-foreground text-sm mt-0.5">
           How you feel — so the patterns can explain it
         </p>
@@ -189,7 +191,10 @@ export default function SymptomsPage() {
       <Card className="border-primary/20 bg-primary/5">
         <CardContent className="pt-3 pb-3 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <p className="text-xs font-semibold whitespace-nowrap">🩹 Log a symptom</p>
+            <p className="text-xs font-semibold whitespace-nowrap flex items-center gap-1.5">
+              <Bandage className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+              Log a symptom
+            </p>
             <div className="flex gap-1 flex-wrap justify-end">
               {WHEN.map(w => (
                 <button
@@ -276,7 +281,7 @@ export default function SymptomsPage() {
       ) : logs.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="pt-8 pb-8 text-center space-y-2">
-            <p className="text-4xl">🌤️</p>
+            <CloudSun className="mx-auto h-10 w-10 text-muted-foreground" aria-hidden />
             <p className="text-sm text-muted-foreground">Nothing logged yet.</p>
             <p className="text-xs text-muted-foreground/60 max-w-xs mx-auto">
               Log a symptom whenever one shows up. After a couple of weeks the Insights page

@@ -25,6 +25,28 @@ function delta(current: number | null, prev: number | null) {
   return Math.round((current - prev) * 10) / 10
 }
 
+function readCSSVar(name: string) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+}
+
+function useCssColor(name: string, fallback: string) {
+  const [color, setColor] = useState(() => {
+    if (typeof document === "undefined") return fallback
+    return readCSSVar(name) || fallback
+  })
+  useEffect(() => {
+    const update = () => setColor(readCSSVar(name) || fallback)
+    update()
+    const obs = new MutationObserver(update)
+    obs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-accent", "data-theme", "data-ui", "class"],
+    })
+    return () => obs.disconnect()
+  }, [name, fallback])
+  return color
+}
+
 /**
  * Down was green and up was orange, for everybody.
  *
@@ -42,12 +64,12 @@ function TrendBadge({ diff, range }: { diff: number | null; range: WeightRange |
   )
   const down = diff < 0
   const verdict = weightChangeVerdict(range, diff)
-  const tone = verdict === "better" ? "text-emerald-400"
-    : verdict === "worse" ? "text-red-400"
+  const tone = verdict === "better" ? "text-status-on"
+    : verdict === "worse" ? "text-status-off"
     : "text-muted-foreground"
   return (
     <span
-      className={cn("flex items-center gap-1 text-xs font-medium", tone)}
+      className={cn("flex items-center gap-1 text-xs font-medium tabular-nums", tone)}
       title={
         verdict === "better" ? "towards your healthy range"
           : verdict === "worse" ? "away from your healthy range"
@@ -67,8 +89,8 @@ function CustomTooltip({ active, payload, label }: { active?: boolean; payload?:
   const when = typeof label === "number" ? format(new Date(label), "d MMM yyyy") : String(label ?? "")
   return (
     <div className="bg-popover border border-border rounded-lg px-3 py-2 text-xs shadow-lg">
-      <p className="font-semibold mb-1">{when}</p>
-      <p className="text-blue-400">{payload[0].value.toFixed(1)} kg</p>
+      <p className="font-medium mb-1">{when}</p>
+      <p className="text-foreground tabular-nums">{payload[0].value.toFixed(1)} kg</p>
     </div>
   )
 }
@@ -129,7 +151,7 @@ export default function WeightPage() {
         body: JSON.stringify({ weight: w, date: inputDate }),
       })
       if (res.ok) {
-        setSaveMsg("Saved!")
+        setSaveMsg("Saved")
         setInputWeight("")
         await load()
       } else {
@@ -173,16 +195,20 @@ export default function WeightPage() {
   const chartMax  = entries.length ? Math.ceil(Math.max(...entries.map(e => e.weight)) + 1) : 100
 
   const goalWeight: number | null = null // future: user-settable
+  const chartStroke = useCssColor("--domain-life", "#8d8da8")
+  const chartGrid = useCssColor("--border", "#201f32")
+  const chartTick = useCssColor("--muted-foreground", "#7a7a96")
+  const chartOn = useCssColor("--status-on", "#34d399")
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Scale className="h-6 w-6 text-blue-400" /> Weight
+          <h1 className="text-2xl font-semibold flex items-center gap-2">
+            <Scale className="h-6 w-6 text-muted-foreground" /> Weight
           </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Body weight history from Oura sync &amp; manual entry</p>
+          <p className="text-sm text-muted-foreground mt-0.5">Body weight history from connected devices and manual entry</p>
         </div>
         <button onClick={() => load()} disabled={loading}
           className="flex items-center gap-1.5 h-8 px-3 text-sm rounded-lg bg-secondary/80 border border-border hover:bg-accent transition-colors disabled:opacity-50">
@@ -196,8 +222,8 @@ export default function WeightPage() {
         <div className={cn(
           "rounded-xl border px-4 py-3 text-sm",
           range_.position === "inside"
-            ? "border-emerald-500/25 bg-emerald-500/5 text-emerald-300"
-            : "border-amber-500/25 bg-amber-500/10 text-amber-300",
+            ? "border-status-on/25 bg-status-on/5 text-foreground"
+            : "border-status-watch/25 bg-status-watch/10 text-foreground",
         )}>
           <p className="font-medium">
             Healthy range for {heightCm} cm: <span className="tabular-nums">{range_.minKg}–{range_.maxKg} kg</span>
@@ -224,13 +250,13 @@ export default function WeightPage() {
           { label: "Current", value: latest != null ? `${latest.toFixed(1)} kg` : "—", sub: null },
           { label: "vs 7 days ago", value: latest != null ? `${latest.toFixed(1)} kg` : "—", sub: <TrendBadge diff={weekDiff} range={range_} /> },
           { label: "vs 30 days ago", value: latest != null ? `${latest.toFixed(1)} kg` : "—", sub: <TrendBadge diff={monthDiff} range={range_} /> },
-          { label: `vs ${range}d ago`, value: latest != null ? `${latest.toFixed(1)} kg` : "—", sub: <TrendBadge diff={totalDiff} range={range_} /> },
+          { label: `vs ${range} days ago`, value: latest != null ? `${latest.toFixed(1)} kg` : "—", sub: <TrendBadge diff={totalDiff} range={range_} /> },
         ].map((s, i) => (
           <Card key={i}>
             <CardContent className="pt-4 pb-4">
               <p className="text-xs text-muted-foreground mb-1">{s.label}</p>
               {i === 0
-                ? <p className="text-2xl font-bold text-blue-400">{s.value}</p>
+                ? <p className="text-2xl font-semibold tabular-nums text-foreground">{s.value}</p>
                 : <>{s.sub}</>
               }
             </CardContent>
@@ -265,33 +291,33 @@ export default function WeightPage() {
             <div className="h-48 flex flex-col items-center justify-center gap-2 text-muted-foreground text-sm">
               <Scale className="h-8 w-8 opacity-30" />
               <p>No weight data yet.</p>
-              <p className="text-xs opacity-60">Log your first entry below, or sync from Oura if you track weight there.</p>
+              <p className="text-xs opacity-60">Log your first entry below, or sync from your wearable or health app.</p>
             </div>
           ) : (
             <ResponsiveContainer width="100%" height={220}>
               <ComposedChart data={series} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
                 <defs>
                   <linearGradient id="weightGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%"  stopColor="#3b82f6" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                    <stop offset="5%"  stopColor={chartStroke} stopOpacity={0.3} />
+                    <stop offset="95%" stopColor={chartStroke} stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid stroke="#1e1e2e" />
+                <CartesianGrid stroke={chartGrid} />
                 <XAxis
                   dataKey="ts" type="number" scale="time" domain={["dataMin", "dataMax"]}
-                  tick={{ fontSize: 10, fill: "#6b7280" }} axisLine={false} tickLine={false}
+                  tick={{ fontSize: 10, fill: chartTick }} axisLine={false} tickLine={false}
                   tickFormatter={t => { try { return format(new Date(t), tickFmt) } catch { return "" } }} />
-                <YAxis tick={{ fontSize: 10, fill: "#6b7280" }} axisLine={false} tickLine={false}
+                <YAxis tick={{ fontSize: 10, fill: chartTick }} axisLine={false} tickLine={false}
                   domain={[chartMin, chartMax]} tickFormatter={v => Number(v).toFixed(1)} />
                 <Tooltip content={<CustomTooltip />} />
                 {goalWeight != null && (
-                  <ReferenceLine y={goalWeight} stroke="#10b981" strokeDasharray="4 2" strokeOpacity={0.6}
-                    label={{ value: `Goal ${goalWeight}kg`, position: "right", fontSize: 10, fill: "#10b981" }} />
+                  <ReferenceLine y={goalWeight} stroke={chartOn} strokeDasharray="4 2" strokeOpacity={0.6}
+                    label={{ value: `Goal ${goalWeight}kg`, position: "right", fontSize: 10, fill: chartOn }} />
                 )}
                 <Area type="monotone" dataKey="weight" name="Weight"
-                  fill="url(#weightGrad)" stroke="#3b82f6" strokeWidth={2}
-                  dot={{ r: 2.5, fill: "#3b82f6", strokeWidth: 0 }}
-                  activeDot={{ r: 4, fill: "#3b82f6" }} />
+                  fill="url(#weightGrad)" stroke={chartStroke} strokeWidth={2}
+                  dot={{ r: 2.5, fill: chartStroke, strokeWidth: 0 }}
+                  activeDot={{ r: 4, fill: chartStroke }} />
               </ComposedChart>
             </ResponsiveContainer>
           )}
@@ -336,7 +362,7 @@ export default function WeightPage() {
               {saving ? "Saving…" : "Log"}
             </button>
             {saveMsg && (
-              <span className={cn("text-xs", saveMsg.includes("Error") ? "text-red-400" : "text-green-400")}>
+              <span className={cn("text-xs", saveMsg.includes("Error") ? "text-status-off" : "text-status-on")}>
                 {saveMsg}
               </span>
             )}
