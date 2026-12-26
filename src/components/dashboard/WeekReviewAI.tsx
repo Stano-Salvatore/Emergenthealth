@@ -87,7 +87,7 @@ export function WeekReviewAI() {
                 use (**bold** figures, bullets); render it so the markers show
                 as formatting, not literal asterisks. */}
             <div className="text-sm leading-relaxed text-foreground/90">
-              <ChatMarkdown text={review.narrative} />
+              <ChatMarkdown text={review.narrative.replace(/\s*🌱\s*$/u, "")} />
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-border/50">
               <p className="text-[10px] text-muted-foreground">

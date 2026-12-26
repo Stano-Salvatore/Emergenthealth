@@ -20,6 +20,9 @@ import { loadMoodSeries } from "@/lib/mood-series"
 import { weekTally } from "@/lib/habit-schedule"
 import { getVacationWindow, makeIsFrozen } from "@/lib/streak"
 import { sleepDebt } from "@/lib/sleep-rhythm"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { Sunrise } from "lucide-react"
 
 // The goals a user actually set, not three numbers chosen here. At 47 kg a
 // fixed 2 L target is not the same ask as it is at 90 kg, and the app already
@@ -39,8 +42,8 @@ function TrendArrow({ current, prev, higherIsBetter = true }: {
   const down = pct < -1
   const good = higherIsBetter ? up : down
   if (!up && !down) return <Minus className="h-3 w-3 text-muted-foreground" />
-  if (up) return <TrendingUp className={`h-3 w-3 ${good ? "text-green-400" : "text-red-400"}`} />
-  return <TrendingDown className={`h-3 w-3 ${good ? "text-green-400" : "text-red-400"}`} />
+  if (up) return <TrendingUp className={`h-3 w-3 ${good ? "text-green-400 log-good" : "text-red-400 log-off"}`} />
+  return <TrendingDown className={`h-3 w-3 ${good ? "text-green-400 log-good" : "text-red-400 log-off"}`} />
 }
 
 export default async function WeekPage() {
@@ -210,18 +213,20 @@ export default async function WeekPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
+      <CraftedHeader />
       <div>
-        <h1 className="text-2xl font-bold">Weekly Review</h1>
+        <h1 className="text-2xl font-bold original-only">Weekly Review</h1>
+        <h1 className="text-[21px] font-semibold tracking-[-0.025em] crafted-only">Weekly review</h1>
         {/* What this counts is wearable nights inside the calendar week, and it
             said "0 days of data" directly above a mood chart reporting 2 logged
             days and a seven-day average. The two are both right and measure
-            different things — this one is the ring, over Mon–today; the card
+            different things — this one is the recorded nights, over Mon–today; the card
             below rolls back seven days whatever the weekday — so each now says
             which it is rather than appearing to disagree. */}
         <p className="text-muted-foreground text-sm mt-0.5">
           {weekLabel} · {daysInWeek === 0
-            ? "no ring nights yet this week"
-            : `${daysInWeek} ring ${daysInWeek === 1 ? "night" : "nights"}`}
+            ? "no nights recorded yet this week"
+            : `${daysInWeek} ${daysInWeek === 1 ? "night" : "nights"} recorded`}
         </p>
       </div>
 
@@ -232,7 +237,7 @@ export default async function WeekPage() {
         <div className="rounded-2xl border border-dashed border-border/50 px-6 py-10 text-center">
           <p className="text-sm font-semibold">Nothing logged this week yet</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Ring nights, drinks, focus blocks and check-ins fill this page in as they happen.
+            Recorded nights, drinks, focus blocks and check-ins fill this page in as they happen.
           </p>
         </div>
       ) : (<>
@@ -277,7 +282,7 @@ export default async function WeekPage() {
               score of 81 met a resting HR of 58. A minimum width lets it
               actually scroll, inside the card, with the page still fixed. */}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[26rem] text-xs [&_th]:px-2 [&_td]:px-2 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0">
+            <table className="w-full min-w-[32rem] text-xs [&_th]:px-2 [&_td]:px-2 [&_th:first-child]:pl-0 [&_td:first-child]:pl-0 [&_th:last-child]:pr-0 [&_td:last-child]:pr-0">
               <thead>
                 <tr className="text-muted-foreground">
                   <th className="text-left pb-2 font-medium">Day</th>
@@ -285,7 +290,7 @@ export default async function WeekPage() {
                   <th className="text-right pb-2 font-medium">Steps</th>
                   <th className="text-right pb-2 font-medium">Readiness</th>
                   <th className="text-right pb-2 font-medium">Activity</th>
-                  <th className="text-right pb-2 font-medium">HR</th>
+                  <th className="text-right pb-2 font-medium whitespace-nowrap">Resting HR</th>
                   <th className="text-right pb-2 font-medium">Mood</th>
                 </tr>
               </thead>
@@ -296,20 +301,20 @@ export default async function WeekPage() {
                   return (
                     <tr key={dateStr} className="hover:bg-secondary/30">
                       <td className="py-2 font-medium whitespace-nowrap">{format(l.date, "EEE d")}</td>
-                      <td className={`text-right py-2 ${l.sleepDuration != null && l.sleepDuration/60 >= SLEEP_GOAL_H ? "text-green-400" : "text-muted-foreground"}`}>
+                      <td className={`text-right py-2 tabular-nums log-ink ${l.sleepDuration != null && l.sleepDuration/60 >= SLEEP_GOAL_H ? "text-green-400" : "text-muted-foreground"}`}>
                         {l.sleepDuration != null ? `${(l.sleepDuration/60).toFixed(1)}h` : "—"}
                       </td>
-                      <td className={`text-right py-2 ${l.steps != null && l.steps >= STEP_GOAL ? "text-green-400" : "text-muted-foreground"}`}>
+                      <td className={`text-right py-2 tabular-nums log-ink ${l.steps != null && l.steps >= STEP_GOAL ? "text-green-400" : "text-muted-foreground"}`}>
                         {l.steps != null ? l.steps.toLocaleString() : "—"}
                       </td>
-                      <td className={`text-right py-2 ${scoreText(l.readinessScore, "text-muted-foreground")}`}>
+                      <td className={`text-right py-2 tabular-nums log-ink ${scoreText(l.readinessScore, "text-muted-foreground")}`}>
                         {l.readinessScore ?? "—"}
                       </td>
-                      <td className={`text-right py-2 ${scoreText(l.activityScore, "text-muted-foreground")}`}>
+                      <td className={`text-right py-2 tabular-nums log-ink ${scoreText(l.activityScore, "text-muted-foreground")}`}>
                         {l.activityScore ?? "—"}
                       </td>
-                      <td className="text-right py-2 text-muted-foreground">
-                        {l.restingHR != null ? `${l.restingHR}bpm` : "—"}
+                      <td className="text-right py-2 text-muted-foreground tabular-nums log-ink whitespace-nowrap">
+                        {l.restingHR != null ? `${l.restingHR}` : "—"}
                       </td>
                       <td className="text-right py-2">{mood ? moodEmoji(mood) : "—"}</td>
                     </tr>
@@ -362,7 +367,7 @@ export default async function WeekPage() {
                   <div className="mb-3">
                     <div className="flex justify-between text-xs text-muted-foreground mb-1">
                       <span>Avg completion</span>
-                      <span className={habitsCompletionRate >= 80 ? "text-green-400 font-semibold" : ""}>{habitsCompletionRate}%</span>
+                      <span className={`tabular-nums log-ink insight-ink ${habitsCompletionRate >= 80 ? "text-green-400 font-semibold" : ""}`}>{habitsCompletionRate}%</span>
                     </div>
                     <Progress value={habitsCompletionRate} className="h-1.5" />
                   </div>
@@ -373,7 +378,7 @@ export default async function WeekPage() {
                     <span className="text-xs flex-1 truncate">{h.name}</span>
                     <span className="text-xs text-muted-foreground shrink-0">{h.due > 0 ? `${h.done}/${h.due}` : h.target != null ? `${h.done}/${h.target} so far` : "not due yet"}</span>
                     {h.pct != null && (
-                      <span className={`text-[10px] shrink-0 font-medium ${h.pct >= 80 ? "text-green-400" : h.pct >= 50 ? "text-amber-400" : "text-red-400"}`}>
+                      <span className={`text-[10px] shrink-0 font-medium tabular-nums log-ink insight-ink ${h.pct >= 80 ? "text-green-400" : h.pct >= 50 ? "text-amber-400" : "text-red-400"}`}>
                         {h.pct}%
                       </span>
                     )}
@@ -393,7 +398,7 @@ export default async function WeekPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="text-center">
-              <p className="text-2xl font-black text-blue-400">
+              <p className="text-2xl font-semibold tabular-nums log-ink text-blue-400">
                 {totalWaterMl >= 1000 ? `${(totalWaterMl/1000).toFixed(1)}L` : `${totalWaterMl}ml`}
               </p>
               <p className="text-xs text-muted-foreground">total this week</p>
@@ -420,7 +425,7 @@ export default async function WeekPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="text-center">
-              <p className="text-2xl font-black text-primary">
+              <p className="text-2xl font-semibold tabular-nums log-ink text-primary">
                 {totalFocusMin >= 60 ? `${(totalFocusMin/60).toFixed(1)}h` : `${totalFocusMin}m`}
               </p>
               <p className="text-xs text-muted-foreground">deep work this week</p>
@@ -449,12 +454,12 @@ export default async function WeekPage() {
             <div className="flex items-center gap-4 flex-wrap">
               <div className="text-center">
                 <p className="text-3xl">{moodEmoji(moodAvg)}</p>
-                <p className="text-sm font-bold">{moodAvg?.toFixed(1)}<span className="text-xs text-muted-foreground">/5</span></p>
+                <p className="text-sm font-semibold tabular-nums log-ink">{moodAvg?.toFixed(1)}<span className="text-xs text-muted-foreground">/5</span></p>
                 <p className="text-[10px] text-muted-foreground">avg mood</p>
               </div>
               <div className="flex-1 flex items-end gap-2">
                 {moodSeries.map(m => {
-                  const MOOD_COLORS = ["","bg-red-500","bg-orange-500","bg-yellow-500","bg-green-500","bg-emerald-500"]
+                  const MOOD_COLORS = ["","bg-red-500 mood-bar-1","bg-orange-500 mood-bar-2","bg-yellow-500 mood-bar-3","bg-green-500 mood-bar-4","bg-emerald-500 mood-bar-5"]
                   return (
                     <div key={m.day} className="flex-1 flex flex-col items-center gap-1">
                       <div className={`w-full rounded-sm ${MOOD_COLORS[m.mood]}`}
@@ -473,29 +478,31 @@ export default async function WeekPage() {
       {checkinCount > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">🌅 Morning check-ins</CardTitle>
+            <CardTitle className="text-sm font-medium flex items-center gap-1.5">
+              <CraftedGlyph icon={Sunrise} emoji="🌅" className="h-4 w-4" /> Morning check-ins
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-center gap-6 flex-wrap">
               <div className="text-center">
-                <p className="text-2xl font-bold text-primary">{checkinCount}<span className="text-xs font-normal text-muted-foreground">/7</span></p>
+                  <p className="text-2xl font-semibold tabular-nums log-ink text-primary">{checkinCount}<span className="text-xs font-normal text-muted-foreground">/7</span></p>
                 <p className="text-[10px] text-muted-foreground">check-ins</p>
               </div>
               {avgCheckinEnergy != null && (
                 <div className="text-center">
-                  <p className="text-2xl font-bold">{avgCheckinEnergy.toFixed(1)}<span className="text-xs font-normal text-muted-foreground">/5</span></p>
+                  <p className="text-2xl font-semibold tabular-nums log-ink">{avgCheckinEnergy.toFixed(1)}<span className="text-xs font-normal text-muted-foreground">/5</span></p>
                   <p className="text-[10px] text-muted-foreground">avg energy</p>
                 </div>
               )}
               {avgCheckinMood != null && (
                 <div className="text-center">
-                  <p className="text-2xl font-bold">{avgCheckinMood.toFixed(1)}<span className="text-xs font-normal text-muted-foreground">/5</span></p>
+                  <p className="text-2xl font-semibold tabular-nums log-ink">{avgCheckinMood.toFixed(1)}<span className="text-xs font-normal text-muted-foreground">/5</span></p>
                   <p className="text-[10px] text-muted-foreground">avg mood</p>
                 </div>
               )}
               <div className="flex-1 flex items-end gap-2">
                 {weekCheckins.map(c => {
-                  const ENERGY_COLORS = ["","bg-red-500","bg-orange-500","bg-yellow-500","bg-green-500","bg-emerald-500"]
+                  const ENERGY_COLORS = ["","bg-red-500 mood-bar-1","bg-orange-500 mood-bar-2","bg-yellow-500 mood-bar-3","bg-green-500 mood-bar-4","bg-emerald-500 mood-bar-5"]
                   return (
                     <div key={c.date} className="flex-1 flex flex-col items-center gap-1">
                       <div className={`w-full rounded-sm ${ENERGY_COLORS[c.energy] ?? "bg-primary"}`}
@@ -525,7 +532,7 @@ function KpiCard({ icon, label, value, ok, target, trend }: {
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">{icon}{label}</div>
           {trend}
         </div>
-        <p className={`text-xl font-bold ${ok ? "text-green-400" : ""}`}>{value}</p>
+        <p className={`text-xl font-semibold tabular-nums log-ink ${ok ? "text-green-400" : ""}`}>{value}</p>
         {target && <p className="text-[10px] text-muted-foreground mt-0.5">{target}</p>}
       </CardContent>
     </Card>

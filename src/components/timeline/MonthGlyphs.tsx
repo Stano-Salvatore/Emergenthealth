@@ -48,9 +48,15 @@ function Glyph({
   // Filled only when the day actually happened. Mood colours it when there is
   // one; otherwise a neutral disc says "something was recorded here" without
   // implying it went well or badly.
+  const status = mood != null ? moodStatus(mood) : null
   const background = !recorded ? "transparent"
     : mood != null ? STATUS_HEX[moodStatus(mood)]
     : "rgba(255,255,255,0.14)"
+  const discClass = !recorded ? ""
+    : status === "on" ? "cal-disc-on"
+    : status === "watch" ? "cal-disc-watch"
+    : status === "off" ? "cal-disc-off"
+    : "cal-disc-plain"
 
   return (
     <button
@@ -60,7 +66,8 @@ function Glyph({
       title={day?.summary ?? undefined}
       className={cn(
         "relative aspect-square w-full max-w-[38px] mx-auto rounded-full flex items-center justify-center",
-        "text-[11px] transition-all",
+        "text-[11px] tabular-nums transition-all",
+        discClass,
         // No dashed ring on a future day: that outline is the "nothing was
         // written down" mark, and there was nothing to write yet.
         recorded ? "font-semibold" : !future && "border border-dashed border-border/70",
@@ -78,7 +85,7 @@ function Glyph({
       <span className={cn(!recorded && "text-muted-foreground/70")}>{num}</span>
       {(day?.symptoms ?? 0) > 0 && (
         <span
-          className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full"
+          className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full cal-symptom"
           style={{ background: "#fbbf24" }}
         />
       )}
@@ -176,7 +183,7 @@ export default function MonthGlyphs({
               {`${recordedCount} of ${soFar} days so far have something recorded. `}
               Colour is that day&apos;s mood; a plain disc is a day logged without one;
               a dashed outline is a day nothing was written down on — not a bad day.
-              {" "}<span style={{ color: "#fbbf24" }}>•</span> marks a symptom.
+              {" "}<span className="cal-symptom inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: "#fbbf24" }} /> marks a symptom.
             </>}
       </p>
     </div>

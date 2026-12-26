@@ -1,11 +1,11 @@
 "use client"
 
 import {
-  Activity, Bell, BookOpen, Calculator, Calendar, CalendarDays, Clock,
+  Activity, Bell, BookOpen, Calendar, CalendarDays, Clock,
   Dumbbell, FileText, Flame, Flower2, Heart, HeartPulse, Home,
   LayoutGrid, Leaf, Lightbulb, LineChart, Mail, MapPin, Music, Newspaper,
   NotebookPen, Pill, Search, Settings, Sprout, Sunrise, Target,
-  Timer, Utensils, Watch, type LucideIcon,
+  Ruler, Timer, Utensils, Watch, type LucideIcon,
 } from "lucide-react"
 import { EmergyAvatar } from "@/components/emergy/EmergyAvatar"
 import { useEmergyState } from "@/lib/emergy-store"
@@ -38,7 +38,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/dashboard/reminders": Bell,
   "/dashboard/garden": Leaf,
   "/dashboard/experiments": Search,
-  "/dashboard/custom": Calculator,
+  "/dashboard/custom": Ruler,
   "/dashboard/week": CalendarDays,
   "/dashboard/timeline": Clock,
   "/dashboard/stats": Lightbulb,

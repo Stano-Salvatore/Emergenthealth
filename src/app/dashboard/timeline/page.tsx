@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { format, parseISO, subDays, addDays } from "date-fns"
-import { ChevronLeft, ChevronRight, Moon, Footprints, Heart, Shield, Zap, RefreshCw, X, Plus, Camera } from "lucide-react"
+import {
+  ChevronLeft, ChevronRight, Moon, Footprints, Heart, Shield, Zap, RefreshCw, X, Plus, Camera,
+  Calendar, Sunrise, NotebookPen, MapPin, Target, Droplets, Coffee, Tag, Dumbbell, Pin,
+  PersonStanding, Bike, Bus, Car, TrainFront, Plane, Compass, Wine, type LucideIcon,
+} from "lucide-react"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { capturePhoto } from "@/lib/native/camera"
 import { Card, CardContent } from "@/components/ui/card"
 import MonthGlyphs from "@/components/timeline/MonthGlyphs"
@@ -49,6 +55,13 @@ const MOOD_COLOR: Record<number, string> = { 1:"text-red-400", 2:"text-orange-40
 
 const INTAKE_EMOJI: Record<string, string> = {
   water:"💧", coffee:"☕", tea:"🍵", alcohol:"🍺", other:"🥤",
+}
+
+const EVENT_ICON: Record<string, LucideIcon> = {
+  "📍": MapPin, "🚶": PersonStanding, "🏃": Footprints, "🚴": Bike, "🚌": Bus, "🚗": Car,
+  "🚆": TrainFront, "✈️": Plane, "🧭": Compass, "🎯": Target, "💧": Droplets, "☕": Coffee,
+  "🍵": Coffee, "🍺": Wine, "🥤": Droplets, "🏷️": Tag, "🏋️": Dumbbell, "💪": Dumbbell,
+  "🧘": PersonStanding, "🥾": Footprints, "🏊": Droplets, "📌": Pin,
 }
 
 const WORKOUT_EMOJI: Record<string, string> = {
@@ -117,9 +130,9 @@ function SummaryStrip({ log, mood }: { log: HealthLog | null; mood: { mood: numb
     <div className="flex gap-3 flex-wrap">
       {chips.map((c, i) => (
         <div key={i} className="flex items-center gap-1.5 bg-secondary/50 rounded-xl px-3 py-2 border border-border/40">
-          <span className={c.color}>{c.icon}</span>
+          <span className={cn(c.color, "insight-label")}>{c.icon}</span>
           <div>
-            <p className={cn("text-sm font-bold leading-tight", c.color)}>{c.label}</p>
+            <p className={cn("text-sm font-semibold leading-tight tabular-nums log-ink insight-ink", c.color)}>{c.label}</p>
             <p className="text-[10px] text-muted-foreground/60">{c.sub}</p>
           </div>
         </div>
@@ -151,16 +164,16 @@ function SleepBlock({ log }: { log: HealthLog }) {
       {/* Stage bar */}
       {total > 0 && (
         <div className="h-3 rounded-full overflow-hidden flex">
-          {deep  > 0 && <div title={`Deep ${fmtMin(deep)}`}   style={{ width: `${(deep/total)*100}%`  }} className="bg-indigo-600" />}
-          {rem   > 0 && <div title={`REM ${fmtMin(rem)}`}    style={{ width: `${(rem/total)*100}%`   }} className="bg-violet-500" />}
-          {light > 0 && <div title={`Light ${fmtMin(light)}`} style={{ width: `${(light/total)*100}%` }} className="bg-blue-400/60" />}
+          {deep  > 0 && <div title={`Deep ${fmtMin(deep)}`}   style={{ width: `${(deep/total)*100}%`  }} className="bg-indigo-600 sleep-stage-deep" />}
+          {rem   > 0 && <div title={`REM ${fmtMin(rem)}`}    style={{ width: `${(rem/total)*100}%`   }} className="bg-violet-500 sleep-stage-rem" />}
+          {light > 0 && <div title={`Light ${fmtMin(light)}`} style={{ width: `${(light/total)*100}%` }} className="bg-blue-400/60 sleep-stage-light" />}
           {awake > 0 && <div title={`Awake ${fmtMin(awake)}`} style={{ width: `${(awake/total)*100}%` }} className="bg-secondary" />}
         </div>
       )}
       <div className="flex gap-3 text-[10px] flex-wrap">
-        {deep  > 0 && <span className="text-indigo-400">■ Deep {fmtMin(deep)}</span>}
-        {rem   > 0 && <span className="text-violet-400">■ REM {fmtMin(rem)}</span>}
-        {light > 0 && <span className="text-blue-400">■ Light {fmtMin(light)}</span>}
+        {deep  > 0 && <span className="text-indigo-400 insight-label"><span className="original-only">■ </span>Deep {fmtMin(deep)}</span>}
+        {rem   > 0 && <span className="text-violet-400 insight-label"><span className="original-only">■ </span>REM {fmtMin(rem)}</span>}
+        {light > 0 && <span className="text-blue-400 insight-label"><span className="original-only">■ </span>Light {fmtMin(light)}</span>}
         {awake > 0 && <span className="text-muted-foreground">■ Awake {fmtMin(awake)}</span>}
         {log.sleepEfficiency != null && <span className="text-muted-foreground/60 ml-auto">{log.sleepEfficiency}% efficiency</span>}
       </div>
@@ -193,7 +206,11 @@ function EventRow({ ev, onDelete }: { ev: TLEvent; onDelete?: (id: string) => vo
       </div>
       <div className="pb-3 min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <span className="text-sm leading-none">{ev.emoji}</span>
+          <span className="text-sm leading-none original-only">{ev.emoji}</span>
+          {(() => {
+            const Icon = EVENT_ICON[ev.emoji] ?? Pin
+            return <Icon className="crafted-only h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+          })()}
           <span className="text-sm font-medium leading-snug">{ev.label}</span>
           {ev.pill && (
             <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-secondary border border-border/40 text-muted-foreground">
@@ -404,7 +421,7 @@ function HabitsSection({ habits }: { habits: HabitItem[] }) {
               ? "border-transparent text-white"
               : "border-border text-muted-foreground/60"
           )} style={h.completed ? { background: h.color } : {}}>
-            {h.emoji && <span className="mr-1">{h.emoji}</span>}
+            {h.emoji && <span className="mr-1 original-only">{h.emoji}</span>}
             {h.name}
           </span>
         ))}
@@ -435,9 +452,9 @@ function StatGrid({ log }: { log: HealthLog }) {
       {rows.map(([label, value, emoji]) => (
         <div key={label} className="bg-secondary/40 rounded-lg px-3 py-2 border border-border/30">
           <p className="text-[10px] text-muted-foreground/60 flex items-center gap-1">
-            <span>{emoji}</span>{label}
+            <span className="original-only">{emoji}</span>{label}
           </p>
-          <p className="text-sm font-semibold tabular-nums">{value}</p>
+          <p className="text-sm font-semibold tabular-nums log-ink">{value}</p>
         </div>
       ))}
     </div>
@@ -533,11 +550,15 @@ export default function TimelinePage() {
 
   return (
     <div className="space-y-5 max-w-2xl mx-auto">
+      <CraftedHeader />
       {/* Date nav */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
+          <h1 className="text-2xl font-bold flex items-center gap-2 original-only">
             📅 Day Timeline
+          </h1>
+          <h1 className="text-[21px] font-semibold tracking-[-0.025em] crafted-only flex items-center gap-2">
+            <Calendar className="h-5 w-5 text-muted-foreground" /> Day timeline
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">Everything that happened in one day</p>
         </div>
@@ -615,7 +636,9 @@ export default function TimelinePage() {
           {data.checkin && (
             <Card className="border-primary/20 bg-primary/5">
               <CardContent className="pt-4 pb-4">
-                <p className="text-xs font-semibold text-muted-foreground/50 uppercase tracking-widest mb-3">🌅 Morning Check-in</p>
+                <p className="text-xs font-semibold text-muted-foreground/50 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                  <CraftedGlyph icon={Sunrise} emoji="🌅" className="h-3.5 w-3.5" /> Morning check-in
+                </p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
                     { label: "Energy", value: `${["","😴","😪","😐","😊","⚡"][data.checkin.energy]} ${data.checkin.energy}/5` },
@@ -650,7 +673,7 @@ export default function TimelinePage() {
 
               {adding && (
                 <div className="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-3">
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1.5 original-only">
                     {QUICK_EMOJI.map(e => (
                       <button
                         key={e}
@@ -737,7 +760,9 @@ export default function TimelinePage() {
           {data.dailyNote?.content && (
             <Card>
               <CardContent className="pt-4 pb-4">
-                <p className="text-xs font-semibold text-muted-foreground/50 uppercase tracking-widest mb-2">📝 Journal</p>
+                <p className="text-xs font-semibold text-muted-foreground/50 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                  <CraftedGlyph icon={NotebookPen} emoji="📝" className="h-3.5 w-3.5" /> Journal
+                </p>
                 <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
                   {data.dailyNote.content}
                 </p>

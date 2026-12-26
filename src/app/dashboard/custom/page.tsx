@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Plus, Trash2, RefreshCw, ChevronDown, ChevronUp } from "lucide-react"
+import { Plus, Trash2, RefreshCw, ChevronDown, ChevronUp, Ruler, SlidersHorizontal } from "lucide-react"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { format, parseISO, subDays } from "date-fns"
 import {
   ResponsiveContainer, ComposedChart, Area, Bar, XAxis, YAxis,
@@ -149,7 +151,8 @@ function MetricCard({
       <CardContent className="pt-4 pb-3">
         <div className="flex items-start justify-between gap-2 mb-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xl leading-none">{metric.emoji}</span>
+            <span className="text-xl leading-none original-only">{metric.emoji}</span>
+            <SlidersHorizontal className="crafted-only h-4 w-4 text-muted-foreground" aria-hidden />
             <div className="min-w-0">
               <p className="text-sm font-semibold leading-tight truncate">{metric.name}</p>
               {metric.unit && <p className="text-[10px] text-muted-foreground/60">{metric.unit}</p>}
@@ -157,7 +160,7 @@ function MetricCard({
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {latest && (
-              <span className="text-lg font-bold tabular-nums" style={{ color: metric.color }}>
+              <span className="text-lg font-semibold tabular-nums log-ink" style={{ color: metric.color }}>
                 {metric.type === "boolean" ? (latest.value ? "✓" : "✗") : latest.value}
               </span>
             )}
@@ -352,14 +355,18 @@ export default function CustomMetricsPage() {
 
   return (
     <div className="space-y-6">
+      <CraftedHeader />
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
+          <h1 className="text-2xl font-bold flex items-center gap-2 original-only">
             <span className="text-2xl">📐</span> Custom Trackers
           </h1>
+          <h1 className="text-[21px] font-semibold tracking-[-0.025em] crafted-only flex items-center gap-2">
+            <Ruler className="h-5 w-5 text-muted-foreground" /> Custom metrics
+          </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Track anything — energy, headaches, alcohol, meditation. Logs feed into the Insights correlations engine.
+            Track anything — energy, headaches, alcohol, meditation. Logs feed into Patterns once there are enough days.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -429,7 +436,7 @@ export default function CustomMetricsPage() {
             )}
 
             {/* Emoji */}
-            <div className="space-y-1">
+            <div className="space-y-1 original-only">
               <label className="text-xs text-muted-foreground">Emoji</label>
               <div className="flex gap-1.5 flex-wrap">
                 {EMOJI_PICKS.map(e => (
@@ -493,7 +500,9 @@ export default function CustomMetricsPage() {
       {!loading && metrics.length === 0 && (
         <Card className="border-dashed">
           <CardContent className="pt-10 pb-10 text-center space-y-3">
-            <p className="text-4xl">📐</p>
+            <p className="leading-none">
+              <CraftedGlyph icon={Ruler} emoji="📐" className="h-10 w-10 mx-auto" emojiClassName="text-4xl" />
+            </p>
             <p className="text-sm font-medium">No trackers yet</p>
             <p className="text-xs text-muted-foreground max-w-xs mx-auto">
               Create your first custom tracker — energy level, headache intensity, alcohol units, meditation, anything you want to correlate with your health data.
@@ -519,8 +528,8 @@ export default function CustomMetricsPage() {
       {/* Insights note */}
       {metrics.length > 0 && (
         <p className="text-xs text-muted-foreground/50 text-center pt-2">
-          Custom trackers with 7+ entries automatically appear in the{" "}
-          <a href="/dashboard/stats" className="underline underline-offset-2 hover:text-muted-foreground">Insights</a> correlations engine.
+          Custom trackers with 7+ entries automatically appear in{" "}
+          <a href="/dashboard/insights" className="underline underline-offset-2 hover:text-muted-foreground">Patterns</a>.
         </p>
       )}
     </div>

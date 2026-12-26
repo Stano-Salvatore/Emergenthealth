@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { FlaskConical, Check, X, Plus, Trash2 } from "lucide-react"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { cn } from "@/lib/utils"
 import { OUTCOMES, type ExperimentAnalysis, type PhaseDay } from "@/lib/experiments"
 
@@ -53,18 +55,18 @@ function Analysis({ a, name }: { a: ExperimentAnalysis; name: string }) {
           <div className="flex items-end gap-4 mb-2">
             <div>
               <p className="text-[10px] uppercase tracking-wide text-muted-foreground">On</p>
-              <p className="text-lg font-black">{a.onAvg}{a.unit}</p>
+              <p className="text-lg font-semibold tabular-nums log-ink">{a.onAvg}{a.unit}</p>
               <p className="text-[10px] text-muted-foreground/70">{a.onN} days</p>
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Off</p>
-              <p className="text-lg font-black text-muted-foreground">{a.offAvg}{a.unit}</p>
+              <p className="text-lg font-semibold tabular-nums log-ink text-muted-foreground">{a.offAvg}{a.unit}</p>
               <p className="text-[10px] text-muted-foreground/70">{a.offN} days</p>
             </div>
             {a.diff != null && (
               <div>
                 <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Difference</p>
-                <p className={cn("text-lg font-black", a.betterOnOn ? "text-emerald-400" : "text-amber-400")}>
+                <p className={cn("text-lg font-semibold tabular-nums log-ink", a.betterOnOn ? "text-emerald-400 log-good" : "text-amber-400 log-watch")}>
                   {a.diff > 0 ? "+" : ""}{a.diff}{a.unit}
                 </p>
                 {a.pValue != null && <p className="text-[10px] text-muted-foreground/70">p = {a.pValue}</p>}
@@ -238,11 +240,13 @@ export default function ExperimentsPage() {
 
   return (
     <div className="space-y-5 max-w-3xl">
+      <CraftedHeader />
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold flex items-center gap-2">
+          <h1 className="text-2xl font-bold flex items-center gap-2 original-only">
             <FlaskConical className="h-6 w-6 text-primary shrink-0" /> Experiments
           </h1>
+          <h1 className="text-[21px] font-semibold tracking-[-0.025em] crafted-only">Experiments</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
             Patterns tell you what moves together. An experiment tells you whether changing it does anything.
           </p>
@@ -353,7 +357,9 @@ export default function ExperimentsPage() {
 
       {!loading && experiments.length === 0 && !creating && (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/50 px-8 py-16 text-center">
-          <div className="mb-3 text-5xl leading-none select-none">🧪</div>
+          <div className="mb-3 leading-none select-none">
+            <CraftedGlyph icon={FlaskConical} emoji="🧪" className="h-10 w-10" emojiClassName="text-5xl" />
+          </div>
           <h3 className="text-base font-semibold">No experiments yet</h3>
           <p className="mt-2 max-w-sm text-sm text-muted-foreground leading-relaxed">
             Pick one thing you&apos;ve wondered about — magnesium, no screens after 22:00, an earlier
@@ -392,7 +398,7 @@ export default function ExperimentsPage() {
                 e.phase.day.on ? "border-primary/40 bg-primary/10" : "border-border bg-secondary/40"
               )}>
                 <p className="text-xs font-bold uppercase tracking-widest mb-1">
-                  {e.phase.day.on ? "🟢 Today is an ON day" : "⚪ Today is an OFF day"}
+                  {e.phase.day.on ? "Today is an on day" : "Today is an off day"}
                   {e.phase.day.washout && <span className="ml-1 font-normal normal-case tracking-normal text-muted-foreground">· washout, not counted</span>}
                 </p>
                 <p className="text-sm mb-2">

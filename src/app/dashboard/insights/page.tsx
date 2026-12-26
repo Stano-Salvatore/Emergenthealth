@@ -5,7 +5,9 @@ import { useCallback, useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import { Star } from "lucide-react"
+import { Star, Sparkles, FlaskConical, Ruler } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { CategoryGlyph } from "@/components/insights/category-icons"
 import { useInsightsPrefs } from "@/components/dashboard/insightsControls"
 import { WatchedPatterns } from "@/components/dashboard/WatchedPatterns"
 import { DriftCard } from "@/components/dashboard/DriftCard"
@@ -126,8 +128,8 @@ function InsightCard({ insight }: { insight: InsightResult }) {
       <CardContent className="p-4 space-y-3">
         {/* Header */}
         <div className="flex items-start gap-2 flex-wrap">
-          <span className="text-lg leading-none shrink-0" role="img" aria-label={insight.category}>
-            {insight.emoji}
+          <span className="shrink-0 pt-0.5" aria-label={insight.category}>
+            <CategoryGlyph category={insight.category} emoji={insight.emoji} className="h-4 w-4" emojiClassName="text-lg leading-none" />
           </span>
           <span className="font-semibold text-sm flex-1 min-w-0 leading-snug pt-0.5">{insight.title}</span>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -184,7 +186,7 @@ function InsightCard({ insight }: { insight: InsightResult }) {
             href={`/dashboard/experiments?${new URLSearchParams({ name: suggestion.name, action: suggestion.action, outcome: suggestion.outcome })}`}
             className="inline-flex items-center gap-1 text-xs font-semibold text-primary underline underline-offset-2"
           >
-            🧪 Run this as an experiment
+            <CraftedGlyph icon={FlaskConical} emoji="🧪" className="h-3.5 w-3.5" /> Run this as an experiment
           </Link>
         )}
 
@@ -206,7 +208,9 @@ function EmptyState({ days, windowDays }: { days: number | null; windowDays: num
   return (
     <Card className="border-dashed">
       <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-        <div className="mb-3 text-5xl leading-none select-none">✨</div>
+        <div className="mb-3 leading-none select-none">
+          <CraftedGlyph icon={Sparkles} emoji="✨" className="h-10 w-10" emojiClassName="text-5xl" />
+        </div>
         <h3 className="text-base font-semibold text-foreground">No patterns yet</h3>
         <p className="mt-2 text-sm text-muted-foreground max-w-xs">{noPatternsYet(days, windowDays)}</p>
       </CardContent>
@@ -279,10 +283,12 @@ export default function InsightsPage() {
 
   return (
     <div className="space-y-6">
-      <CraftedHeader eyebrow="Patterns from your days" title="Insights" />
+      <CraftedHeader />
       {/* ── Header ── */}
-      <div className="original-only">
+      <div>
+        <div className="original-only">
         <h1 className="text-2xl font-bold">Insights</h1>
+        </div>
         <p className="text-muted-foreground text-sm mt-0.5">
           {/* `dataRange.days` is how much data EXISTS, not the window that was
               asked for. Printing it alone put "your last 30 days of data"
@@ -388,8 +394,8 @@ export default function InsightsPage() {
             return (
               <section key={category}>
                 <CardHeader className="px-0 pb-3 pt-0">
-                  <CardTitle className={cn("text-sm font-semibold uppercase tracking-widest flex items-center gap-2", meta.color)}>
-                    <span role="img">{meta.emoji}</span>
+                  <CardTitle className={cn("text-sm font-semibold uppercase tracking-widest flex items-center gap-2 insight-cat", meta.color)}>
+                    <CategoryGlyph category={category} emoji={meta.emoji} className="h-3.5 w-3.5" emojiClassName="text-sm" />
                     {meta.label}
                   </CardTitle>
                 </CardHeader>
@@ -403,7 +409,7 @@ export default function InsightsPage() {
           })}
           {!grouped.custom?.length && (
             <p className="text-xs text-muted-foreground/50">
-              📐 Custom trackers join once one has ~10 logged days ·{" "}
+              <CraftedGlyph icon={Ruler} emoji="📐" className="inline h-3 w-3 align-[-1px]" /> Custom trackers join once one has ~10 logged days ·{" "}
               <Link href="/dashboard/custom" className="underline underline-offset-2 hover:text-muted-foreground">
                 Trackers
               </Link>
@@ -417,8 +423,8 @@ export default function InsightsPage() {
           simpler confidence label, and the footnote inside says so. ── */}
       <section className="original-only">
         <CardHeader className="px-0 pb-3 pt-0">
-          <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2 text-sky-400">
-            <span role="img">📍</span>
+          <CardTitle className="text-sm font-semibold uppercase tracking-widest flex items-center gap-2 text-sky-400 insight-cat">
+            <CategoryGlyph category="places" emoji="📍" className="h-3.5 w-3.5" emojiClassName="text-sm" />
             By place
           </CardTitle>
         </CardHeader>
