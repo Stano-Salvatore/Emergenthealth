@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { format, subDays } from "date-fns"
-import { Droplets, Coffee, Wine, Trash2, Plus, ChevronLeft, ChevronRight, Pencil, X } from "lucide-react"
+import { Droplets, Coffee, Wine, Trash2, Plus, ChevronLeft, ChevronRight, Pencil, X, Moon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { ALCOHOL_TYPES } from "@/lib/body-load"
 import { estimateCaffeine, decayed, hoursToBedtime } from "@/lib/caffeine"
@@ -19,6 +19,8 @@ import { BodyLoadTab } from "@/components/intake/BodyLoadTab"
 import { WhenRow, PAST_DAY_DEFAULT } from "@/components/intake/WhenRow"
 import { atFromChoice, canBackfillDay, BACKFILL_MAX_DAYS, type WhenChoice } from "@/lib/backfill-time"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { DrinkGlyph, drinkIcon } from "@/components/crafted/log-icons"
 
 interface IntakeLog {
   id: string
@@ -394,7 +396,7 @@ export default function IntakePage() {
 
   return (
     <div className="space-y-5 max-w-2xl">
-      <CraftedHeader title="Log" eyebrow={TAB_META[activeTab].title} />
+      <CraftedHeader />
       {/* header */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div className="original-only">
@@ -404,11 +406,11 @@ export default function IntakePage() {
           <p className="text-muted-foreground text-sm mt-0.5">{TAB_META[activeTab].subtitle}</p>
         </div>
         {(activeTab === "intake" || activeTab === "food") && (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 ml-auto">
             <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => navDate(-1)}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <span className="text-sm font-medium w-20 text-center">{dateLabel}</span>
+            <span className="text-sm font-medium w-20 text-center tabular-nums">{dateLabel}</span>
             <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => navDate(1)} disabled={isToday}>
               <ChevronRight className="h-4 w-4" />
             </Button>
@@ -421,8 +423,8 @@ export default function IntakePage() {
       {/* gentle late-caffeine heads-up */}
       {lateCoffee != null && (
         <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5">
-          <span className="text-base shrink-0">🌙</span>
-          <p className="flex-1 text-xs text-amber-400">
+          <CraftedGlyph icon={Moon} emoji="🌙" className="h-4 w-4" emojiClassName="text-base shrink-0" />
+          <p className="flex-1 text-xs text-amber-400 log-watch">
             Heads-up: ≈{lateCoffee.mg} mg of caffeine will still be active at {lateCoffee.bedLabel} — it might affect your sleep.
           </p>
           <button onClick={() => setLateCoffee(null)} aria-label="Dismiss"
@@ -439,17 +441,17 @@ export default function IntakePage() {
       <div className={cn("grid gap-3 grid-cols-2", SUMMARY_COLS[cardCount])}>
         {/* All fluid, the rule the trend below, Home and the Overview tab use;
             water alone read 1500/2000 over a trend bar already full. */}
-        <SummaryCard label="Water" value={fluidTotal} goal={waterGoal} color="text-blue-400" barColor="bg-blue-500" emoji="💧"
+        <SummaryCard label="Water" value={fluidTotal} goal={waterGoal} color="text-blue-400" barColor="bg-blue-500" craftedBar="log-bar-fuel" emoji="💧" type="water"
           sub={fluidTotal !== waterTotal ? `of which water ${waterTotal}ml` : undefined} />
-        <SummaryCard label="Coffee" value={coffeeTotal} goal={400} color="text-amber-500" barColor="bg-amber-600" emoji="☕"
+        <SummaryCard label="Coffee" value={coffeeTotal} goal={400} color="text-amber-500" barColor="bg-amber-600" craftedBar="log-bar-mind" emoji="☕" type="coffee"
           sub={isToday && caffeineMg != null && caffeineMg > 0 ? `≈${caffeineMg} mg caffeine` : undefined} />
-        {sparklingTotal > 0 && <SummaryCard label="Sparkling" value={sparklingTotal} color="text-cyan-400" barColor="bg-cyan-500" emoji="🫧" />}
-        {teaTotal > 0 && <SummaryCard label="Tea" value={teaTotal} color="text-green-500" barColor="bg-green-600" emoji="🍵" />}
-        {matchaTotal > 0 && <SummaryCard label="Matcha" value={matchaTotal} color="text-emerald-400" barColor="bg-emerald-500" emoji="🍃" />}
-        {beerTotal > 0 && <SummaryCard label="Beer" value={beerTotal} color="text-yellow-400" barColor="bg-yellow-500" emoji="🍺" />}
-        {wineTotal > 0 && <SummaryCard label="Wine" value={wineTotal} color="text-rose-400" barColor="bg-rose-700" emoji="🍷" />}
-        {spiritsTotal > 0 && <SummaryCard label="Spirits" value={spiritsTotal} color="text-purple-400" barColor="bg-purple-500" emoji="🥃" />}
-        {alcoholTotal > 0 && <SummaryCard label="Alcohol" value={alcoholTotal} color="text-yellow-500" barColor="bg-yellow-600" emoji="🍾" />}
+        {sparklingTotal > 0 && <SummaryCard label="Sparkling" value={sparklingTotal} color="text-cyan-400" barColor="bg-cyan-500" craftedBar="log-bar-fuel" emoji="🫧" type="sparkling" />}
+        {teaTotal > 0 && <SummaryCard label="Tea" value={teaTotal} color="text-green-500" barColor="bg-green-600" craftedBar="log-bar-move" emoji="🍵" type="tea" />}
+        {matchaTotal > 0 && <SummaryCard label="Matcha" value={matchaTotal} color="text-emerald-400" barColor="bg-emerald-500" craftedBar="log-bar-move" emoji="🍃" type="matcha" />}
+        {beerTotal > 0 && <SummaryCard label="Beer" value={beerTotal} color="text-yellow-400" barColor="bg-yellow-500" craftedBar="log-bar-watch" emoji="🍺" type="beer" />}
+        {wineTotal > 0 && <SummaryCard label="Wine" value={wineTotal} color="text-rose-400" barColor="bg-rose-700" craftedBar="log-bar-heart" emoji="🍷" type="wine" />}
+        {spiritsTotal > 0 && <SummaryCard label="Spirits" value={spiritsTotal} color="text-purple-400" barColor="bg-purple-500" craftedBar="log-bar-mind" emoji="🥃" type="spirits" />}
+        {alcoholTotal > 0 && <SummaryCard label="Alcohol" value={alcoholTotal} color="text-yellow-500" barColor="bg-yellow-600" craftedBar="log-bar-watch" emoji="🍾" type="alcohol" />}
       </div>
 
       {/* 7-day water trend */}
@@ -466,11 +468,11 @@ export default function IntakePage() {
                   className="flex-1 flex flex-col items-center gap-0.5 group">
                   <div className="w-full flex items-end justify-center h-12">
                     <div
-                      className={`w-full rounded-t-sm transition-all ${goalMet ? "bg-blue-500" : isSelected ? "bg-blue-400" : "bg-blue-500/30 group-hover:bg-blue-500/50"}`}
+                      className={`w-full rounded-t-sm transition-all ${goalMet ? "bg-blue-500 log-bar-good" : isSelected ? "bg-blue-400 log-bar-fuel" : "bg-blue-500/30 group-hover:bg-blue-500/50 log-bar-fuel"}`}
                       style={{ height: `${Math.max(4, pct)}%` }}
                     />
                   </div>
-                  <span className={`text-[9px] ${isSelected ? "text-blue-400 font-bold" : "text-muted-foreground"}`}>
+                  <span className={`text-[9px] tabular-nums ${isSelected ? "text-blue-400 font-semibold log-ink" : "text-muted-foreground"}`}>
                     {d.label}
                   </span>
                 </button>
@@ -479,7 +481,7 @@ export default function IntakePage() {
           </div>
           <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
             <span>Goal: {waterGoal >= 1000 ? `${waterGoal / 1000}L` : `${waterGoal}ml`}/day</span>
-            <span>{weekData.filter(d => d.waterMl >= waterGoal).length}/7 days ✓</span>
+            <span className="tabular-nums">{weekData.filter(d => d.waterMl >= waterGoal).length}/7 days ✓</span>
           </div>
         </div>
       )}
@@ -506,7 +508,7 @@ export default function IntakePage() {
                   return (
                     <button key={key} onClick={() => addEntry(q.type, q.amount, q.note)} disabled={!!adding}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-card hover:bg-secondary transition-colors text-sm disabled:opacity-50">
-                      <span>{q.icon}</span>
+                      <DrinkGlyph type={q.type} note={q.note} emoji={q.icon} />
                       <span>{isAdding ? "…" : q.label}</span>
                     </button>
                   )
@@ -534,7 +536,7 @@ export default function IntakePage() {
                             ? "border-primary bg-primary/10 text-foreground font-medium"
                             : "border-border text-muted-foreground hover:text-foreground"
                         )}>
-                        <span>{CUSTOM_EMOJI[t]}</span>
+                        <DrinkGlyph type={t} emoji={CUSTOM_EMOJI[t]} />
                         {TYPE_META[t]?.label ?? "Other"}
                       </button>
                     ))}
@@ -565,7 +567,10 @@ export default function IntakePage() {
                     </div>
                     <Button size="sm" onClick={addCustom}
                       disabled={!!adding || !customMl || parseInt(customMl) <= 0}>
-                      Add {CUSTOM_EMOJI[customType]}
+                      <span className="inline-flex items-center gap-1">
+                        Add
+                        <DrinkGlyph type={customType} emoji={CUSTOM_EMOJI[customType]} />
+                      </span>
                     </Button>
                   </div>
                 </CardContent>
@@ -610,7 +615,7 @@ export default function IntakePage() {
                               ? "border-primary bg-primary/10 text-foreground font-medium"
                               : "border-border text-muted-foreground hover:text-foreground"
                           )}>
-                          <span>{CUSTOM_EMOJI[t]}</span>
+                          <DrinkGlyph type={t} emoji={CUSTOM_EMOJI[t]} />
                           {TYPE_META[t]?.label ?? "Other"}
                         </button>
                       ))}
@@ -640,7 +645,7 @@ export default function IntakePage() {
                   <div className={`h-2 w-2 rounded-full shrink-0 ${meta.color}`} />
                   <div className="flex-1 min-w-0">
                     <span className="text-sm font-medium">{meta.label}</span>
-                    <span className="text-muted-foreground text-sm"> · {log.amountMl} ml</span>
+                    <span className="text-muted-foreground text-sm tabular-nums"> · {log.amountMl} ml</span>
                     {log.note && <span className="text-xs text-muted-foreground ml-2">({log.note})</span>}
                   </div>
                   <span className="text-xs text-muted-foreground shrink-0">
@@ -677,26 +682,29 @@ export default function IntakePage() {
 
 // Every one of these is a volume, and the card formats ml/L itself — the
 // `unit` prop each caller dutifully set to "ml" was never read.
-function SummaryCard({ label, value, goal, color, barColor, emoji, sub }: {
-  label: string; value: number; goal?: number; color: string; barColor: string; emoji: string; sub?: string
+function SummaryCard({ label, value, goal, color, barColor, craftedBar, emoji, type, sub }: {
+  label: string; value: number; goal?: number; color: string; barColor: string; craftedBar: string; emoji: string; type: string; sub?: string
 }) {
   const pct = goal ? Math.min(100, (value / goal) * 100) : null
   const display = value >= 1000 ? `${(value / 1000).toFixed(1)}L` : `${value}ml`
+  const Icon = drinkIcon(type)
   return (
     <Card>
       <CardContent className="pt-4 pb-3 text-center">
-        <p className="text-2xl mb-0.5">{emoji}</p>
-        <p className={`text-xl font-black ${color}`}>{display}</p>
-        {goal && <p className="text-[10px] text-muted-foreground">of {goal >= 1000 ? `${goal/1000}L` : `${goal}ml`}</p>}
+        <p className="mb-0.5 flex justify-center">
+          <CraftedGlyph icon={Icon} emoji={emoji} className="h-5 w-5" emojiClassName="text-2xl" />
+        </p>
+        <p className={`text-xl font-black tabular-nums log-ink ${color}`}>{display}</p>
+        {goal && <p className="text-[10px] text-muted-foreground tabular-nums">of {goal >= 1000 ? `${goal/1000}L` : `${goal}ml`}</p>}
         <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
         {sub && <p className="text-[10px] text-muted-foreground/70 mt-0.5">{sub}</p>}
         {pct !== null && (
-          <div className="mt-2 h-1 bg-secondary rounded-full overflow-hidden">
-            <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${pct}%` }} />
+          <div className="mt-2 h-1 bg-secondary rounded-full overflow-hidden log-bar-track">
+            <div className={`h-full rounded-full transition-all ${barColor} ${pct >= 100 ? "log-bar-good" : craftedBar}`} style={{ width: `${pct}%` }} />
           </div>
         )}
         {pct !== null && pct >= 100 && (
-          <Badge className="mt-1.5 text-[9px] px-1.5 py-0 bg-green-500 hover:bg-green-500">Goal ✓</Badge>
+          <Badge className="log-goal-badge mt-1.5 text-[9px] px-1.5 py-0 bg-green-500 hover:bg-green-500">Goal ✓</Badge>
         )}
       </CardContent>
     </Card>

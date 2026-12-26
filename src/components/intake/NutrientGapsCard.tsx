@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { NUTRIENT_CAVEAT } from "@/lib/nutrients"
 import { labValueText } from "@/lib/lab-flags"
+import { Salad } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 
 interface LabCheck {
   marker: string
@@ -90,7 +92,8 @@ export function NutrientGapsCard() {
     <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-base font-medium flex items-center gap-2">
-          🥗 Running low?
+          <CraftedGlyph icon={Salad} emoji="🥗" className="h-4 w-4" />
+          Running low?
           <span className="text-xs text-muted-foreground font-normal">last {windowDays} days</span>
         </CardTitle>
       </CardHeader>
@@ -117,7 +120,7 @@ export function NutrientGapsCard() {
               <div key={g.nutrient} className="rounded-lg border border-border/50 p-3 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-sm font-medium">{g.nutrient}</span>
-                  <Badge variant="secondary" className="text-[10px] font-semibold px-1.5 text-amber-400">
+                  <Badge variant="secondary" className="text-[10px] font-semibold px-1.5 text-amber-400 log-watch tabular-nums">
                     {g.pctOfNrv}% of reference
                   </Badge>
                 </div>

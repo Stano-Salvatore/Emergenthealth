@@ -4,9 +4,13 @@ import { useEffect, useRef, useState, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Timer, UtensilsCrossed, CheckCircle2, XCircle } from "lucide-react"
+import { Timer, UtensilsCrossed, CheckCircle2, XCircle, Flame } from "lucide-react"
 import { format } from "date-fns"
 import { todayLocalISO } from "@/lib/local-date"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { useIsCrafted } from "@/lib/ui-style"
+import type { LucideIcon } from "lucide-react"
 
 interface ActiveFast {
   startedAt: string
@@ -60,6 +64,7 @@ function getLongestStreak(history: FastRecord[]): number {
 }
 
 export default function FastingPage() {
+  const crafted = useIsCrafted()
   const [active, setActive] = useState<ActiveFast | null>(null)
   const [history, setHistory] = useState<FastRecord[]>([])
   const [selectedTarget, setSelectedTarget] = useState(16)
@@ -144,8 +149,8 @@ export default function FastingPage() {
   const ringColor = pct >= 100
     ? "hsl(var(--primary))"
     : pct >= 80
-    ? "hsl(45 93% 47%)"
-    : "hsl(217 91% 60%)"
+    ? (crafted ? "var(--status-watch)" : "hsl(45 93% 47%)")
+    : (crafted ? "var(--crafted-sleep, var(--domain-sleep))" : "hsl(217 91% 60%)")
 
   // Stats
   const completed = history.filter(r => r.completed)
@@ -167,8 +172,9 @@ export default function FastingPage() {
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto">
+      <CraftedHeader />
       {/* Header */}
-      <div>
+      <div className="original-only">
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <UtensilsCrossed className="h-6 w-6 text-primary" />
           Fasting
@@ -178,9 +184,9 @@ export default function FastingPage() {
 
       {/* Stats row */}
       <div className="grid grid-cols-3 gap-3">
-        <StatCard label="Avg duration" value={history.length > 0 ? formatDuration(avgDuration) : "—"} icon="⏱️" />
-        <StatCard label="Completion rate" value={history.length > 0 ? `${completionRate}%` : "—"} icon="✅" />
-        <StatCard label="Longest streak" value={longestStreak > 0 ? `${longestStreak}d` : "—"} icon="🔥" />
+        <StatCard label="Avg duration" value={history.length > 0 ? formatDuration(avgDuration) : "—"} icon="⏱️" lucide={Timer} />
+        <StatCard label="Completion rate" value={history.length > 0 ? `${completionRate}%` : "—"} icon="✅" lucide={CheckCircle2} />
+        <StatCard label="Longest streak" value={longestStreak > 0 ? `${longestStreak}d` : "—"} icon="🔥" lucide={Flame} />
       </div>
 
       {/* Main timer card */}
@@ -232,14 +238,17 @@ export default function FastingPage() {
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
                 {active ? (
                   <>
-                    <span className="text-4xl font-black tabular-nums tracking-tight">
+                    <span className="text-4xl font-semibold tabular-nums tracking-tight log-ink">
                       {formatElapsed(elapsed)}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       Target: {active.targetH}h
                     </span>
                     {pct >= 100 && (
-                      <span className="text-xs text-primary font-semibold">Goal reached! 🎉</span>
+                      <span className="text-xs text-primary font-semibold">
+                        <span className="original-only">Goal reached! 🎉</span>
+                        <span className="crafted-only inline">Goal reached</span>
+                      </span>
                     )}
                   </>
                 ) : (
@@ -334,12 +343,14 @@ export default function FastingPage() {
   )
 }
 
-function StatCard({ label, value, icon }: { label: string; value: string; icon: string }) {
+function StatCard({ label, value, icon, lucide }: { label: string; value: string; icon: string; lucide: LucideIcon }) {
   return (
     <Card className="rounded-2xl border border-border bg-card">
       <CardContent className="pt-3 pb-3 text-center">
-        <p className="text-xl mb-0.5">{icon}</p>
-        <p className="text-lg font-black">{value}</p>
+        <p className="mb-0.5 flex justify-center">
+          <CraftedGlyph icon={lucide} emoji={icon} className="h-5 w-5" emojiClassName="text-xl" />
+        </p>
+        <p className="text-lg font-semibold tabular-nums log-ink">{value}</p>
         <p className="text-[10px] text-muted-foreground">{label}</p>
       </CardContent>
     </Card>
