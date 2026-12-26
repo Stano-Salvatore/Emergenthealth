@@ -212,6 +212,7 @@ export default async function DashboardPage() {
     latestWeightKg, daily, reminderCountAll,
     vacationWindow,
     accountRow,
+    ouraToken,
   ] = await Promise.all([
     getGoals(userId),
     prisma.$queryRaw<{id: string; waterGoalMl: number | null}[]>`
@@ -276,6 +277,7 @@ export default async function DashboardPage() {
     prisma.reminder.count({ where: { userId } }).catch(() => 0),
     getVacationWindow(userId),
     prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } }).catch(() => null),
+    prisma.ouraToken.findUnique({ where: { userId }, select: { id: true } }).catch(() => null),
   ])
   // Getting started is a new account's card, timed from the account itself.
   const accountAgeDays = accountRow ? Math.floor((Date.now() - accountRow.createdAt.getTime()) / 86_400_000) : null
@@ -888,7 +890,7 @@ export default async function DashboardPage() {
   // is the single source for these — drop their grid twins from the mobile stack.
   const craftedGreeting = `${getTimeGreeting(timezone).replace(/^\w/, c => c.toUpperCase())}, ${session!.user.name?.split(" ")[0] ?? "there"}`
   const craftedDate = format(today, "EEE d MMM")
-  const wearable = latestHealth?.readinessScore != null || latestHealth?.activityScore != null
+  const wearable = !!ouraToken || latestHealth?.readinessScore != null || latestHealth?.activityScore != null
 
   return (
     <>
@@ -903,6 +905,7 @@ export default async function DashboardPage() {
           steps: latestHealth?.steps ?? null,
           activeMinutes: latestHealth?.activeMinutes ?? null,
           hrv: latestHealth?.hrv ?? null,
+          ouraConnected: !!ouraToken,
         }}
         goals={{ sleepH: SLEEP_GOAL_H, steps: STEP_GOAL }}
         sourceLabel={wearable ? "Wearable" : "Phone"}

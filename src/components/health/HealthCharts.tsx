@@ -27,25 +27,29 @@ function getAxisFill() {
   return readCSSVar("--muted-foreground") || (isLight() ? "#6b7280" : "#9ca3af")
 }
 
-/** Resolves --primary to its current hex value and re-resolves on theme/accent change. */
-function usePrimaryColor() {
+/** Resolves a CSS token to its current value and re-resolves on theme/style change. */
+function useCssColor(name: string, fallback: string) {
   const [color, setColor] = useState(() => {
-    if (typeof document === "undefined") return "#6366f1"
-    return readCSSVar("--primary") || "#6366f1"
+    if (typeof document === "undefined") return fallback
+    return readCSSVar(name) || fallback
   })
 
   useEffect(() => {
-    const update = () => setColor(readCSSVar("--primary") || "#6366f1")
+    const update = () => setColor(readCSSVar(name) || fallback)
     update()
     const obs = new MutationObserver(update)
     obs.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-accent", "data-theme", "class"],
+      attributeFilter: ["data-accent", "data-theme", "data-ui", "class"],
     })
     return () => obs.disconnect()
-  }, [])
+  }, [name, fallback])
 
   return color
+}
+
+function usePrimaryColor() {
+  return useCssColor("--primary", "#6366f1")
 }
 
 // ── Tooltip ────────────────────────────────────────────────────────────────────
@@ -105,7 +109,8 @@ function todayLabel() {
 // ── Charts ─────────────────────────────────────────────────────────────────────
 
 export function SleepChart({ data, goal = 7.5 }: { data: ChartDay[]; goal?: number }) {
-  const primary = usePrimaryColor()
+  const primary = useCssColor("--domain-sleep", "#818cf8")
+  const off = useCssColor("--status-off", "#f87171")
   const primaryDim = primary + "55"
   const primaryMid = primary + "99"
   const primaryFaint = primary + "44"
@@ -145,7 +150,7 @@ export function SleepChart({ data, goal = 7.5 }: { data: ChartDay[]; goal?: numb
               <Bar dataKey="deepMin" name="Deep" stackId="s" fill={primary} radius={0} />
               <Bar dataKey="remMin" name="REM" stackId="s" fill={primaryMid} radius={0} />
               <Bar dataKey="lightMin" name="Light" stackId="s" fill={primaryFaint} radius={0} />
-              <Bar dataKey="awakeMin" name="Awake" stackId="s" fill="#f87171" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="awakeMin" name="Awake" stackId="s" fill={off} radius={[3, 3, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -156,6 +161,7 @@ export function SleepChart({ data, goal = 7.5 }: { data: ChartDay[]; goal?: numb
 
 export function StepsChart({ data, goal = 8000 }: { data: ChartDay[]; goal?: number }) {
   const primary = usePrimaryColor()
+  const move = useCssColor("--domain-move", "#a3e635")
   const d = [...data].reverse().filter(r => r.steps != null)
   if (!d.length) return null
   const axis = { fill: getAxisFill(), fontSize: 10 }
@@ -169,11 +175,11 @@ export function StepsChart({ data, goal = 8000 }: { data: ChartDay[]; goal?: num
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} width={32} tickFormatter={v => v >= 1000 ? `${v / 1000}k` : String(v)} />
           <Tooltip content={<Tip />} />
-          <ReferenceLine y={goal} stroke="#22c55e" strokeDasharray="4 2" strokeOpacity={0.6} />
+          <ReferenceLine y={goal} stroke={move} strokeDasharray="4 2" strokeOpacity={0.6} />
           <ReferenceLine x={today} stroke={primary} strokeOpacity={0.35} strokeWidth={1} />
           <Bar dataKey="steps" name="Steps" radius={[3, 3, 0, 0]}>
             {d.map((row, i) => (
-              <Cell key={i} fill={row.steps != null && row.steps >= goal ? "#22c55e" : "#22c55e55"} />
+              <Cell key={i} fill={row.steps != null && row.steps >= goal ? move : move + "55"} />
             ))}
           </Bar>
         </BarChart>
@@ -183,6 +189,8 @@ export function StepsChart({ data, goal = 8000 }: { data: ChartDay[]; goal?: num
 }
 
 export function ActivityChart({ data }: { data: ChartDay[] }) {
+  const move = useCssColor("--domain-move", "#a3e635")
+  const fuel = useCssColor("--domain-fuel", "#22d3ee")
   const d = [...data].reverse().filter(r => r.activeMin != null || r.calories != null)
   if (!d.length) return null
   const axis = { fill: getAxisFill(), fontSize: 10 }
@@ -196,8 +204,8 @@ export function ActivityChart({ data }: { data: ChartDay[] }) {
           <YAxis yAxisId="min" tick={axis} axisLine={false} tickLine={false} />
           <YAxis yAxisId="cal" orientation="right" tick={axis} axisLine={false} tickLine={false} />
           <Tooltip content={<Tip />} />
-          <Bar yAxisId="min" dataKey="activeMin" name="Active min" fill="#f59e0b" fillOpacity={0.8} barSize={10} radius={[3, 3, 0, 0]} />
-          <Line yAxisId="cal" type="monotone" dataKey="calories" name="Calories" stroke="#fb923c" strokeWidth={2} dot={false} />
+          <Bar yAxisId="min" dataKey="activeMin" name="Active min" fill={move} fillOpacity={0.8} barSize={10} radius={[3, 3, 0, 0]} />
+          <Line yAxisId="cal" type="monotone" dataKey="calories" name="Calories" stroke={fuel} strokeWidth={2} dot={false} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -206,6 +214,7 @@ export function ActivityChart({ data }: { data: ChartDay[] }) {
 
 export function HRChart({ data }: { data: ChartDay[] }) {
   const primary = usePrimaryColor()
+  const heart = useCssColor("--domain-heart", "#fb7185")
   const d = [...data].reverse().filter(r => r.restingHR != null)
   if (!d.length) return null
   const vals = d.map(r => r.restingHR!).filter(Boolean)
@@ -227,7 +236,7 @@ export function HRChart({ data }: { data: ChartDay[] }) {
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[min, max]} width={32} />
           <Tooltip content={<Tip />} />
           <ReferenceLine x={today} stroke={primary} strokeOpacity={0.35} strokeWidth={1} />
-          <Line type="monotone" dataKey="restingHR" name="HR" stroke="#ef4444" strokeWidth={2} dot={{ r: 2, fill: "#ef4444" }} />
+          <Line type="monotone" dataKey="restingHR" name="HR" stroke={heart} strokeWidth={2} dot={{ r: 2, fill: heart }} />
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -235,6 +244,7 @@ export function HRChart({ data }: { data: ChartDay[] }) {
 }
 
 export function WeightChart({ data }: { data: ChartDay[] }) {
+  const life = useCssColor("--domain-life", "#8d8da8")
   const d = [...data].reverse().filter(r => r.weight != null)
   if (!d.length) return null
   const vals = d.map(r => r.weight!).filter(Boolean)
@@ -248,15 +258,15 @@ export function WeightChart({ data }: { data: ChartDay[] }) {
         <ComposedChart data={d} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
           <defs>
             <linearGradient id="wGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.25} />
-              <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+              <stop offset="5%" stopColor={life} stopOpacity={0.25} />
+              <stop offset="95%" stopColor={life} stopOpacity={0} />
             </linearGradient>
           </defs>
           <CartesianGrid stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[min, max]} width={32} />
           <Tooltip content={<Tip />} />
-          <Area type="monotone" dataKey="weight" name="Weight" fill="url(#wGrad)" stroke="#3b82f6" strokeWidth={2} dot={{ r: 2, fill: "#3b82f6" }} />
+          <Area type="monotone" dataKey="weight" name="Weight" fill="url(#wGrad)" stroke={life} strokeWidth={2} dot={{ r: 2, fill: life }} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
@@ -265,6 +275,8 @@ export function WeightChart({ data }: { data: ChartDay[] }) {
 
 export function ReadinessChart({ data }: { data: ChartDay[] }) {
   const primary = usePrimaryColor()
+  const on = useCssColor("--status-on", "#34d399")
+  const off = useCssColor("--status-off", "#f87171")
   const d = [...data].reverse().filter(r => r.readiness != null)
   if (!d.length) return null
   const axis = { fill: getAxisFill(), fontSize: 10 }
@@ -278,14 +290,14 @@ export function ReadinessChart({ data }: { data: ChartDay[] }) {
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[0, 100]} width={28} />
           <Tooltip content={<Tip />} />
-          <ReferenceLine y={70} stroke="#10b981" strokeDasharray="4 2" strokeOpacity={0.5} />
+          <ReferenceLine y={70} stroke={on} strokeDasharray="4 2" strokeOpacity={0.5} />
           <ReferenceLine x={today} stroke={primary} strokeOpacity={0.35} strokeWidth={1} />
           <Bar dataKey="readiness" name="Readiness" radius={[3, 3, 0, 0]}>
             {d.map((row, i) => (
               <Cell key={i} fill={
-                row.readiness != null && row.readiness >= 85 ? "#10b981" :
-                row.readiness != null && row.readiness >= 70 ? "#10b98188" :
-                "#ef444488"
+                row.readiness != null && row.readiness >= 85 ? on :
+                row.readiness != null && row.readiness >= 70 ? on + "88" :
+                off + "88"
               } />
             ))}
           </Bar>
@@ -322,6 +334,7 @@ export function HRVChart({ data }: { data: ChartDay[] }) {
 }
 
 export function SpO2Chart({ data }: { data: ChartDay[] }) {
+  const heart = useCssColor("--domain-heart", "#fb7185")
   const d = [...data].reverse().filter(r => r.spo2 != null)
   if (!d.length) return null
   const vals = d.map(r => r.spo2!).filter(Boolean)
@@ -337,8 +350,8 @@ export function SpO2Chart({ data }: { data: ChartDay[] }) {
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[min, max]} width={36} tickFormatter={v => `${v}%`} />
           <Tooltip content={<Tip />} />
-          <ReferenceLine y={95} stroke="#06b6d4" strokeDasharray="4 2" strokeOpacity={0.5} />
-          <Line type="monotone" dataKey="spo2" name="SpO₂" stroke="#06b6d4" strokeWidth={2} dot={{ r: 2, fill: "#06b6d4" }} />
+          <ReferenceLine y={95} stroke={heart} strokeDasharray="4 2" strokeOpacity={0.5} />
+          <Line type="monotone" dataKey="spo2" name="SpO₂" stroke={heart} strokeWidth={2} dot={{ r: 2, fill: heart }} />
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -346,6 +359,8 @@ export function SpO2Chart({ data }: { data: ChartDay[] }) {
 }
 
 export function ActivityScoreChart({ data }: { data: ChartDay[] }) {
+  const move = useCssColor("--domain-move", "#a3e635")
+  const off = useCssColor("--status-off", "#f87171")
   const d = [...data].reverse().filter(r => r.activityScore != null)
   if (!d.length) return null
   const axis = { fill: getAxisFill(), fontSize: 10 }
@@ -358,13 +373,13 @@ export function ActivityScoreChart({ data }: { data: ChartDay[] }) {
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[0, 100]} width={28} />
           <Tooltip content={<Tip />} />
-          <ReferenceLine y={70} stroke="#f59e0b" strokeDasharray="4 2" strokeOpacity={0.5} />
+          <ReferenceLine y={70} stroke={move} strokeDasharray="4 2" strokeOpacity={0.5} />
           <Bar dataKey="activityScore" name="Activity score" radius={[3, 3, 0, 0]}>
             {d.map((row, i) => (
               <Cell key={i} fill={
-                row.activityScore != null && row.activityScore >= 85 ? "#f59e0b" :
-                row.activityScore != null && row.activityScore >= 70 ? "#f59e0b88" :
-                "#ef444488"
+                row.activityScore != null && row.activityScore >= 85 ? move :
+                row.activityScore != null && row.activityScore >= 70 ? move + "88" :
+                off + "88"
               } />
             ))}
           </Bar>
@@ -375,6 +390,8 @@ export function ActivityScoreChart({ data }: { data: ChartDay[] }) {
 }
 
 export function StressRecoveryChart({ data }: { data: ChartDay[] }) {
+  const off = useCssColor("--status-off", "#f87171")
+  const on = useCssColor("--status-on", "#34d399")
   const d = [...data].reverse().filter(r => r.stressHigh != null || r.recoveryHigh != null)
   if (!d.length) return null
   const axis = { fill: getAxisFill(), fontSize: 10 }
@@ -387,8 +404,8 @@ export function StressRecoveryChart({ data }: { data: ChartDay[] }) {
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} width={28} />
           <Tooltip content={<Tip />} />
-          <Bar dataKey="stressHigh" name="High stress" fill="#ef4444" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
-          <Bar dataKey="recoveryHigh" name="Recovery" fill="#10b981" fillOpacity={0.75} radius={[3, 3, 0, 0]} />
+          <Bar dataKey="stressHigh" name="High stress" fill={off} fillOpacity={0.75} radius={[3, 3, 0, 0]} />
+          <Bar dataKey="recoveryHigh" name="Recovery" fill={on} fillOpacity={0.75} radius={[3, 3, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -396,10 +413,13 @@ export function StressRecoveryChart({ data }: { data: ChartDay[] }) {
 }
 
 export function MoodChart({ data }: { data: ChartDay[] }) {
+  const off = useCssColor("--status-off", "#f87171")
+  const watch = useCssColor("--status-watch", "#fbbf24")
+  const on = useCssColor("--status-on", "#34d399")
   const d = [...data].reverse().filter(r => r.mood != null)
   if (!d.length) return null
   const MOOD_LABELS: Record<number, string> = { 1: "Awful", 2: "Bad", 3: "OK", 4: "Good", 5: "Great" }
-  const MOOD_COLORS: Record<number, string> = { 1: "#ef4444", 2: "#f97316", 3: "#eab308", 4: "#22c55e", 5: "#10b981" }
+  const MOOD_COLORS: Record<number, string> = { 1: off, 2: off, 3: watch, 4: on, 5: on }
   const axis = { fill: getAxisFill(), fontSize: 10 }
   return (
     <div>
@@ -412,7 +432,7 @@ export function MoodChart({ data }: { data: ChartDay[] }) {
           <Tooltip content={<Tip />} formatter={v => [MOOD_LABELS[v as number] ?? String(v), "Mood"]} />
           <Bar dataKey="mood" name="Mood" radius={[3, 3, 0, 0]}>
             {d.map((row, i) => (
-              <Cell key={i} fill={MOOD_COLORS[row.mood!] ?? "#6366f1"} />
+              <Cell key={i} fill={MOOD_COLORS[row.mood!] ?? on} />
             ))}
           </Bar>
         </BarChart>
@@ -422,6 +442,7 @@ export function MoodChart({ data }: { data: ChartDay[] }) {
 }
 
 export function BreathingRateChart({ data }: { data: ChartDay[] }) {
+  const heart = useCssColor("--domain-heart", "#fb7185")
   const d = [...data].reverse().filter(r => r.breathingRate != null)
   if (!d.length) return null
   const vals = d.map(r => r.breathingRate!).filter(Boolean)
@@ -437,7 +458,7 @@ export function BreathingRateChart({ data }: { data: ChartDay[] }) {
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[min, max]} width={32} />
           <Tooltip content={<Tip />} />
-          <Line type="monotone" dataKey="breathingRate" name="Breaths/min" stroke="#14b8a6" strokeWidth={2} dot={{ r: 2, fill: "#14b8a6" }} />
+          <Line type="monotone" dataKey="breathingRate" name="Breaths/min" stroke={heart} strokeWidth={2} dot={{ r: 2, fill: heart }} />
         </LineChart>
       </ResponsiveContainer>
     </div>

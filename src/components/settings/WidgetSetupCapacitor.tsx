@@ -96,8 +96,7 @@ export function WidgetSetupCapacitor() {
       <CardContent className="pt-4 pb-4 space-y-4">
         {/* Header */}
         <div className="flex items-center gap-2">
-          <span className="text-base">📱</span>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Android Widget</p>
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Android widget</p>
         </div>
 
         <div>

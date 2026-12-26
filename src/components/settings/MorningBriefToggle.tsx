@@ -32,7 +32,7 @@ export function MorningBriefToggle() {
     <Card>
       <CardContent className="pt-4 pb-3 flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-sm font-medium">🌅 Morning brief popup</p>
+          <p className="text-sm font-medium">Morning brief popup</p>
           <p className="text-xs text-muted-foreground mt-0.5">
             Shows your day&apos;s brief automatically the first time you open the app before noon.
           </p>

@@ -48,11 +48,11 @@ const defaultPrefs: DigestPrefs = {
 // nothing. The stored JSON still tolerates the old keys; they are just not
 // offered as a promise the email cannot keep. digest-toggles-honoured.test.ts
 // holds this list to the email's.
-const SECTION_META: { key: keyof DigestSections; emoji: string; label: string }[] = [
-  { key: "sleep",    emoji: "😴", label: "Sleep" },
-  { key: "steps",    emoji: "👣", label: "Steps" },
-  { key: "hrv",      emoji: "💓", label: "HRV" },
-  { key: "habits",   emoji: "✅", label: "Habits" },
+const SECTION_META: { key: keyof DigestSections; label: string }[] = [
+  { key: "sleep",    label: "Sleep" },
+  { key: "steps",    label: "Steps" },
+  { key: "hrv",      label: "HRV" },
+  { key: "habits",   label: "Habits" },
 ]
 
 export function DigestPreferences() {
@@ -120,7 +120,7 @@ export function DigestPreferences() {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap gap-2">
-          {SECTION_META.map(({ key, emoji, label }) => (
+          {SECTION_META.map(({ key, label }) => (
             <button
               key={key}
               type="button"
@@ -132,7 +132,6 @@ export function DigestPreferences() {
                   : "bg-secondary/40 border-transparent text-muted-foreground",
               ].join(" ")}
             >
-              <span>{emoji}</span>
               <span>{label}</span>
             </button>
           ))}

@@ -44,7 +44,7 @@ export function EmergyMemory() {
     <Card>
       <CardContent className="pt-4 pb-4">
         <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">
-          🌱 What Emergy remembers
+          What Emergy remembers
         </p>
         <p className="text-xs text-muted-foreground mb-3">
           Facts Emergy saved from your chats. It brings these into every conversation — remove anything wrong or stale.

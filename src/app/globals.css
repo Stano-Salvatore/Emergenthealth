@@ -329,6 +329,11 @@
   letter-spacing: -0.025em;
   font-weight: 600;
 }
+[data-ui="crafted"] .font-bold,
+[data-ui="crafted"] .font-extrabold,
+[data-ui="crafted"] .font-black { font-weight: 600; }
+[data-ui="crafted"] .tabular-nums,
+[data-ui="crafted"] .font-mono { font-variant-numeric: tabular-nums; }
 
 /* Crafted palettes sit after every theme and accent so selecting the style
    always lands on Warm Cream or Matte Dark, whichever mode is active. */
@@ -352,11 +357,13 @@ html.light[data-ui="crafted"] {
   --ring: #C96A4A;
   --sidebar-from: #EFE3D3;
   --sidebar-to: #FAF3EA;
-  --domain-sleep: #4F6BED;
+  --domain-sleep: #5E7194;
   --domain-heart: #C96A4A;
   --domain-move: #4D8B31;
   --status-on: #4D8B31;
-  --crafted-sleep: #4F6BED;
+  --status-watch: #B8863A;
+  --status-off: #B85A4A;
+  --crafted-sleep: #5E7194;
   --crafted-good: #4D8B31;
   --crafted-track: #DFD0BD;
   --crafted-rule-soft: #E8DAC8;
@@ -386,6 +393,8 @@ html:not(.light)[data-ui="crafted"] {
   --domain-heart: #D98A54;
   --domain-move: #82B89A;
   --status-on: #82B89A;
+  --status-watch: #D4A574;
+  --status-off: #D98980;
   --crafted-sleep: #7FB3D5;
   --crafted-good: #82B89A;
   --crafted-track: #252528;
@@ -422,6 +431,7 @@ html[data-crafted-dev="1"][data-ui="crafted"] .ops-internal { display: revert; }
 html {
   overflow-x: hidden;
   max-width: 100vw;
+  background: var(--background);
 }
 
 body {

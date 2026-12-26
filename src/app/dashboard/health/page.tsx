@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { scoreHex, scoreText } from "@/lib/score-color"
+import { scoreHex } from "@/lib/score-color"
 export const metadata: Metadata = { title: "Health" }
 
 import { auth } from "@/auth"
@@ -11,13 +11,19 @@ import { HealthEntryForm } from "@/components/health/HealthEntryForm"
 import { OuraSyncButton } from "@/components/health/OuraSyncButton"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { CraftedHealthRings } from "@/components/crafted/CraftedHealthRings"
+import { CraftedHealthMetrics, craftedMetricIcons } from "@/components/crafted/CraftedHealthMetrics"
 import {
   SleepChart, StepsChart, HRChart, WeightChart, ActivityChart,
   ReadinessChart, HRVChart, SpO2Chart, ActivityScoreChart,
   StressRecoveryChart, BreathingRateChart, MoodChart,
   type ChartDay,
 } from "@/components/health/HealthCharts"
-import { Moon, Footprints, Heart, Scale, Zap, Activity, Thermometer, Wind, Shield, TrendingDown, TrendingUp, Minus } from "lucide-react"
+import {
+  Moon, Footprints, Heart, Scale, Zap, Activity, Thermometer, Wind, Shield,
+  TrendingDown, TrendingUp, Minus, Eye, Bed, Clock, RefreshCw, HeartPulse,
+  Cake, Droplets, Smile, Bike, Dumbbell, PersonStanding, Waves, Flower2,
+  Armchair, Flame, Leaf, Utensils,
+} from "lucide-react"
 import { format } from "date-fns"
 import WeightPage from "@/app/dashboard/weight/page"
 import LabsPage from "@/app/dashboard/labs/page"
@@ -199,14 +205,15 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   // lowerIsBetter flips the good/bad coloring (resting HR, sedentary time).
   function trend(cur: number | null, prev: number | null, opts: {
     digits?: number; suffix?: string; lowerIsBetter?: boolean; minDelta?: number
-  } = {}): { text: string; good: boolean } | null {
+  } = {}): { text: string; good: boolean; up: boolean } | null {
     if (cur == null || prev == null) return null
     const d = cur - prev
     if (Math.abs(d) < (opts.minDelta ?? 0)) return null
     const num = (opts.digits ?? 0) > 0 ? Math.abs(d).toFixed(opts.digits) : Math.round(Math.abs(d)).toLocaleString()
     return {
-      text: `${d >= 0 ? "▲" : "▼"} ${num}${opts.suffix ?? ""}`,
+      text: `${num}${opts.suffix ?? ""}`,
       good: opts.lowerIsBetter ? d < 0 : d > 0,
+      up: d >= 0,
     }
   }
 
@@ -223,7 +230,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   const tActivityScore = trend(avgActivityScore, avg(prior7.map(l => l.activityScore)), { minDelta: 1 })
   const tWeight     = (() => {
     const t = trend(avgWeight, avg(weightPrior.map(p => p.kg)), { digits: 1, suffix: "kg", minDelta: 0.1 })
-    return t ? { text: t.text, good: null } : null   // weight direction isn't inherently good or bad
+    return t ? { text: t.text, good: null, up: t.up } : null   // weight direction isn't inherently good or bad
   })()
 
   // Sleep debt over the last seven nights. The arithmetic lives in
@@ -316,7 +323,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
       {logs.length === 0 ? (
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="mb-3 text-5xl leading-none select-none">🌙</div>
+            <Moon className="mb-3 h-10 w-10 text-muted-foreground" aria-hidden />
             <h3 className="text-base font-semibold text-foreground">No health data yet</h3>
             <p className="mt-2 text-sm text-muted-foreground">Get started with one of these options:</p>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground text-left">
@@ -374,32 +381,66 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
             </Card>
           )}
 
-          {/* ── 7-day summary (▲▼ vs the week before) ── */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-10 gap-3">
+          <CraftedHealthMetrics
+            sleep={[
+              { key: "sleepScore", icon: craftedMetricIcons.sleep, label: "Sleep score",
+                value: avgSleepScore != null ? `${Math.round(avgSleepScore)}` : "—",
+                hint: "goal 85+", delta: tSleepScore },
+              { key: "sleepH", icon: craftedMetricIcons.sleep, label: "Average sleep",
+                value: avgSleepMin != null ? `${(avgSleepMin / 60).toFixed(1)}h` : "—",
+                hint: `goal ${SLEEP_GOAL_H}h`, delta: tSleep },
+            ]}
+            recovery={[
+              { key: "readiness", icon: craftedMetricIcons.readiness, label: "Readiness",
+                value: avgReadiness != null ? `${Math.round(avgReadiness)}` : "—",
+                hint: `goal ${READINESS_GOAL}+`, delta: tReadiness },
+              { key: "hrv", icon: craftedMetricIcons.hrv, label: "HRV",
+                value: avgHRV != null ? `${Math.round(avgHRV)} ms` : "—", delta: tHRV },
+              { key: "rhr", icon: craftedMetricIcons.heart, label: "Resting heart rate",
+                value: avgHR != null ? `${Math.round(avgHR)} bpm` : "—", delta: tHR },
+              { key: "spo2", icon: craftedMetricIcons.spo2, label: "SpO₂",
+                value: avgSpo2 != null ? `${avgSpo2.toFixed(1)}%` : "—" },
+              { key: "weight", icon: craftedMetricIcons.weight, label: "Latest weight",
+                value: latestWeight != null ? `${latestWeight.toFixed(1)} kg` : "—", delta: tWeight },
+            ]}
+            activity={[
+              { key: "steps", icon: craftedMetricIcons.steps, label: "Steps",
+                value: avgSteps != null ? Math.round(avgSteps).toLocaleString() : "—",
+                hint: `goal ${STEP_GOAL.toLocaleString()}`, delta: tSteps },
+              { key: "active", icon: craftedMetricIcons.active, label: "Active minutes",
+                value: avgActiveMins != null ? `${Math.round(avgActiveMins)} min` : "—", delta: tActive },
+              { key: "activityScore", icon: craftedMetricIcons.active, label: "Activity score",
+                value: avgActivityScore != null ? `${Math.round(avgActivityScore)}` : "—",
+                hint: "goal 70+", delta: tActivityScore },
+            ]}
+          />
+
+          {/* ── 7-day summary (vs the week before) ── */}
+          <div className="original-only grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-10 gap-3">
             <SummaryCard icon={<Moon className="h-4 w-4 text-primary" />} label="Sleep score"
               value={avgSleepScore != null ? `${Math.round(avgSleepScore)}` : "—"}
               good={avgSleepScore != null && avgSleepScore >= 85} target="goal 85+" delta={tSleepScore} />
             <SummaryCard icon={<Moon className="h-4 w-4 text-primary" />} label="Avg sleep"
               value={avgSleepMin != null ? `${(avgSleepMin / 60).toFixed(1)}h` : "—"}
               good={avgSleepMin != null && avgSleepMin / 60 >= SLEEP_GOAL_H} target={`goal ${SLEEP_GOAL_H}h`} delta={tSleep} />
-            <SummaryCard icon={<Footprints className="h-4 w-4 text-green-400" />} label="Avg steps"
+            <SummaryCard icon={<Footprints className="h-4 w-4 text-move" />} label="Avg steps"
               value={avgSteps != null ? Math.round(avgSteps).toLocaleString() : "—"}
               good={avgSteps != null && avgSteps >= STEP_GOAL} target={`goal ${STEP_GOAL.toLocaleString()}`} delta={tSteps} />
-            <SummaryCard icon={<Heart className="h-4 w-4 text-red-400" />} label="Avg resting HR"
+            <SummaryCard icon={<Heart className="h-4 w-4 text-heart" />} label="Avg resting HR"
               value={avgHR != null ? `${Math.round(avgHR)} bpm` : "—"} delta={tHR} />
-            <SummaryCard icon={<Scale className="h-4 w-4 text-blue-400" />} label="Latest weight"
+            <SummaryCard icon={<Scale className="h-4 w-4 text-life" />} label="Latest weight"
               value={latestWeight != null ? `${latestWeight.toFixed(1)} kg` : "—"} delta={tWeight} />
-            <SummaryCard icon={<Zap className="h-4 w-4 text-amber-400" />} label="Avg active"
+            <SummaryCard icon={<Zap className="h-4 w-4 text-move" />} label="Avg active"
               value={avgActiveMins != null ? `${Math.round(avgActiveMins)} min` : "—"} delta={tActive} />
-            <SummaryCard icon={<Shield className="h-4 w-4 text-emerald-400" />} label="Avg readiness"
+            <SummaryCard icon={<Shield className="h-4 w-4 text-move" />} label="Avg readiness"
               value={avgReadiness != null ? `${Math.round(avgReadiness)}` : "—"}
               good={avgReadiness != null && avgReadiness >= READINESS_GOAL} target={`goal ${READINESS_GOAL}+`} delta={tReadiness} />
             <SummaryCard icon={<Activity className="h-4 w-4 text-primary" />} label="Avg HRV"
               value={avgHRV != null ? `${Math.round(avgHRV)} ms` : "—"} delta={tHRV} />
-            <SummaryCard icon={<Wind className="h-4 w-4 text-cyan-400" />} label="Avg SpO₂"
+            <SummaryCard icon={<Wind className="h-4 w-4 text-heart" />} label="Avg SpO₂"
               value={avgSpo2 != null ? `${avgSpo2.toFixed(1)}%` : "—"}
               good={avgSpo2 != null && avgSpo2 >= 95} />
-            <SummaryCard icon={<Zap className="h-4 w-4 text-amber-300" />} label="Avg activity"
+            <SummaryCard icon={<Zap className="h-4 w-4 text-move" />} label="Avg activity"
               value={avgActivityScore != null ? `${Math.round(avgActivityScore)}` : "—"}
               good={avgActivityScore != null && avgActivityScore >= 70} target="goal 70+" delta={tActivityScore} />
           </div>
@@ -413,7 +454,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                     <Moon className="h-4 w-4 text-primary" />
                     Sleep Debt — last {debt.nights} nights
                   </CardTitle>
-                  <Badge variant="secondary" className={`text-xs font-semibold flex items-center gap-1 ${debtMin > 120 ? "text-red-400" : debtMin > 0 ? "text-amber-400" : "text-green-400"}`}>
+                  <Badge variant="secondary" className={`text-xs font-semibold flex items-center gap-1 ${debtMin > 120 ? "text-status-off" : debtMin > 0 ? "text-status-watch" : "text-status-on"}`}>
                     {debtMin > 120 ? <TrendingDown className="h-3 w-3" /> : debtMin > 0 ? <Minus className="h-3 w-3" /> : <TrendingUp className="h-3 w-3" />}
                     {debtMin > 0 ? `${(debtMin / 60).toFixed(1)}h in debt` : `${(Math.abs(debtMin) / 60).toFixed(1)}h surplus`}
                   </Badge>
@@ -436,7 +477,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                     const h = log.sleepDuration != null ? log.sleepDuration / 60 : 0
                     const pct = Math.min((h / (SLEEP_GOAL_H + 2)) * 100, 100)
                     const goalPct = (SLEEP_GOAL_H / (SLEEP_GOAL_H + 2)) * 100
-                    const color = h === 0 ? "bg-secondary" : h >= SLEEP_GOAL_H ? "bg-green-500" : h >= 6 ? "bg-amber-500" : "bg-red-500"
+                    const color = h === 0 ? "bg-secondary" : h >= SLEEP_GOAL_H ? "bg-status-on" : h >= 6 ? "bg-status-watch" : "bg-status-off"
                     return (
                       <div key={i} className="flex-1 flex flex-col items-center gap-1 relative" style={{ height: 56 }}>
                         {/* Goal line */}
@@ -459,12 +500,12 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                 {/* Tip */}
                 {debtMin > 120 && (
                   <p className="text-xs text-muted-foreground bg-red-500/5 border border-red-500/15 rounded-lg px-3 py-2">
-                    💡 You&apos;re {(debtMin / 60).toFixed(1)}h short this week. Try adding 30–45 min earlier each night — large sleep debts can&apos;t be fully repaid in one go.
+                    You are {(debtMin / 60).toFixed(1)}h short this week. Adding 30–45 min earlier each night is gentler than trying to repay a large debt in one go.
                   </p>
                 )}
                 {debtMin <= 0 && (
                   <p className="text-xs text-muted-foreground bg-green-500/5 border border-green-500/15 rounded-lg px-3 py-2">
-                    🌟 You&apos;re on track — {(Math.abs(debtMin) / 60).toFixed(1)}h ahead of your sleep goal this week. Keep it up!
+                    You are on track — {(Math.abs(debtMin) / 60).toFixed(1)}h ahead of your sleep goal this week.
                   </p>
                 )}
               </CardContent>
@@ -481,7 +522,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                     Sleep Regularity — last {rhythmNow.pairs + 1} nights
                   </CardTitle>
                   {rhythmShift != null && Math.abs(rhythmShift) >= 2 && (
-                    <Badge variant="secondary" className={`text-xs font-semibold flex items-center gap-1 ${rhythmShift > 0 ? "text-green-400" : "text-amber-400"}`}>
+                    <Badge variant="secondary" className={`text-xs font-semibold flex items-center gap-1 ${rhythmShift > 0 ? "text-status-on" : "text-status-watch"}`}>
                       {rhythmShift > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                       {rhythmShift > 0 ? "+" : ""}{rhythmShift} vs the month before
                     </Badge>
@@ -490,7 +531,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-bold tabular-nums">{rhythmNow.sri}</span>
+                  <span className="text-3xl font-semibold tabular-nums font-mono">{rhythmNow.sri}</span>
                   <span className="text-xs text-muted-foreground">out of 100</span>
                 </div>
                 {/* Not a bar chart of nights: the number is about pairs of days,
@@ -524,17 +565,17 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                   </CardTitle>
                   <div className="flex items-center gap-2 flex-wrap shrink-0">
                     {latestLog.sleepScore != null && (
-                      <Badge variant="secondary" className={`text-xs ${scoreText(latestLog.sleepScore)}`}>
+                      <Badge variant="secondary" className="text-xs tabular-nums font-mono text-foreground">
                         Sleep {latestLog.sleepScore}
                       </Badge>
                     )}
                     {latestLog.readinessScore != null && (
-                      <Badge variant="secondary" className={`text-xs ${scoreText(latestLog.readinessScore)}`}>
+                      <Badge variant="secondary" className="text-xs tabular-nums font-mono text-foreground">
                         Readiness {latestLog.readinessScore}
                       </Badge>
                     )}
                     {latestLog.activityScore != null && (
-                      <Badge variant="secondary" className={`text-xs ${scoreText(latestLog.activityScore)}`}>
+                      <Badge variant="secondary" className="text-xs tabular-nums font-mono text-foreground">
                         Activity {latestLog.activityScore}
                       </Badge>
                     )}
@@ -548,38 +589,38 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     <StatBox icon={<Moon className="h-4 w-4 text-primary" />} label="Sleep"
                       value={latestLog.sleepDuration != null ? `${(latestLog.sleepDuration / 60).toFixed(1)}h` : "—"} />
-                    <StatBox icon={<span className="text-sm">💤</span>} label="Deep / REM"
+                    <StatBox icon={<Moon className="h-4 w-4 text-sleep" />} label="Deep / REM"
                       value={latestLog.deepSleep != null || latestLog.remSleep != null
                         ? `${latestLog.deepSleep ?? "?"}m / ${latestLog.remSleep ?? "?"}m` : "—"} />
                     {latestLog.awakeTime != null && (
-                      <StatBox icon={<span className="text-sm">👁️</span>} label="Awake"
+                      <StatBox icon={<Eye className="h-4 w-4 text-sleep" />} label="Awake"
                         value={`${latestLog.awakeTime} min`} />
                     )}
                     {latestLog.timeInBed != null && (
-                      <StatBox icon={<span className="text-sm">🛏️</span>} label="Time in bed"
+                      <StatBox icon={<Bed className="h-4 w-4 text-sleep" />} label="Time in bed"
                         value={`${(latestLog.timeInBed / 60).toFixed(1)}h`} />
                     )}
                     {latestLog.sleepEfficiency != null && (
-                      <StatBox icon={<span className="text-sm">⚡</span>} label="Efficiency"
+                      <StatBox icon={<Zap className="h-4 w-4 text-sleep" />} label="Efficiency"
                         value={`${latestLog.sleepEfficiency}%`} />
                     )}
                     {latestLog.sleepLatency != null && (
-                      <StatBox icon={<span className="text-sm">🕐</span>} label="Latency"
+                      <StatBox icon={<Clock className="h-4 w-4 text-sleep" />} label="Latency"
                         value={`${latestLog.sleepLatency} min`} />
                     )}
                     {latestLog.restlessPeriods != null && (
-                      <StatBox icon={<span className="text-sm">🔄</span>} label="Restless"
+                      <StatBox icon={<RefreshCw className="h-4 w-4 text-sleep" />} label="Restless"
                         value={`${latestLog.restlessPeriods}×`} />
                     )}
                     {/* Oura's long-range scores. Each updates on its own
                         cadence, so these render only on the days it published
                         one rather than showing a stale figure as today's. */}
                     {latestLog.vo2Max != null && (
-                      <StatBox icon={<span className="text-sm">🫀</span>} label="Cardio capacity"
+                      <StatBox icon={<HeartPulse className="h-4 w-4 text-heart" />} label="Cardio capacity"
                         value={`VO₂ ${Math.round(latestLog.vo2Max)}`} />
                     )}
                     {latestLog.cardiovascularAge != null && (
-                      <StatBox icon={<span className="text-sm">🎂</span>} label="Vascular age"
+                      <StatBox icon={<Cake className="h-4 w-4 text-heart" />} label="Vascular age"
                         value={`${Math.round(latestLog.cardiovascularAge)} yr`} />
                     )}
                     {/* The figure vascular age is derived from, fetched and
@@ -587,19 +628,19 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                         by nothing until now. Stiffer arteries carry the pulse
                         faster, so lower is younger. */}
                     {latestLog.pulseWaveVelocity != null && (
-                      <StatBox icon={<span className="text-sm">🩸</span>} label="Pulse wave velocity"
+                      <StatBox icon={<Droplets className="h-4 w-4 text-heart" />} label="Pulse wave velocity"
                         value={`${latestLog.pulseWaveVelocity.toFixed(1)} m/s`} />
                     )}
                     {latestLog.resilienceLevel != null && (
-                      <StatBox icon={<span className="text-sm">🛡️</span>} label="Resilience"
+                      <StatBox icon={<Shield className="h-4 w-4 text-move" />} label="Resilience"
                         value={latestLog.resilienceLevel} />
                     )}
                     {latestLog.breathingRate != null && (
-                      <StatBox icon={<Wind className="h-4 w-4 text-teal-400" />} label="Breathing rate"
+                      <StatBox icon={<Wind className="h-4 w-4 text-heart" />} label="Breathing rate"
                         value={`${latestLog.breathingRate.toFixed(1)} /min`} />
                     )}
                     {latestLog.sleepStart != null && latestLog.sleepEnd != null && (
-                      <StatBox icon={<span className="text-sm">🌙</span>} label="Bedtime"
+                      <StatBox icon={<Moon className="h-4 w-4 text-sleep" />} label="Bedtime"
                         value={`${hhmm(latestLog.sleepStart, timezone)}–${hhmm(latestLog.sleepEnd, timezone)}`} />
                     )}
                   </div>
@@ -612,7 +653,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                     </p>
                   ))}
                   {blankRemedy && (
-                    <p className="text-[11px] text-amber-400/80 mt-2 leading-snug">{blankRemedy}</p>
+                    <p className="text-[11px] text-status-watch mt-2 leading-snug">{blankRemedy}</p>
                   )}
                 </div>
 
@@ -620,26 +661,26 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                 <div>
                   <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">Activity</p>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                    <StatBox icon={<Footprints className="h-4 w-4 text-green-400" />} label="Steps"
+                    <StatBox icon={<Footprints className="h-4 w-4 text-move" />} label="Steps"
                       value={latestLog.steps != null ? latestLog.steps.toLocaleString() : "—"} />
                     {latestLog.distanceKm != null && (
-                      <StatBox icon={<span className="text-sm">🏃</span>} label="Distance"
+                      <StatBox icon={<Footprints className="h-4 w-4 text-move" />} label="Distance"
                         value={`${latestLog.distanceKm.toFixed(2)} km`} />
                     )}
                     {latestLog.activeMinutes != null && (
-                      <StatBox icon={<Zap className="h-4 w-4 text-amber-400" />} label="Active min"
+                      <StatBox icon={<Zap className="h-4 w-4 text-move" />} label="Active min"
                         value={`${latestLog.activeMinutes} min`} />
                     )}
                     {latestLog.sedentaryTime != null && (
-                      <StatBox icon={<span className="text-sm">🪑</span>} label="Sedentary"
+                      <StatBox icon={<Armchair className="h-4 w-4 text-muted-foreground" />} label="Sedentary"
                         value={`${Math.round(latestLog.sedentaryTime / 60)}h`} />
                     )}
                     {latestLog.caloriesBurned != null && (
-                      <StatBox icon={<span className="text-sm">🔥</span>} label="Active cal"
+                      <StatBox icon={<Flame className="h-4 w-4 text-move" />} label="Active cal"
                         value={`${latestLog.caloriesBurned} kcal`} />
                     )}
                     {latestLog.totalCalories != null && (
-                      <StatBox icon={<span className="text-sm">🍽️</span>} label="Total cal"
+                      <StatBox icon={<Utensils className="h-4 w-4 text-fuel" />} label="Total cal"
                         value={`${latestLog.totalCalories} kcal`} />
                     )}
                   </div>
@@ -649,34 +690,34 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                 <div>
                   <p className="text-xs font-medium text-muted-foreground mb-2 uppercase tracking-wide">Body & Recovery</p>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                    <StatBox icon={<Heart className="h-4 w-4 text-red-400" />} label="Resting HR"
+                    <StatBox icon={<Heart className="h-4 w-4 text-heart" />} label="Resting HR"
                       value={latestLog.restingHR != null ? `${latestLog.restingHR} bpm` : "—"} />
                     {latestLog.hrv != null && (
                       <StatBox icon={<Activity className="h-4 w-4 text-primary" />} label="HRV"
                         value={`${Math.round(latestLog.hrv)} ms`} />
                     )}
                     {latestLog.spo2 != null && (
-                      <StatBox icon={<Wind className="h-4 w-4 text-cyan-400" />} label="SpO₂"
+                      <StatBox icon={<Wind className="h-4 w-4 text-heart" />} label="SpO₂"
                         value={`${(latestLog.spo2 as number).toFixed(1)}%`} />
                     )}
                     {latestLog.breathingDisturbance != null && (
-                      <StatBox icon={<span className="text-sm">🌬️</span>} label="Breath disturb."
+                      <StatBox icon={<Wind className="h-4 w-4 text-heart" />} label="Breath disturb."
                         value={`${(latestLog.breathingDisturbance as number).toFixed(1)}`} />
                     )}
                     {latestLog.skinTemp != null && (
-                      <StatBox icon={<Thermometer className="h-4 w-4 text-orange-400" />} label="Skin temp Δ"
+                      <StatBox icon={<Thermometer className="h-4 w-4 text-heart" />} label="Skin temp Δ"
                         value={`${latestLog.skinTemp > 0 ? "+" : ""}${(latestLog.skinTemp as number).toFixed(2)}°C`} />
                     )}
                     {latestLog.stressHigh != null && (
-                      <StatBox icon={<span className="text-sm">😤</span>} label="High stress"
+                      <StatBox icon={<Activity className="h-4 w-4 text-mind" />} label="High stress"
                         value={`${latestLog.stressHigh} min`} />
                     )}
                     {latestLog.recoveryHigh != null && (
-                      <StatBox icon={<span className="text-sm">🌿</span>} label="Recovery"
+                      <StatBox icon={<Leaf className="h-4 w-4 text-move" />} label="Recovery"
                         value={`${latestLog.recoveryHigh} min`} />
                     )}
                     {latestLog.weight != null && (
-                      <StatBox icon={<Scale className="h-4 w-4 text-blue-400" />} label="Weight"
+                      <StatBox icon={<Scale className="h-4 w-4 text-life" />} label="Weight"
                         value={`${latestLog.weight} kg`} />
                     )}
                   </div>
@@ -743,7 +784,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Shield className="h-4 w-4 text-emerald-400" /> Readiness Score
+                    <Shield className="h-4 w-4 text-move" /> Readiness score
                   </CardTitle>
                 </CardHeader>
                 <CardContent><ReadinessChart data={chartData} /></CardContent>
@@ -754,7 +795,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Zap className="h-4 w-4 text-amber-400" /> Activity Score
+                    <Zap className="h-4 w-4 text-move" /> Activity score
                   </CardTitle>
                 </CardHeader>
                 <CardContent><ActivityScoreChart data={chartData} /></CardContent>
@@ -765,7 +806,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Footprints className="h-4 w-4 text-green-400" /> Steps
+                    <Footprints className="h-4 w-4 text-move" /> Steps
                   </CardTitle>
                 </CardHeader>
                 <CardContent><StepsChart data={chartData} goal={STEP_GOAL} /></CardContent>
@@ -776,7 +817,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Zap className="h-4 w-4 text-amber-400" /> Activity
+                    <Zap className="h-4 w-4 text-move" /> Activity
                   </CardTitle>
                 </CardHeader>
                 <CardContent><ActivityChart data={chartData} /></CardContent>
@@ -787,7 +828,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <span className="text-sm">😤</span> Stress & Recovery
+                    <Activity className="h-4 w-4 text-mind" /> Stress and recovery
                   </CardTitle>
                 </CardHeader>
                 <CardContent><StressRecoveryChart data={chartData} /></CardContent>
@@ -809,7 +850,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Heart className="h-4 w-4 text-red-400" /> Resting Heart Rate
+                    <Heart className="h-4 w-4 text-heart" /> Resting heart rate
                   </CardTitle>
                 </CardHeader>
                 <CardContent><HRChart data={chartData} /></CardContent>
@@ -820,7 +861,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Wind className="h-4 w-4 text-teal-400" /> Breathing Rate
+                    <Wind className="h-4 w-4 text-heart" /> Breathing rate
                   </CardTitle>
                 </CardHeader>
                 <CardContent><BreathingRateChart data={chartData} /></CardContent>
@@ -831,7 +872,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Wind className="h-4 w-4 text-cyan-400" /> Blood Oxygen SpO₂
+                    <Wind className="h-4 w-4 text-heart" /> Blood oxygen SpO₂
                   </CardTitle>
                 </CardHeader>
                 <CardContent><SpO2Chart data={chartData} /></CardContent>
@@ -842,7 +883,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Scale className="h-4 w-4 text-blue-400" /> Weight
+                    <Scale className="h-4 w-4 text-life" /> Weight
                   </CardTitle>
                 </CardHeader>
                 <CardContent><WeightChart data={chartData} /></CardContent>
@@ -853,7 +894,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <span>😊</span> Mood
+                    <Smile className="h-4 w-4 text-mind" /> Mood
                   </CardTitle>
                 </CardHeader>
                 <CardContent><MoodChart data={chartData} /></CardContent>
@@ -874,38 +915,38 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                     <span className="text-muted-foreground w-20 shrink-0 text-xs">{format(log.date, "EEE MMM d")}</span>
                     <div className="flex items-center gap-3 flex-1 justify-end flex-wrap min-w-0 overflow-hidden">
                       {log.readinessScore != null && (
-                        <span className={`flex items-center gap-1 text-xs ${scoreText(log.readinessScore)}`}>
-                          <Shield className="h-3 w-3" />{log.readinessScore}
+                        <span className="flex items-center gap-1 text-xs tabular-nums font-mono text-foreground">
+                          <Shield className="h-3 w-3 text-muted-foreground" />{log.readinessScore}
                         </span>
                       )}
                       {log.activityScore != null && (
-                        <span className={`flex items-center gap-1 text-xs ${scoreText(log.activityScore)}`}>
-                          <Zap className="h-3 w-3" />{log.activityScore}
+                        <span className="flex items-center gap-1 text-xs tabular-nums font-mono text-foreground">
+                          <Zap className="h-3 w-3 text-muted-foreground" />{log.activityScore}
                         </span>
                       )}
                       {log.sleepDuration != null && (
-                        <span className="flex items-center gap-1 text-primary">
-                          <Moon className="h-3 w-3" />{(log.sleepDuration / 60).toFixed(1)}h
+                        <span className="flex items-center gap-1 tabular-nums font-mono text-foreground">
+                          <Moon className="h-3 w-3 text-muted-foreground" />{(log.sleepDuration / 60).toFixed(1)}h
                         </span>
                       )}
                       {log.steps != null && (
-                        <span className="flex items-center gap-1 text-green-400">
-                          <Footprints className="h-3 w-3" />{log.steps.toLocaleString()}
+                        <span className="flex items-center gap-1 tabular-nums font-mono text-foreground">
+                          <Footprints className="h-3 w-3 text-muted-foreground" />{log.steps.toLocaleString()}
                         </span>
                       )}
                       {log.restingHR != null && (
-                        <span className="flex items-center gap-1 text-red-400">
-                          <Heart className="h-3 w-3" />{log.restingHR}
+                        <span className="flex items-center gap-1 tabular-nums font-mono text-foreground">
+                          <Heart className="h-3 w-3 text-muted-foreground" />{log.restingHR}
                         </span>
                       )}
                       {log.hrv != null && (
-                        <span className="flex items-center gap-1 text-primary text-xs">
-                          <Activity className="h-3 w-3" />{Math.round(log.hrv)}ms
+                        <span className="flex items-center gap-1 text-xs tabular-nums font-mono text-foreground">
+                          <Activity className="h-3 w-3 text-muted-foreground" />{Math.round(log.hrv)}ms
                         </span>
                       )}
                       {log.spo2 != null && (
-                        <span className="flex items-center gap-1 text-cyan-400 text-xs">
-                          <Wind className="h-3 w-3" />{(log.spo2 as number).toFixed(1)}%
+                        <span className="flex items-center gap-1 text-xs tabular-nums font-mono text-foreground">
+                          <Wind className="h-3 w-3 text-muted-foreground" />{(log.spo2 as number).toFixed(1)}%
                         </span>
                       )}
                     </div>
@@ -926,14 +967,14 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
           <CardContent className="p-0">
             <div className="divide-y">
               {stravaActivities.map(activity => {
-                const emoji =
-                  activity.type === "Run"           ? "🏃" :
-                  activity.type === "Ride"          ? "🚴" :
-                  activity.type === "WeightTraining"? "🏋️" :
-                  activity.type === "Walk"          ? "🚶" :
-                  activity.type === "Swim"          ? "🏊" :
-                  activity.type === "Yoga"          ? "🧘" :
-                  "💪"
+                const WorkoutIcon =
+                  activity.type === "Run"           ? Footprints :
+                  activity.type === "Ride"          ? Bike :
+                  activity.type === "WeightTraining"? Dumbbell :
+                  activity.type === "Walk"          ? PersonStanding :
+                  activity.type === "Swim"          ? Waves :
+                  activity.type === "Yoga"          ? Flower2 :
+                  Activity
                 const distKm = activity.distanceM != null
                   ? (activity.distanceM / 1000).toFixed(2) + " km"
                   : null
@@ -947,7 +988,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                       {format(new Date(activity.startDate), "EEE MMM d")}
                     </span>
                     <div className="flex items-center gap-2 flex-1 min-w-0">
-                      <span className="shrink-0">{emoji}</span>
+                      <WorkoutIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
                       <span className="font-medium truncate min-w-0">{activity.name ?? activity.type}</span>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
@@ -967,18 +1008,19 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
 
 function SummaryCard({ icon, label, value, good, target, delta }: {
   icon: React.ReactNode; label: string; value: string; good?: boolean; target?: string
-  delta?: { text: string; good: boolean | null } | null
+  delta?: { text: string; good: boolean | null; up?: boolean } | null
 }) {
   return (
-    <Card className={good ? "border-green-500/30" : ""}>
+    <Card className={good ? "border-status-on/30" : ""}>
       <CardContent className="pt-4 pb-3">
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">{icon}{label}</div>
-        <p className={`text-lg font-bold ${good ? "text-green-400" : ""}`}>{value}</p>
+        <p className="text-lg font-semibold tabular-nums font-mono text-foreground">{value}</p>
         <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
           {target && <p className="text-[10px] text-muted-foreground">{target}</p>}
           {delta && (
-            <p className={`text-[10px] font-semibold ${
-              delta.good == null ? "text-muted-foreground" : delta.good ? "text-green-400" : "text-red-400"}`}>
+            <p className={`inline-flex items-center gap-0.5 text-[10px] font-medium tabular-nums ${
+              delta.good == null ? "text-muted-foreground" : delta.good ? "text-status-on" : "text-status-off"}`}>
+              {delta.up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
               {delta.text}
             </p>
           )}
@@ -1007,7 +1049,7 @@ function ScoreRing({ label, score, sub }: { label: string; score: number | null;
               number too is what design/handoff/README.md rules out — a metric's
               own glyph must not take a status colour, or the two palettes stop
               being distinguishable. The dashboard's gauge already did this. */}
-          <span className="text-xl font-black">{score != null ? Math.round(score) : "—"}</span>
+          <span className="text-xl font-semibold tabular-nums font-mono">{score != null ? Math.round(score) : "—"}</span>
         </div>
       </div>
       <p className="text-xs font-medium">{label}</p>

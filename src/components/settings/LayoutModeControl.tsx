@@ -54,7 +54,7 @@ export function LayoutModeControl() {
                 : "border-border text-muted-foreground hover:border-border/80 hover:text-foreground"
             }`}
           >
-            {v === "mobile" ? "📱 Mobile" : "🖥 Web"}
+            {v === "mobile" ? "Mobile" : "Web"}
           </button>
         ))}
       </div>

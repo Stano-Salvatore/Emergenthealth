@@ -41,10 +41,10 @@ export function CraftedToday({
             <Menu className="h-4 w-4 text-muted-foreground" />
           </button>
           <div className="min-w-0">
-            <p className="text-[11.5px] text-muted-foreground tabular-nums uppercase tracking-wide">
+            <p className="text-[11.5px] text-muted-foreground tabular-nums">
               {dateLabel}
               <span className="mx-1.5 text-border">·</span>
-              <span className="inline-flex align-middle normal-case tracking-normal">
+              <span className="inline-flex align-middle">
                 <WeatherWidget compact />
               </span>
             </p>
@@ -59,6 +59,26 @@ export function CraftedToday({
           <Settings className="h-4 w-4 text-muted-foreground" />
         </Link>
       </div>
+
+      {empty ? (
+        <div className="border-l-2 border-primary pl-3.5">
+          <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-primary">Emergy</p>
+          <p className="mt-1.5 text-[13.5px] leading-[1.55]">
+            No sleep or vitals logged yet. Connect Health Connect or a wearable, or log your first day.
+            Your personal baseline appears after a few nights.
+          </p>
+          <div className="mt-3 flex gap-2">
+            <Link href="/dashboard/settings#data-connections" className="rounded-lg bg-foreground px-3 py-2 text-xs font-semibold text-background">
+              Connect source
+            </Link>
+            <Link href="/dashboard/health" className="rounded-lg border border-border px-3 py-2 text-xs">
+              Log manually
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <DailyBriefing layout="crafted" />
+      )}
 
       {empty ? (
         <div className="rounded-2xl border border-border bg-card px-3 py-4">
@@ -91,32 +111,12 @@ export function CraftedToday({
                   <p className={`mt-1 text-xs ${active ? "font-semibold text-foreground" : "font-medium text-muted-foreground"}`}>
                     {ring.label}
                   </p>
-                  <p className="text-[11px] text-muted-foreground tabular-nums">{ring.primary}</p>
+                  <p className="text-[11px] text-muted-foreground tabular-nums font-mono">{ring.primary}</p>
                 </button>
               )
             })}
           </div>
         </div>
-      )}
-
-      {empty ? (
-        <div className="border-l-2 border-primary pl-3.5">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-primary">Emergy</p>
-          <p className="mt-1.5 text-[13.5px] leading-[1.55]">
-            No sleep or vitals logged yet. Connect Health Connect or a wearable, or log your first day —
-            your personal baseline appears after a few nights.
-          </p>
-          <div className="mt-3 flex gap-2">
-            <Link href="/dashboard/settings#data-connections" className="rounded-lg bg-foreground px-3 py-2 text-xs font-semibold text-background">
-              Connect source
-            </Link>
-            <Link href="/dashboard/health" className="rounded-lg border border-border px-3 py-2 text-xs">
-              Log manually
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <DailyBriefing layout="crafted" />
       )}
 
       {vitals}

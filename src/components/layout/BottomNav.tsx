@@ -104,7 +104,7 @@ export function BottomNav() {
                       <span
                         data-pulse="attention"
                         aria-label="Emergy has something for you"
-                        className="absolute top-0.5 right-2.5 w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"
+                        className="absolute top-0.5 right-2.5 w-2.5 h-2.5 rounded-full bg-status-off animate-pulse"
                       />
                     )}
                   </div>
@@ -150,7 +150,7 @@ export function BottomNav() {
               <span
                 data-pulse="attention"
                 aria-label="Emergy has something for you"
-                className="absolute top-0.5 right-2.5 w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"
+                className="absolute top-0.5 right-2.5 w-2.5 h-2.5 rounded-full bg-status-off animate-pulse"
               />
             )}
           </div>

@@ -874,7 +874,7 @@ export default function ChatPage() {
                 The header avatar above already names who you're talking to;
                 this screen leads with the greeting and the things worth tapping. */}
             <div>
-              <p className="font-semibold text-base">Hi!! I&apos;m Emergy 🌱</p>
+              <p className="font-semibold text-base">Hi, I&apos;m Emergy</p>
               <p className="text-sm text-muted-foreground mt-1 max-w-xs">{intro}</p>
             </div>
             {/* One primary action; everything else is a quiet pill beneath it.

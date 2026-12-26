@@ -115,7 +115,7 @@ export function ThemeSwitcher() {
               )}
               style={{ background: t.bg }}
             >
-              <span className="text-lg leading-none">{t.emoji}</span>
+              <span className="h-3 w-3 rounded-full border border-white/20" style={{ background: t.fg }} aria-hidden />
               <span className="text-[11px] font-semibold leading-none" style={{ color: t.fg }}>{t.label}</span>
               <span className="text-[9px] leading-none" style={{ color: t.fg, opacity: 0.6 }}>{t.desc}</span>
             </button>
@@ -141,7 +141,6 @@ export function ThemeSwitcher() {
                   : "border-border hover:border-primary/40 hover:scale-[1.02]"
               )}
             >
-              <span className="text-base leading-none">{u.emoji}</span>
               <span className="text-[10px] font-semibold leading-none">{u.label}</span>
             </button>
           ))}

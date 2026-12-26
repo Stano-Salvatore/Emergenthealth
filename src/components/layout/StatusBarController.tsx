@@ -2,6 +2,8 @@
 
 import { useEffect } from "react"
 import { LIGHT_THEMES } from "@/lib/theme-mode"
+import { UI_STYLE_EVENT } from "@/lib/ui-style"
+import { applyThemeColorMeta, readSurfaceHex } from "@/lib/theme-color"
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -20,32 +22,55 @@ import { LIGHT_THEMES } from "@/lib/theme-mode"
 // the case where the OS forces edge-to-edge anyway (then the inset is non-zero
 // and content is padded down; when overlay:false is honoured the inset is 0 and
 // nothing is double-spaced).
+//
+// theme-color is also kept in sync on the web: Android Chrome and the Capacitor
+// WebView both read it, and a leftover indigo (#4f46e5) or the browser default
+// white is what made Warm Cream and Matte Dark look like a bright strip.
+
+function isLightSurface(): boolean {
+  const theme = document.documentElement.getAttribute("data-theme")
+  return (
+    document.documentElement.classList.contains("light") ||
+    LIGHT_THEMES.has(theme ?? "")
+  )
+}
+
+function applySurfaceChrome() {
+  const isLight = isLightSurface()
+  const fallback = isLight ? "#f5f5fb" : "#09090f"
+  const barColor = readSurfaceHex(fallback)
+  applyThemeColorMeta(barColor)
+  document.documentElement.style.background = barColor
+
+  const cap = (window as any).Capacitor
+  if (!cap?.isNativePlatform?.()) return
+
+  import("@capacitor/status-bar")
+    .then(({ StatusBar, Style }) => {
+      StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {})
+      StatusBar.setStyle({ style: isLight ? Style.Light : Style.Dark }).catch(() => {})
+      StatusBar.setBackgroundColor({ color: barColor }).catch(() => {})
+      StatusBar.show().catch(() => {})
+    })
+    .catch(() => {})
+}
+
 export function StatusBarController() {
   useEffect(() => {
-    const cap = (window as any).Capacitor
-    if (!cap?.isNativePlatform?.()) return
+    applySurfaceChrome()
 
-    const theme = document.documentElement.getAttribute("data-theme")
-    const isLight =
-      document.documentElement.classList.contains("light") ||
-      LIGHT_THEMES.has(theme ?? "")
-
-    // Read the theme's own background off the resolved CSS variable instead
-    // of a hand-kept colour map — with eighteen themes a map would be stale
-    // by the second addition. Falls back to the two mode defaults.
-    const bg = getComputedStyle(document.documentElement).getPropertyValue("--background").trim()
-    const barColor = /^#[0-9a-fA-F]{6}$/.test(bg) ? bg : isLight ? "#f5f5fb" : "#09090f"
-
-    import("@capacitor/status-bar")
-      .then(({ StatusBar, Style }) => {
-        // Reserve space for the bar instead of drawing under it.
-        StatusBar.setOverlaysWebView({ overlay: false }).catch(() => {})
-        // Style.Light = dark icons (for a light bar); Style.Dark = light icons.
-        StatusBar.setStyle({ style: isLight ? Style.Light : Style.Dark }).catch(() => {})
-        StatusBar.setBackgroundColor({ color: barColor }).catch(() => {})
-        StatusBar.show().catch(() => {})
-      })
-      .catch(() => {})
+    const obs = new MutationObserver(() => applySurfaceChrome())
+    obs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-theme", "data-ui", "data-accent"],
+    })
+    window.addEventListener(UI_STYLE_EVENT, applySurfaceChrome)
+    window.addEventListener("storage", applySurfaceChrome)
+    return () => {
+      obs.disconnect()
+      window.removeEventListener(UI_STYLE_EVENT, applySurfaceChrome)
+      window.removeEventListener("storage", applySurfaceChrome)
+    }
   }, [])
 
   return null

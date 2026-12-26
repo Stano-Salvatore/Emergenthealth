@@ -4,7 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { openCommandPalette } from "./CommandPalette"
 import { signOutAndForget } from "@/lib/sign-out"
-import { X, Settings2, GripVertical, Eye, EyeOff, Search, ChevronDown } from "lucide-react"
+import { X, Settings2, GripVertical, Eye, EyeOff, Search, ChevronDown, LogOut } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useState, useEffect, useCallback } from "react"
 import {
@@ -21,6 +21,7 @@ import { CSS } from "@dnd-kit/utilities"
 import { isRouteEnabled } from "@/lib/features"
 import { EmergyAvatar } from "@/components/emergy/EmergyAvatar"
 import { useEmergyState } from "@/lib/emergy-store"
+import { NavIcon } from "@/components/layout/NavIcon"
 import {
   SIDEBAR_ITEMS, APP_ITEMS, APP_CONNECTION_KEY, OPT_IN_ROUTES, sidebarHrefFor, type NavItem,
 } from "@/lib/nav-items"
@@ -88,12 +89,12 @@ function SortableItem({
         className={cn(
           "flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-sm transition-all duration-150 flex-1 min-w-0",
           active
-            ? "bg-gradient-to-r from-primary/20 to-primary/5 text-primary font-semibold border border-primary/25 shadow-sm"
+            ? "bg-gradient-to-r from-primary/20 to-primary/5 text-primary font-medium border border-primary/25 shadow-sm"
             : "text-muted-foreground hover:text-foreground hover:bg-secondary/60",
           isHidden && "opacity-35",
         )}
       >
-        <span className="text-base leading-none w-5 text-center shrink-0">{item.emoji}</span>
+        <NavIcon href={item.href} className="h-4 w-4 shrink-0" emergy={item.href === "/dashboard/chat"} />
         <span className={cn("text-sm truncate", isHidden && "line-through")}>{item.label}</span>
       </Link>
 
@@ -131,7 +132,7 @@ function NavLink({
             : "text-muted-foreground hover:bg-secondary/60",
         )}
       >
-        {item.emoji}
+        <NavIcon href={item.href} className="h-4 w-4" emergy={item.href === "/dashboard/chat"} />
       </Link>
     )
   }
@@ -142,11 +143,11 @@ function NavLink({
       className={cn(
         "flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-sm transition-all duration-150",
         active
-          ? "bg-gradient-to-r from-primary/20 to-primary/5 text-primary font-semibold border border-primary/25 shadow-sm"
+            ? "bg-gradient-to-r from-primary/20 to-primary/5 text-primary font-medium border border-primary/25 shadow-sm"
           : "text-muted-foreground hover:text-foreground hover:bg-secondary/60",
       )}
     >
-      <span className="text-base leading-none w-5 text-center shrink-0">{item.emoji}</span>
+      <NavIcon href={item.href} className="h-4 w-4 shrink-0" emergy={item.href === "/dashboard/chat"} />
       <span className="text-sm truncate">{item.label}</span>
     </Link>
   )
@@ -335,9 +336,9 @@ export function Sidebar({
           <button
             onClick={() => signOutAndForget("/signin")}
             title="Sign out"
-            className="flex items-center justify-center w-9 h-9 rounded-lg text-base text-muted-foreground hover:bg-secondary/60 transition-all"
+            className="flex items-center justify-center w-9 h-9 rounded-lg text-muted-foreground hover:bg-secondary/60 transition-all"
           >
-            👋
+            <LogOut className="h-4 w-4" />
           </button>
         </div>
       </aside>
@@ -359,7 +360,7 @@ export function Sidebar({
         <div className="relative shrink-0 w-7 h-7 rounded-lg bg-card border-border border flex items-center justify-center">
           <EmergyAvatar mood={emergyState} fit="icon" size={24} />
         </div>
-        <span className="font-bold text-sm text-gradient flex-1">Emergenthealth</span>
+        <span className="font-semibold text-sm text-gradient flex-1">Emergenthealth</span>
         {onClose && (
           <button
             onClick={onClose}
@@ -387,7 +388,7 @@ export function Sidebar({
               {displayItems.map((item, i) => (
                 <div key={item.href}>
                   {showSections && item.section !== displayItems[i - 1]?.section && (
-                    <p className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50">
+                    <p className="px-3 pt-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/50">
                       {item.section}
                     </p>
                   )}
@@ -411,7 +412,7 @@ export function Sidebar({
               <button
                 type="button"
                 onClick={toggleApps}
-                className="w-full flex items-center gap-1 px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50 hover:text-muted-foreground"
+                className="w-full flex items-center gap-1 px-3 pt-3 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/50 hover:text-muted-foreground"
                 aria-expanded={appsExpanded}
               >
                 <span className="flex-1 text-left">Apps</span>
@@ -471,18 +472,18 @@ export function Sidebar({
           className={cn(
             "flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm w-full transition-all",
             pathActive(pathname, "/dashboard/settings")
-              ? "bg-gradient-to-r from-primary/20 to-primary/5 text-primary font-semibold border border-primary/25"
+              ? "bg-gradient-to-r from-primary/20 to-primary/5 text-primary font-medium border border-primary/25"
               : "text-muted-foreground hover:text-foreground hover:bg-secondary/60",
           )}
         >
-          <span className="text-base leading-none w-5 text-center shrink-0">⚙️</span>
+          <NavIcon href="/dashboard/settings" className="h-4 w-4 shrink-0" />
           Settings
         </Link>
         <button
           onClick={() => signOutAndForget("/signin")}
           className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm w-full text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-all"
         >
-          <span className="text-base leading-none w-5 text-center shrink-0">👋</span>
+          <LogOut className="h-4 w-4 shrink-0" />
           Sign out
         </button>
       </div>
