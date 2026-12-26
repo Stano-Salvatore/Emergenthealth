@@ -16,7 +16,9 @@
 
 import { useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
+import { Moon } from "lucide-react"
 import { alcoholAtHour, alcoholHoursToClear, standardDrinks } from "@/lib/body-load"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 
 /** The window both this chart and the caffeine one above are drawn on. */
 const WINDOW_H = 12
@@ -81,7 +83,7 @@ export function AlcoholCurveCard({ gramsLeft, clearanceGPerH, distributionKg, be
         <div className="flex items-baseline justify-between gap-3 flex-wrap">
           <div>
             <p className="text-xs text-muted-foreground">Alcohol in your system now</p>
-            <p className="text-2xl font-black mt-0.5">
+            <p className="text-2xl font-black tabular-nums log-ink mt-0.5">
               {permilleNow != null
                 ? <>≈{permilleNow.toFixed(2)} <span className="text-sm font-semibold text-muted-foreground">‰</span></>
                 : <>{Math.round(gramsLeft)} <span className="text-sm font-semibold text-muted-foreground">g</span></>}
@@ -130,7 +132,9 @@ export function AlcoholCurveCard({ gramsLeft, clearanceGPerH, distributionKg, be
             <span className="absolute left-0">now</span>
             {bedH <= WINDOW_H && (
               <span className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${bedX}%` }}>
-                🌙 {bedLabel}
+                <span className="inline-flex items-center gap-0.5">
+                  <CraftedGlyph icon={Moon} emoji="🌙" className="h-2.5 w-2.5" /> {bedLabel}
+                </span>
               </span>
             )}
             <span className="absolute right-0">+{WINDOW_H}h</span>

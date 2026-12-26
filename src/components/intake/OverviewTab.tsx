@@ -6,11 +6,13 @@
 import { useCallback, useEffect, useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Loader2, Ruler } from "lucide-react"
+import { Beef, Candy, Coffee, Droplets, Flame, Loader2, Pill, Ruler } from "lucide-react"
 import { computeTargets } from "@/lib/targets"
 import { todayLocalISO } from "@/lib/local-date"
 import { resolveWaterGoal, sumHydration } from "@/lib/hydration"
 import { drinkCaloriesTotal } from "@/lib/drink-calories"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import type { LucideIcon } from "lucide-react"
 
 interface Micronutrient { name: string; amount: number; unit: string; dailyPct: number }
 interface FoodLogLite {
@@ -161,40 +163,40 @@ export function OverviewTab({ onGoTo }: { onGoTo: (tab: string) => void }) {
     <div className="space-y-4">
       {/* water */}
       <GoalRow
-        emoji="💧" label="Water" onClick={() => onGoTo("intake")}
+        emoji="💧" icon={Droplets} label="Water" onClick={() => onGoTo("intake")}
         value={waterMl} goal={waterGoal}
         display={`${waterMl >= 1000 ? `${(waterMl / 1000).toFixed(1)}L` : `${waterMl}ml`} of ${waterGoal >= 1000 ? `${waterGoal / 1000}L` : `${waterGoal}ml`}`}
-        color="bg-blue-500" overIsBad={false}
+        color="bg-blue-500" craftedBar="log-bar-fuel" overIsBad={false}
       />
 
       {/* caffeine */}
       <GoalRow
-        emoji="☕" label="Caffeine" onClick={() => onGoTo("body")}
+        emoji="☕" icon={Coffee} label="Caffeine" onClick={() => onGoTo("body")}
         value={caffeine?.totalMg ?? 0} goal={caffeineMax}
         display={`${caffeine?.totalMg ?? 0} of max ${caffeineMax} mg${caffeine?.activeMg ? ` · ≈${caffeine.activeMg} mg active now` : ""}`}
-        color="bg-amber-500" overIsBad
+        color="bg-amber-500" craftedBar="log-bar-mind" overIsBad
       />
 
       {/* calories & protein */}
       <GoalRow
-        emoji="🔥" label="Calories" onClick={() => onGoTo("food")}
+        emoji="🔥" icon={Flame} label="Calories" onClick={() => onGoTo("food")}
         value={totals.calories + drinkKcal} goal={t.calories}
         display={`≈${totals.calories + drinkKcal} of ≈${t.calories} kcal${
           drinkKcal > 0 ? ` (≈${drinkKcal} from drinks)` : ""}${t.personalized ? "" : " (default)"}`}
-        color="bg-orange-500" overIsBad={false}
+        color="bg-orange-500" craftedBar="log-bar-heart" overIsBad={false}
       />
       <GoalRow
-        emoji="🥩" label="Protein" onClick={() => onGoTo("food")}
+        emoji="🥩" icon={Beef} label="Protein" onClick={() => onGoTo("food")}
         value={Math.round(totals.proteinG)} goal={t.proteinG}
         display={`≈${Math.round(totals.proteinG)} of ${t.proteinG} g`}
-        color="bg-rose-500" overIsBad={false}
+        color="bg-rose-500" craftedBar="log-bar-move" overIsBad={false}
       />
       {totals.sugarG > 0 && (
         <GoalRow
-          emoji="🍬" label="Sugar" onClick={() => onGoTo("food")}
+          emoji="🍬" icon={Candy} label="Sugar" onClick={() => onGoTo("food")}
           value={Math.round(totals.sugarG)} goal={t.sugarMaxG}
           display={`≈${Math.round(totals.sugarG)} of max ${t.sugarMaxG} g`}
-          color="bg-pink-500" overIsBad
+          color="bg-pink-500" craftedBar="log-bar-watch" overIsBad
         />
       )}
 
@@ -205,20 +207,22 @@ export function OverviewTab({ onGoTo }: { onGoTo: (tab: string) => void }) {
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Vitamins &amp; supplements today</p>
             <div className="flex flex-wrap gap-1.5">
               {topMicros.map(m => (
-                <span key={m.name} className="px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-[11px] text-emerald-400">
+                <span key={m.name} className="log-micro-pill px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-[11px] text-emerald-400 tabular-nums">
                   {m.name} ≈{Math.round(m.dailyPct)}%
                 </span>
               ))}
               {supplements.map(s => (
-                <span key={s} title="Logged via Oura"
-                  className="px-2 py-0.5 rounded-full border border-violet-500/30 bg-violet-500/10 text-[11px] text-violet-400">
-                  💊 {s}
+                <span key={s} title="Logged via a synced tag"
+                  className="log-supp-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-violet-500/30 bg-violet-500/10 text-[11px] text-violet-400">
+                  <CraftedGlyph icon={Pill} emoji="💊" className="h-3 w-3" />
+                  {s}
                 </span>
               ))}
             </div>
             {topMicros.length === 0 && supplements.length === 0 ? null : (
               <button onClick={() => onGoTo("food")} className="text-[10px] text-muted-foreground hover:text-foreground transition-colors mt-2">
-                From today&apos;s meals and Oura tags →
+                <span className="original-only">From today&apos;s meals and Oura tags →</span>
+                <span className="crafted-only inline">From today&apos;s meals and synced tags →</span>
               </button>
             )}
           </CardContent>
@@ -275,21 +279,25 @@ export function OverviewTab({ onGoTo }: { onGoTo: (tab: string) => void }) {
   )
 }
 
-function GoalRow({ emoji, label, value, goal, display, color, overIsBad, onClick }: {
-  emoji: string; label: string; value: number; goal: number; display: string
-  color: string; overIsBad: boolean; onClick: () => void
+function GoalRow({ emoji, icon, label, value, goal, display, color, craftedBar, overIsBad, onClick }: {
+  emoji: string; icon: LucideIcon; label: string; value: number; goal: number; display: string
+  color: string; craftedBar: string; overIsBad: boolean; onClick: () => void
 }) {
   const pct = goal > 0 ? Math.min(100, (value / goal) * 100) : 0
   const over = value > goal
   const barColor = over ? (overIsBad ? "bg-red-500" : "bg-green-500") : pct >= 100 ? "bg-green-500" : color
+  const craftedTone = over ? (overIsBad ? "log-bar-off" : "log-bar-good") : pct >= 100 ? "log-bar-good" : craftedBar
   return (
     <button onClick={onClick} className="w-full text-left rounded-xl border bg-card hover:bg-secondary/30 transition-colors px-4 py-3">
       <div className="flex items-baseline justify-between gap-2 mb-1.5">
-        <span className="text-sm font-medium"><span className="mr-1.5">{emoji}</span>{label}</span>
-        <span className="text-xs text-muted-foreground">{display}</span>
+        <span className="text-sm font-medium inline-flex items-center gap-1.5">
+          <CraftedGlyph icon={icon} emoji={emoji} className="h-3.5 w-3.5" />
+          {label}
+        </span>
+        <span className="text-xs text-muted-foreground tabular-nums">{display}</span>
       </div>
-      <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
-        <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${Math.max(2, pct)}%` }} />
+      <div className="h-1.5 bg-secondary rounded-full overflow-hidden log-bar-track">
+        <div className={`h-full rounded-full transition-all ${barColor} ${craftedTone}`} style={{ width: `${Math.max(2, pct)}%` }} />
       </div>
     </button>
   )

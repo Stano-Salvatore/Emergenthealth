@@ -415,8 +415,44 @@ html:not(.light)[data-ui="crafted"] {
 [data-ui="crafted"] .crafted-only.flex { display: flex !important; }
 [data-ui="crafted"] .crafted-only.inline-flex { display: inline-flex !important; }
 [data-ui="crafted"] .crafted-only.inline { display: inline !important; }
+[data-ui="crafted"] .crafted-only.inline-block { display: inline-block !important; }
 [data-ui="crafted"] .original-only { display: none !important; }
 [data-ui="crafted"] .crafted-hide { display: none !important; }
+
+/* Crafted Log: Original keeps its palette classes; this style reads figures
+   in ink, paints bars with domain/status tokens, and calms vitamin pills. */
+[data-ui="crafted"] .log-ink {
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+[data-ui="crafted"] .log-bar-fuel { background: var(--domain-fuel); }
+[data-ui="crafted"] .log-bar-mind { background: var(--domain-mind); }
+[data-ui="crafted"] .log-bar-heart { background: var(--domain-heart); }
+[data-ui="crafted"] .log-bar-move { background: var(--domain-move); }
+[data-ui="crafted"] .log-bar-sleep { background: var(--crafted-sleep, var(--domain-sleep)); }
+[data-ui="crafted"] .log-bar-life { background: var(--domain-life); }
+[data-ui="crafted"] .log-bar-good { background: var(--crafted-good, var(--status-on)); }
+[data-ui="crafted"] .log-bar-watch { background: var(--status-watch); }
+[data-ui="crafted"] .log-bar-off { background: var(--status-off); }
+[data-ui="crafted"] .log-bar-track { background: var(--crafted-track, var(--border)); }
+[data-ui="crafted"] .log-micro-pill {
+  border-color: color-mix(in oklab, var(--crafted-good, var(--status-on)) 35%, var(--border));
+  background: color-mix(in oklab, var(--crafted-good, var(--status-on)) 12%, var(--card));
+  color: var(--foreground);
+}
+[data-ui="crafted"] .log-supp-pill {
+  border-color: var(--border);
+  background: var(--secondary);
+  color: var(--foreground);
+}
+[data-ui="crafted"] .log-goal-badge {
+  background: var(--crafted-good, var(--status-on));
+  color: var(--primary-foreground);
+}
+[data-ui="crafted"] .log-goal-badge:hover { background: var(--crafted-good, var(--status-on)); }
+[data-ui="crafted"] .log-watch { color: var(--status-watch); }
+[data-ui="crafted"] .log-good { color: var(--crafted-good, var(--status-on)); }
 
 [data-ui="crafted"] .card-health,
 [data-ui="crafted"] .card-calendar,
