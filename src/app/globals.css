@@ -435,6 +435,8 @@ html[data-crafted-dev="1"][data-ui="crafted"] .ops-internal { display: revert; }
 [data-ui="crafted"] .metrics-sleep-track { background: var(--crafted-track); }
 [data-ui="crafted"] .metrics-debt-bar-met,
 [data-ui="crafted"] .metrics-sleep-fill { background: var(--crafted-sleep); }
+[data-ui="crafted"] .metrics-debt-bar-short { background: color-mix(in srgb, var(--crafted-sleep) 55%, var(--crafted-track)); }
+[data-ui="crafted"] .metrics-debt-bar-poor { background: var(--status-off); }
 [data-ui="crafted"] .metrics-debt-progress-met > div { background: var(--crafted-sleep); }
 [data-ui="crafted"] .metrics-sleep-icon { color: var(--crafted-sleep); }
 [data-ui="crafted"] .metrics-recovery-icon { color: var(--crafted-good); }

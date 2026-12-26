@@ -20,9 +20,10 @@ describe("Crafted Training chips and Metrics charts", () => {
 
   it("makes the custom duration field look like minutes, not a second 45 chip", () => {
     expect(strava).toMatch(/aria-label="Custom minutes"/)
-    expect(strava).toMatch(/placeholder="custom"/)
+    expect(strava).toMatch(/placeholder=""/)
     expect(strava).toMatch(/>min</)
-    expect(strava).toMatch(/presetSelected \? "" : minutes/)
+    expect(strava).toMatch(/inputMode="numeric"/)
+    expect(strava).toMatch(/presetSelected \? "" : String\(minutes\)/)
     expect(strava).not.toMatch(/aria-label="Minutes"/)
   })
 
@@ -41,6 +42,8 @@ describe("Crafted Training chips and Metrics charts", () => {
     expect(charts).toMatch(/#a3e635/)
     expect(health).toMatch(/metrics-debt-bar-met/)
     expect(health).toMatch(/metrics-debt-bar-empty/)
+    expect(health).toMatch(/metrics-debt-bar-short/)
+    expect(css).toMatch(/metrics-debt-bar-short/)
     expect(css).toMatch(/\[data-ui="crafted"\] \.metrics-debt-bar-met/)
     expect(css).toMatch(/--crafted-sleep/)
     expect(css).toMatch(/--crafted-track/)

@@ -488,8 +488,8 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                       : h >= SLEEP_GOAL_H
                         ? "metrics-debt-bar-met bg-status-on"
                         : h >= 6
-                          ? "bg-status-watch"
-                          : "bg-status-off"
+                          ? "metrics-debt-bar-short bg-status-watch"
+                          : "metrics-debt-bar-poor bg-status-off"
                     return (
                       <div key={i} className="flex-1 flex flex-col items-center gap-1 relative" style={{ height: 56 }}>
                         {/* Goal line */}

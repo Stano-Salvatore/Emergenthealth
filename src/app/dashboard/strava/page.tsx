@@ -414,12 +414,26 @@ function LogSessionCard({ types, onLogged }: { types: { value: string; label: st
   const showDistance = type === "Run" || type === "Ride" || type === "Walk" || type === "Hike" || type === "Swim"
   const [distanceKm, setDistanceKm] = useState("")
   const crafted = useIsCrafted()
-  const presetSelected = MINUTE_PRESETS.includes(minutes)
+  const [minutesDraft, setMinutesDraft] = useState<string | null>(null)
+  const shownMinutes = minutesDraft != null && minutesDraft !== "" ? Number(minutesDraft) : minutes
+  const presetSelected = minutesDraft == null && MINUTE_PRESETS.includes(minutes)
+
+  function commitMinutesDraft() {
+    if (minutesDraft == null) return
+    const n = Number(minutesDraft)
+    if (minutesDraft !== "" && Number.isFinite(n)) {
+      setMinutes(Math.max(1, Math.min(1440, n)))
+    }
+    setMinutesDraft(null)
+  }
 
   async function submit() {
     setSaving(true)
     setMessage(null)
-    const body: Record<string, unknown> = { type, minutes, rpe, note: note || undefined }
+    const loggedMinutes = minutesDraft != null && minutesDraft !== "" && Number.isFinite(Number(minutesDraft))
+      ? Math.max(1, Math.min(1440, Number(minutesDraft)))
+      : minutes
+    const body: Record<string, unknown> = { type, minutes: loggedMinutes, rpe, note: note || undefined }
     if (when === "earlier") body.startedAt = startedAt
     if (showDistance && distanceKm) body.distanceKm = distanceKm
     const res = await fetch("/api/workouts", {
@@ -466,19 +480,16 @@ function LogSessionCard({ types, onLogged }: { types: { value: string; label: st
           <p className="text-[11px] text-muted-foreground mb-1.5">Duration</p>
           <div className="flex flex-wrap items-center gap-1.5">
             {MINUTE_PRESETS.map(m => (
-              <button key={m} type="button" onClick={() => setMinutes(m)} className={chip(minutes === m)}>{m} min</button>
+              <button key={m} type="button" onClick={() => { setMinutes(m); setMinutesDraft(null) }} className={chip(shownMinutes === m)}>{m} min</button>
             ))}
             <label className="relative inline-flex items-center">
               <input
-                type="number" min={1} max={1440}
-                value={presetSelected ? "" : minutes}
-                placeholder="custom"
-                onChange={e => {
-                  const raw = e.target.value
-                  if (raw === "") return
-                  setMinutes(Math.max(1, Math.min(1440, Number(raw) || 1)))
-                }}
-                className="w-[4.75rem] rounded-lg border border-border bg-background px-2.5 py-1.5 pr-8 text-xs tabular-nums placeholder:text-muted-foreground/70"
+                type="text" inputMode="numeric" pattern="[0-9]*"
+                value={minutesDraft != null ? minutesDraft : (presetSelected ? "" : String(minutes))}
+                placeholder=""
+                onChange={e => setMinutesDraft(e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+                onBlur={commitMinutesDraft}
+                className="w-[5.5rem] rounded-lg border border-border bg-background px-2.5 py-1.5 pr-8 text-xs tabular-nums placeholder:text-muted-foreground/70"
                 aria-label="Custom minutes"
               />
               <span className="pointer-events-none absolute right-2 text-[10px] text-muted-foreground">min</span>
