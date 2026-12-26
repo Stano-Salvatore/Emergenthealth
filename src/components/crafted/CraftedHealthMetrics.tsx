@@ -7,10 +7,13 @@ export type MetricRow = {
   key: string
   icon: ReactNode
   label: string
-  value: string
+  today: string
+  average: string
   hint?: string
   delta?: MetricDelta
 }
+
+const COL = "w-[4.75rem] shrink-0 text-right"
 
 function Delta({ delta }: { delta: MetricDelta }) {
   if (!delta) return null
@@ -38,9 +41,18 @@ function Group({
   if (visible.length === 0) return null
   return (
     <section className="rounded-2xl border border-border bg-card px-3.5 py-3">
-      <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground pb-2 border-b border-border">
-        {title}
-      </p>
+      <div className="flex items-baseline gap-2.5 pb-2 border-b border-border">
+        <p className="min-w-0 flex-1 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          {title}
+        </p>
+        <span className={`${COL} text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground`}>
+          Today
+        </span>
+        <span className={`${COL} text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground`}>
+          Average
+        </span>
+        <span className="w-[4.5rem] shrink-0" aria-hidden />
+      </div>
       <ul>
         {visible.map((row, idx) => (
           <li
@@ -48,10 +60,15 @@ function Group({
             className={`flex items-center gap-2.5 py-2.5 ${idx === visible.length - 1 ? "" : "border-b border-[var(--crafted-rule-soft,var(--border))]"}`}
           >
             <span className="text-muted-foreground shrink-0">{row.icon}</span>
-            <span className="flex-1 min-w-0 text-[13px]">{row.label}</span>
-            <span className="text-right">
-              <span className="block text-[13px] font-medium tabular-nums font-mono text-foreground">{row.value}</span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-[13px]">{row.label}</span>
               {row.hint && <span className="block text-[11px] text-muted-foreground tabular-nums">{row.hint}</span>}
+            </span>
+            <span className={`${COL} text-[13px] font-medium tabular-nums font-mono text-foreground`}>
+              {row.today}
+            </span>
+            <span className={`${COL} text-[13px] font-medium tabular-nums font-mono text-foreground`}>
+              {row.average}
             </span>
             <span className="w-[4.5rem] text-right shrink-0">
               <Delta delta={row.delta ?? null} />

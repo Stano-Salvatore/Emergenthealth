@@ -1,14 +1,12 @@
 export function CraftedRingArc({
   score,
   color,
-  active,
 }: {
   score: number | null
   color: string
-  active?: boolean
 }) {
   const size = 66
-  const sw = active ? 5.5 : 4.5
+  const sw = 4.5
   const r = (size - 8) / 2
   const c = 2 * Math.PI * r
   const muted = score == null
