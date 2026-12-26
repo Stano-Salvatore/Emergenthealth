@@ -38,6 +38,8 @@ describe("withLink", () => {
 
   it("an old merged route still finds its page's label", () => {
     expect(linkFor("/dashboard/medications")?.path).toBe("/dashboard/intake?tab=meds")
+    expect(linkFor("/dashboard/weight")?.path).toBe("/dashboard/health?tab=body")
+    expect(linkFor("/dashboard/health?tab=weight")?.path).toBe("/dashboard/health?tab=body")
   })
 })
 

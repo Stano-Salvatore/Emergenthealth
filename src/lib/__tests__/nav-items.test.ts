@@ -97,6 +97,12 @@ describe("folding a sidebar row does not orphan the page", () => {
     }
   })
 
+  it("keeps Weight off the Health tab bar now that Body holds it", () => {
+    expect(SECTION_NAV.health.map(l => l.href)).not.toContain("/dashboard/health?tab=weight")
+    expect(SECTION_NAV.health.map(l => l.label)).not.toContain("Weight")
+    expect(SECTION_NAV.health.map(l => l.href)).toContain("/dashboard/health?tab=body")
+  })
+
   it("lights the parent sidebar row on a folded page", () => {
     expect(sidebarHrefFor("/dashboard/symptoms")).toBe("/dashboard/health")
     expect(sidebarHrefFor("/dashboard/stats")).toBe("/dashboard/insights")

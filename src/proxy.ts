@@ -18,7 +18,7 @@ const MERGED_ROUTES: Record<string, string> = {
   "/dashboard/medications": "/dashboard/intake?tab=meds",
   // Caffeine's own tab was folded into "In my body", which now leads with it.
   "/dashboard/caffeine":    "/dashboard/intake?tab=body",
-  "/dashboard/weight":      "/dashboard/health?tab=weight",
+  "/dashboard/weight":      "/dashboard/health?tab=body",
   "/dashboard/body":        "/dashboard/health?tab=body",
   "/dashboard/labs":        "/dashboard/health?tab=labs",
   // Place patterns split in two: correlations joined Insights, trips and the
@@ -31,6 +31,7 @@ const MERGED_ROUTES: Record<string, string> = {
 // with nothing behind it.
 const RETIRED_TABS: { path: string; tab: string; to: string }[] = [
   { path: "/dashboard/health", tab: "correlations", to: "/dashboard/insights" },
+  { path: "/dashboard/health", tab: "weight",       to: "/dashboard/health?tab=body" },
   { path: "/dashboard/intake", tab: "caffeine",     to: "/dashboard/intake?tab=body" },
 ]
 

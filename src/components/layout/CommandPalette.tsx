@@ -146,7 +146,7 @@ export function CommandPalette() {
           ) : (
             results.map((item, i) => (
               <button
-                key={item.href}
+                key={`${item.href}:${item.label}`}
                 onClick={() => navigate(item.href)}
                 onMouseEnter={() => setSelected(i)}
                 className={cn(

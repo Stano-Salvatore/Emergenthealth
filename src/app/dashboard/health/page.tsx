@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { redirect } from "next/navigation"
 import { scoreHex } from "@/lib/score-color"
 export const metadata: Metadata = { title: "Health" }
 
@@ -25,7 +26,6 @@ import {
   Armchair, Flame, Leaf, Utensils,
 } from "lucide-react"
 import { format } from "date-fns"
-import WeightPage from "@/app/dashboard/weight/page"
 import LabsPage from "@/app/dashboard/labs/page"
 import BodyPage from "@/app/dashboard/body/page"
 import { isFeatureEnabled } from "@/lib/features"
@@ -72,12 +72,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   const READINESS_GOAL = userGoals.readinessMin
 
   if (activeTab === "weight") {
-    return (
-      <div className="space-y-6">
-        <CraftedHeader />
-        <WeightPage />
-      </div>
-    )
+    redirect("/dashboard/health?tab=body")
   }
   if (activeTab === "body") {
     return (
@@ -188,7 +183,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   // Weight from both tables (lib/weight-series), and the card says LATEST,
   // so it shows the latest reading — it used to show a 7-day mean of the
   // ring's column under that label.
-  const weightSeries = await loadWeightSeries(userId, 14)
+  const weightSeries = await loadWeightSeries(userId, 30)
   const todayISO = localDateStr(timezone)
   const weightRecent = weightSeries.filter(p => p.date >= addDaysISO(todayISO, -6))
   const weightPrior = weightSeries.filter(p => p.date < addDaysISO(todayISO, -6))
@@ -251,6 +246,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   const rhythmBefore = sleepRegularity(asRhythm(rhythmRows.slice(30)), timezone)
   const rhythmShift  = rhythmNow && rhythmBefore ? rhythmNow.sri - rhythmBefore.sri : null
 
+  const weightByDay = new Map(weightSeries.map(p => [p.date, p.kg]))
   const chartData: ChartDay[] = logs.map(l => ({
     date: format(l.date, "MMM d"),
     sleepH:        l.sleepDuration != null ? Math.round((l.sleepDuration / 60) * 10) / 10 : null,
@@ -260,7 +256,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
     awakeMin:      l.awakeTime ?? null,
     steps:         l.steps ?? null,
     restingHR:     l.restingHR ?? null,
-    weight:        l.weight ?? null,
+    weight:        weightByDay.get(l.date.toISOString().slice(0, 10)) ?? l.weight ?? null,
     activeMin:     l.activeMinutes ?? null,
     calories:      l.caloriesBurned ?? null,
     readiness:     l.readinessScore ?? null,
