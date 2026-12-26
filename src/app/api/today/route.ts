@@ -11,6 +11,7 @@ import { getGoals } from "@/lib/goals"
 import { HYDRATING_TYPES, resolveWaterGoal, sumHydration } from "@/lib/hydration"
 import { isDueOn } from "@/lib/habit-schedule"
 import { readSyncStatus } from "@/lib/sync-status-store"
+import { sleepDebt } from "@/lib/sleep-rhythm"
 
 /** The two-day outlook an evening brief needs: tonight's low, tomorrow's shape. */
 export interface DayOutlook { date: string; max: number; min: number; code: number; rainPct: number }
@@ -63,11 +64,24 @@ export async function GET() {
   // there was no sleep data yet. Same rule as /api/briefing's sleepIsToday.
   const lastNight = latestHealth && isoDay(latestHealth.date) === todayStr ? latestHealth : null
   const sleepHours = lastNight?.sleepDuration != null ? lastNight.sleepDuration / 60 : null
+  // Weekly sleep debt uses the same seven-night window and arithmetic as
+  // Health, so the Brief card cannot disagree with that page. Independent of
+  // the bedtime nudge, which only fires when the shortfall is large.
+  const weekNights = await prisma.healthLog.findMany({
+    where: { userId },
+    orderBy: { date: "desc" },
+    take: 7,
+    select: { sleepDuration: true },
+  }).catch(() => [] as { sleepDuration: number | null }[])
+  const sleepGoals = await getGoals(userId).catch(() => null)
+  const debt = sleepGoals ? sleepDebt(weekNights.map(n => n.sleepDuration), sleepGoals.sleepH) : null
+  const debtH = debt ? Math.round((debt.shortfallMin / 60) * 10) / 10 : null
   const sleep = {
     hours: sleepHours ? Math.round(sleepHours * 10) / 10 : null,
     sleepScore: lastNight?.sleepScore ?? null,
     readiness: lastNight?.readinessScore ?? null,
     adequate: sleepHours != null ? sleepHours >= 7 : null,
+    debtH,
   }
 
   // Calendar — look for Google Calendar integration

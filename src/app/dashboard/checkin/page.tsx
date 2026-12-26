@@ -5,9 +5,15 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import Link from "next/link"
-import { Flame, Zap, ArrowLeft, Pencil } from "lucide-react"
+import {
+  Flame, Zap, ArrowLeft, Pencil, Sunrise, Moon, BatteryLow, BatteryMedium,
+  Meh, Smile, Frown, Angry, Laugh, CircleCheck, Check, ListChecks, Droplets,
+  NotebookPen, House, ChevronRight, Tags,
+} from "lucide-react"
 import { DailyTags } from "@/components/dashboard/DailyTags"
 import { EveningCheckIn } from "@/components/checkin/EveningCheckIn"
+import { CheckInGlyph } from "@/components/checkin/CheckInGlyph"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { checkInModeFor, type CheckInMode } from "@/lib/checkin-mode"
 import { cn } from "@/lib/utils"
 import { describeFetchFailure, HttpStatusError } from "@/lib/fetch-error"
@@ -20,19 +26,19 @@ type CheckIn = {
 }
 
 const ENERGY_OPTIONS = [
-  { value: 1, emoji: "😴", label: "Exhausted" },
-  { value: 2, emoji: "😪", label: "Tired" },
-  { value: 3, emoji: "😐", label: "OK" },
-  { value: 4, emoji: "😊", label: "Good" },
-  { value: 5, emoji: "⚡", label: "Amazing" },
+  { value: 1, emoji: "😴", label: "Exhausted", icon: BatteryLow },
+  { value: 2, emoji: "😪", label: "Tired", icon: BatteryMedium },
+  { value: 3, emoji: "😐", label: "OK", icon: Meh },
+  { value: 4, emoji: "😊", label: "Good", icon: Smile },
+  { value: 5, emoji: "⚡", label: "Amazing", icon: Zap },
 ]
 
 const MOOD_OPTIONS = [
-  { value: 1, emoji: "😞", label: "Low" },
-  { value: 2, emoji: "😟", label: "Meh" },
-  { value: 3, emoji: "😐", label: "Neutral" },
-  { value: 4, emoji: "🙂", label: "Good" },
-  { value: 5, emoji: "😄", label: "Great" },
+  { value: 1, emoji: "😞", label: "Low", icon: Angry },
+  { value: 2, emoji: "😟", label: "Meh", icon: Frown },
+  { value: 3, emoji: "😐", label: "Neutral", icon: Meh },
+  { value: 4, emoji: "🙂", label: "Good", icon: Smile },
+  { value: 5, emoji: "😄", label: "Great", icon: Laugh },
 ]
 
 const WATER_OPTIONS = [1500, 2000, 2500, 3000]
@@ -242,6 +248,8 @@ export default function CheckInPage() {
   // Steps 1-3 can go back; step 0 is the start and "done" is terminal.
   if (loading) {
     return (
+      <div className="space-y-4">
+        <CraftedHeader title="Check-in" />
       <div className="flex flex-col items-center px-4 pt-6 pb-10" style={{ paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom))" }}>
         <div className="w-full max-w-sm space-y-6 animate-pulse">
           <div className="h-1 rounded-full bg-border w-full" />
@@ -255,6 +263,7 @@ export default function CheckInPage() {
           </div>
         </div>
       </div>
+      </div>
     )
   }
 
@@ -264,6 +273,8 @@ export default function CheckInPage() {
     // it inside 100vh pushed the top off-screen and clipped the bottom behind the
     // Android nav bar — you had to scroll to find things. Flowing from the top
     // (with safe-area padding) keeps everything reachable with a normal scroll.
+    <div className="space-y-4">
+      <CraftedHeader title="Check-in" />
     <div
       className="flex flex-col items-center px-4 pt-6 pb-10"
       style={{ paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom))" }}
@@ -281,7 +292,11 @@ export default function CheckInPage() {
               mode === "morning" ? "bg-secondary text-foreground font-medium" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            🌅 Morning
+            <span className="inline-flex items-center justify-center gap-1.5">
+              <span className="original-only">🌅</span>
+              <Sunrise className="crafted-only h-3.5 w-3.5" />
+              Morning
+            </span>
           </button>
           <button
             onClick={() => setMode("evening")}
@@ -290,7 +305,11 @@ export default function CheckInPage() {
               mode === "evening" ? "bg-secondary text-foreground font-medium" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            🌙 Evening
+            <span className="inline-flex items-center justify-center gap-1.5">
+              <span className="original-only">🌙</span>
+              <Moon className="crafted-only h-3.5 w-3.5" />
+              Evening
+            </span>
           </button>
         </div>
 
@@ -314,7 +333,7 @@ export default function CheckInPage() {
                         : "border-border hover:border-primary/40 hover:bg-primary/5"
                     }`}
                   >
-                    <span className="text-2xl leading-none">{opt.emoji}</span>
+                    <CheckInGlyph icon={opt.icon} emoji={opt.emoji} />
                     <span className="text-[10px] text-muted-foreground text-center leading-tight">{opt.label}</span>
                   </button>
                 ))}
@@ -339,7 +358,7 @@ export default function CheckInPage() {
                         : "border-border hover:border-primary/40 hover:bg-primary/5"
                     }`}
                   >
-                    <span className="text-2xl leading-none">{opt.emoji}</span>
+                    <CheckInGlyph icon={opt.icon} emoji={opt.emoji} />
                     <span className="text-[10px] text-muted-foreground text-center leading-tight">{opt.label}</span>
                   </button>
                 ))}
@@ -370,7 +389,8 @@ export default function CheckInPage() {
                   Skip
                 </button>
                 <Button onClick={() => setStep(3)} size="sm">
-                  Next →
+                  <span className="original-only">Next →</span>
+                  <span className="crafted-only inline-flex items-center gap-1">Next <ChevronRight className="h-3.5 w-3.5" /></span>
                 </Button>
               </div>
             </CardContent>
@@ -391,7 +411,7 @@ export default function CheckInPage() {
                       setWaterGoalMl(ml)
                       void saveAndFinish(ml)
                     }}
-                    className={`flex flex-col items-center justify-center rounded-xl border py-4 min-h-[72px] text-lg font-bold transition-all active:scale-95 ${
+                    className={`flex flex-col items-center justify-center rounded-xl border py-4 min-h-[72px] text-lg font-semibold tabular-nums transition-all active:scale-95 ${
                       waterGoalMl === ml
                         ? "border-primary bg-primary/10"
                         : "border-border hover:border-primary/40 hover:bg-primary/5"
@@ -423,9 +443,10 @@ export default function CheckInPage() {
           <div className="space-y-4">
             <Card className="border-primary/30 bg-primary/5 overflow-hidden">
               <CardContent className="pt-8 pb-6 px-6 text-center">
-                <p className={`text-5xl mb-3 ${isNewCheckin ? "animate-bounce" : ""}`}>
+                <p className={`text-5xl mb-3 original-only ${isNewCheckin ? "animate-bounce" : ""}`}>
                   {isNewCheckin ? "🎉" : "✅"}
                 </p>
+                <CircleCheck className={`crafted-only mx-auto mb-3 h-10 w-10 text-primary ${isNewCheckin ? "animate-bounce" : ""}`} />
                 <p className="text-xl font-semibold mb-0.5">
                   {isNewCheckin ? "Check-in complete!" : "All set for today!"}
                 </p>
@@ -469,7 +490,12 @@ export default function CheckInPage() {
                   <div className="flex items-center justify-between mt-1.5">
                     <span className="text-[11px] text-muted-foreground">
                       {noteStatus === "saving" ? "Saving…"
-                        : noteStatus === "saved" ? "✓ Saved to journal"
+                        : noteStatus === "saved" ? (
+                          <>
+                            <span className="original-only">✓ Saved to journal</span>
+                            <span className="crafted-only inline-flex items-center gap-1"><Check className="h-3 w-3" /> Saved to journal</span>
+                          </>
+                        )
                         : noteStatus === "failed" ? <span className="text-destructive">Not saved — try again</span>
                         : ""}
                     </span>
@@ -486,12 +512,12 @@ export default function CheckInPage() {
                     <div className="mt-1 space-y-1.5 text-sm text-muted-foreground text-left bg-background/60 rounded-xl px-4 py-3">
                       <p>
                         <span className="font-medium text-foreground">Energy:</span>{" "}
-                        {ENERGY_OPTIONS.find(o => o.value === src.energy)?.emoji}{" "}
+                        <span className="original-only">{ENERGY_OPTIONS.find(o => o.value === src.energy)?.emoji}{" "}</span>
                         {ENERGY_OPTIONS.find(o => o.value === src.energy)?.label}
                       </p>
                       <p>
                         <span className="font-medium text-foreground">Mood:</span>{" "}
-                        {MOOD_OPTIONS.find(o => o.value === src.mood)?.emoji}{" "}
+                        <span className="original-only">{MOOD_OPTIONS.find(o => o.value === src.mood)?.emoji}{" "}</span>
                         {MOOD_OPTIONS.find(o => o.value === src.mood)?.label}
                       </p>
                       {src.intention && (
@@ -520,7 +546,12 @@ export default function CheckInPage() {
             {/* Daily tags */}
             <Card>
               <CardContent className="pt-4 pb-4 px-4">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">🏷️ Tag today</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                  <span className="original-only">🏷️ Tag today</span>
+                  <span className="crafted-only inline-flex items-center gap-1.5 normal-case tracking-normal font-medium">
+                    <Tags className="h-3.5 w-3.5" /> Tag today
+                  </span>
+                </p>
                 <DailyTags />
               </CardContent>
             </Card>
@@ -528,22 +559,29 @@ export default function CheckInPage() {
             {/* Quick actions */}
             <div className="grid grid-cols-2 gap-2">
               <Link href="/dashboard/habits" className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-secondary/60 transition-colors active:scale-[0.97]">
-                <span className="text-lg">✅</span> Habits
+                <span className="original-only text-lg">✅</span>
+                <ListChecks className="crafted-only h-4 w-4 text-muted-foreground" /> Habits
               </Link>
               <Link href="/dashboard/intake" className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-secondary/60 transition-colors active:scale-[0.97]">
-                <span className="text-lg">💧</span> Intake
+                <span className="original-only text-lg">💧</span>
+                <Droplets className="crafted-only h-4 w-4 text-muted-foreground" /> Intake
               </Link>
               <Link href="/dashboard/journal" className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-secondary/60 transition-colors active:scale-[0.97]">
-                <span className="text-lg">📝</span> Journal
+                <span className="original-only text-lg">📝</span>
+                <NotebookPen className="crafted-only h-4 w-4 text-muted-foreground" /> Journal
               </Link>
               <Link href="/dashboard" className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-sm font-medium hover:bg-secondary/60 transition-colors active:scale-[0.97]">
-                <span className="text-lg">🏠</span> Dashboard
+                <span className="original-only text-lg">🏠</span>
+                <House className="crafted-only h-4 w-4 text-muted-foreground" />
+                <span className="original-only">Dashboard</span>
+                <span className="crafted-only">Today</span>
               </Link>
             </div>
           </div>
         )}
         </>}
       </div>
+    </div>
     </div>
   )
 }

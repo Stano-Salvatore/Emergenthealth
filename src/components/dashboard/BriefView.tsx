@@ -6,6 +6,7 @@ import Link from "next/link"
 import { Card, CardContent } from "@/components/ui/card"
 import { Moon, Target, ChevronRight, Sun, Sunset, CloudSun, Gauge, CalendarDays, Sunrise, LayoutDashboard, ListChecks, HeartPulse } from "lucide-react"
 import { DailyBriefing } from "@/components/dashboard/DailyBriefing"
+import { CraftedBrief } from "@/components/crafted/CraftedBrief"
 import { isUpcoming } from "@/lib/day-events"
 
 type Period = "morning" | "afternoon" | "evening"
@@ -20,7 +21,7 @@ interface Targets {
 interface TodayData {
   calendar: { id: string; title: string; start: string; end: string }[]
   tomorrow?: { id: string; title: string; start: string; end: string; isAllDay: boolean }[]
-  sleep: { hours: number | null; sleepScore: number | null; readiness: number | null; adequate: boolean | null }
+  sleep: { hours: number | null; sleepScore: number | null; readiness: number | null; adequate: boolean | null; debtH?: number | null }
   weather: { current: { temp: number; code: number }; hourly: { hour: string; temp: number; code: number; rainPct: number }[] } | null
   daily?: { today: DayOutlook; tomorrow: DayOutlook } | null
   outfit: string
@@ -147,7 +148,15 @@ export function BriefView({ name }: { name: string }) {
   const nextEvent = today?.calendar?.find(e => isUpcoming(e, renderedAt)) ?? null
 
   return (
-    <div className="space-y-5 max-w-2xl">
+    <>
+    <CraftedBrief
+      period={period}
+      today={today}
+      checkin={checkin}
+      loading={loading}
+      renderedAt={renderedAt}
+    />
+    <div className="original-only space-y-5 max-w-2xl">
       {/* Header */}
       <div className="flex items-center gap-3">
         <div className="h-11 w-11 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">
@@ -413,5 +422,6 @@ export function BriefView({ name }: { name: string }) {
         </>
       )}
     </div>
+    </>
   )
 }

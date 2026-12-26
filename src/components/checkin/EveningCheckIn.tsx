@@ -6,10 +6,14 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
-import { Check, Loader2, MapPin, Plus, X } from "lucide-react"
+import {
+  Check, Loader2, MapPin, Plus, X, Angry, Frown, Meh, Smile, Laugh,
+  CircleCheck, CircleDashed, Undo2, ChevronRight, Moon,
+} from "lucide-react"
 import { cn } from "@/lib/utils"
 import { eveningDayOf, tomorrowOf, SYMPTOM_STARTERS, SYMPTOM_SEVERITY } from "@/lib/checkin-mode"
 import { resyncNotifications } from "@/lib/native/notifications"
+import { CheckInGlyph } from "@/components/checkin/CheckInGlyph"
 
 // The other end of the day.
 //
@@ -31,17 +35,17 @@ type Step = number | "done"
 interface OpenIntention { text: string; outcome: string | null }
 
 const OUTCOMES = [
-  { value: "done",   emoji: "✅", label: "Did it" },
-  { value: "partly", emoji: "〰️", label: "Partly" },
-  { value: "no",     emoji: "↪️", label: "Not today" },
+  { value: "done",   emoji: "✅", label: "Did it", icon: CircleCheck },
+  { value: "partly", emoji: "〰️", label: "Partly", icon: CircleDashed },
+  { value: "no",     emoji: "↪️", label: "Not today", icon: Undo2 },
 ] as const
 
 const MOODS = [
-  { value: 1, emoji: "😞", label: "Rough" },
-  { value: 2, emoji: "😟", label: "Meh" },
-  { value: 3, emoji: "😐", label: "OK" },
-  { value: 4, emoji: "🙂", label: "Good" },
-  { value: 5, emoji: "😄", label: "Great" },
+  { value: 1, emoji: "😞", label: "Rough", icon: Angry },
+  { value: 2, emoji: "😟", label: "Meh", icon: Frown },
+  { value: 3, emoji: "😐", label: "OK", icon: Meh },
+  { value: 4, emoji: "🙂", label: "Good", icon: Smile },
+  { value: 5, emoji: "😄", label: "Great", icon: Laugh },
 ]
 
 interface PlaceStop {
@@ -246,7 +250,7 @@ export function EveningCheckIn() {
         <CardContent className="pt-5 pb-5">
           {key === "intention" && intention && (
             <>
-              <h2 className="text-xl font-bold text-center mb-1">This morning you set out to</h2>
+              <h2 className="text-xl font-semibold text-center mb-1">This morning you set out to</h2>
               <p className="text-base text-center mb-5 px-2">&ldquo;{intention.text}&rdquo;</p>
               <p className="text-xs text-muted-foreground text-center mb-3">How did it go?</p>
               <div className="grid grid-cols-3 gap-1.5">
@@ -259,7 +263,7 @@ export function EveningCheckIn() {
                       outcomePicked === o.value ? "border-primary bg-primary/10 scale-95" : "border-border hover:border-primary/50",
                     )}
                   >
-                    <span className="text-2xl leading-none">{o.emoji}</span>
+                    <CheckInGlyph icon={o.icon} emoji={o.emoji} />
                     <span className="text-[10px] text-muted-foreground">{o.label}</span>
                   </button>
                 ))}
@@ -272,7 +276,7 @@ export function EveningCheckIn() {
 
           {key === "today" && (
             <>
-              <h2 className="text-xl font-bold text-center mb-1">How was today?</h2>
+              <h2 className="text-xl font-semibold text-center mb-1">How was today?</h2>
               <p className="text-xs text-muted-foreground text-center mb-5">Looking back, not forward</p>
               <div className="grid grid-cols-5 gap-1.5">
                 {MOODS.map(m => (
@@ -284,7 +288,7 @@ export function EveningCheckIn() {
                       picked === m.value ? "border-primary bg-primary/10 scale-95" : "border-border hover:border-primary/50",
                     )}
                   >
-                    <span className="text-2xl leading-none">{m.emoji}</span>
+                    <CheckInGlyph icon={m.icon} emoji={m.emoji} />
                     <span className="text-[10px] text-muted-foreground">{m.label}</span>
                   </button>
                 ))}
@@ -294,7 +298,7 @@ export function EveningCheckIn() {
 
           {key === "where" && (
             <>
-              <h2 className="text-xl font-bold text-center mb-1">Where you were</h2>
+              <h2 className="text-xl font-semibold text-center mb-1">Where you were</h2>
               <p className="text-xs text-muted-foreground text-center mb-4">
                 What the map logged for you today
               </p>
@@ -313,7 +317,7 @@ export function EveningCheckIn() {
                   {stops.map(s => (
                     <li key={s.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2">
                       <span className="text-sm truncate">{s.place?.trim() || "Somewhere"}</span>
-                      <span className="text-xs text-muted-foreground shrink-0">
+                      <span className="text-xs text-muted-foreground shrink-0 tabular-nums font-mono">
                         {new Date(s.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </span>
                     </li>
@@ -324,20 +328,23 @@ export function EveningCheckIn() {
                 <Link href="/dashboard/location" className="text-xs text-muted-foreground underline">
                   Open the map
                 </Link>
-                <Button size="sm" onClick={next}>Next →</Button>
+                <Button size="sm" onClick={next}>
+                  <span className="original-only">Next →</span>
+                  <span className="crafted-only inline-flex items-center gap-1">Next <ChevronRight className="h-3.5 w-3.5" /></span>
+                </Button>
               </div>
             </>
           )}
 
           {key === "body" && (
             <>
-              <h2 className="text-xl font-bold text-center mb-1">Anything bothering you?</h2>
+              <h2 className="text-xl font-semibold text-center mb-1">Anything bothering you?</h2>
               <p className="text-xs text-muted-foreground text-center mb-4">
                 Optional — skip if nothing did
               </p>
 
               {loggedSymptoms.length > 0 && (
-                <p className="text-xs text-emerald-400 mb-3 text-center">
+                <p className="text-xs text-status-on mb-3 text-center">
                   Logged: {loggedSymptoms.join(", ")}
                 </p>
               )}
@@ -403,14 +410,17 @@ export function EveningCheckIn() {
                 <button onClick={next} className="text-sm text-muted-foreground hover:text-foreground">
                   {loggedSymptoms.length > 0 ? "Done" : "Nothing"}
                 </button>
-                <Button size="sm" onClick={next}>Next →</Button>
+                <Button size="sm" onClick={next}>
+                  <span className="original-only">Next →</span>
+                  <span className="crafted-only inline-flex items-center gap-1">Next <ChevronRight className="h-3.5 w-3.5" /></span>
+                </Button>
               </div>
             </>
           )}
 
           {key === "tomorrow" && (
             <>
-              <h2 className="text-xl font-bold text-center mb-1">Before you put it down</h2>
+              <h2 className="text-xl font-semibold text-center mb-1">Before you put it down</h2>
               <p className="text-xs text-muted-foreground text-center mb-4">
                 A line about today, and anything not to forget tomorrow
               </p>
@@ -466,8 +476,14 @@ export function EveningCheckIn() {
 
           {step === "done" && (
             <div className="text-center py-4 space-y-3">
-              <p className="text-4xl">{MOODS.find(m => m.value === mood)?.emoji ?? "🌙"}</p>
-              <h2 className="text-xl font-bold">That&apos;s today done</h2>
+              <p className="text-4xl original-only">{MOODS.find(m => m.value === mood)?.emoji ?? "🌙"}</p>
+              <div className="crafted-only flex justify-center">
+                {(() => {
+                  const Icon = MOODS.find(m => m.value === mood)?.icon ?? Moon
+                  return <Icon className="h-10 w-10 text-foreground" />
+                })()}
+              </div>
+              <h2 className="text-xl font-semibold">That&apos;s today done</h2>
               <div className="text-sm text-muted-foreground space-y-1">
                 {loggedSymptoms.length > 0 && <p>{loggedSymptoms.length} symptom{loggedSymptoms.length > 1 ? "s" : ""} logged</p>}
                 {noteSaved && <p>Journal saved</p>}
