@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ChevronDown, ChevronUp } from "lucide-react"
+import { ChevronDown, ChevronUp, Sparkles } from "lucide-react"
 import type { TidyPlan } from "@/lib/lab-recanonicalise"
 import { labValueText } from "@/lib/lab-flags"
 
@@ -59,7 +59,10 @@ export function LabTidyCard({ onApplied }: { onApplied: () => void }) {
     <Card className="border-border/60 bg-card/60">
       <CardContent className="pt-3 pb-3 space-y-2.5">
         <div className="min-w-0">
-          <p className="text-xs font-semibold">🧹 Tidy lab names</p>
+          <p className="text-xs font-semibold flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+            Tidy lab names
+          </p>
           <p className="text-[11px] text-muted-foreground">
             {fixable > 0
               ? `${fixable} lab result${fixable === 1 ? "" : "s"} saved by an older version ${fixable === 1 ? "uses" : "use"} an old name or kept a < or > only in a note — tidy them so each marker is one series.`
@@ -111,7 +114,7 @@ export function LabTidyCard({ onApplied }: { onApplied: () => void }) {
                     <span className="text-muted-foreground">{l.date}</span>{" "}
                     <span className="font-medium">{l.marker}</span>{" "}
                     <span className="tabular-nums">{labValueText(l.value, l.qualifier)} {l.unit}</span>
-                    <p className="text-[10px] text-amber-400 leading-snug">{l.reason}</p>
+                    <p className="text-[10px] text-status-watch leading-snug">{l.reason}</p>
                   </li>
                 ))}
               </ul>
@@ -119,8 +122,8 @@ export function LabTidyCard({ onApplied }: { onApplied: () => void }) {
           </div>
         )}
 
-        {error && <p className="text-[11px] text-rose-400">{error}</p>}
-        {done && <p className="text-[11px] text-emerald-400">{done}</p>}
+        {error && <p className="text-[11px] text-status-off">{error}</p>}
+        {done && <p className="text-[11px] text-status-on">{done}</p>}
 
         {fixable > 0 && (
           <div className="flex justify-end">

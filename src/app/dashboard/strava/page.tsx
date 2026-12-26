@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Trash2 } from "lucide-react"
+import {
+  Trash2, Footprints, Bike, Waves, Dumbbell, PersonStanding, Flower2,
+  Mountain, Activity, Snowflake, Trophy, BarChart3, MapPin, Clock, Heart,
+} from "lucide-react"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import type { StravaActivityRow, WeeklyStats } from "@/app/api/strava/activities/route"
 import type { TrainingLoad, ReadinessSuggestion } from "@/lib/training-load"
 
@@ -20,22 +24,22 @@ function fmtDate(date: Date | string): string {
   return d.toLocaleDateString("en-GB", { weekday: "short", month: "short", day: "numeric" })
 }
 
-function activityEmoji(type: string): string {
-  switch (type) {
-    case "Run":           return "🏃"
-    case "Ride":          return "🚴"
-    case "Swim":          return "🏊"
-    case "WeightTraining":return "🧗"
-    case "Walk":          return "🚶"
-    case "Yoga":          return "🧘"
-    case "Hike":          return "🥾"
-    case "Rowing":        return "🚣"
-    case "Skiing":        return "⛷️"
-    case "Soccer":        return "⚽"
-    case "Tennis":        return "🎾"
-    case "Workout":       return "💪"
-    default:              return "💪"
-  }
+function ActivityGlyph({ type, className }: { type: string; className?: string }) {
+  const Icon =
+    type === "Run"            ? Footprints :
+    type === "Ride"           ? Bike :
+    type === "Swim"           ? Waves :
+    type === "WeightTraining" ? Dumbbell :
+    type === "Walk"           ? PersonStanding :
+    type === "Yoga"           ? Flower2 :
+    type === "Hike"           ? Mountain :
+    type === "Rowing"         ? Waves :
+    type === "Skiing"         ? Snowflake :
+    type === "Soccer"         ? Trophy :
+    type === "Tennis"         ? Trophy :
+    type === "Workout"        ? Dumbbell :
+    Activity
+  return <Icon className={className ?? "h-4 w-4 text-muted-foreground"} aria-hidden />
 }
 
 // ── page ──────────────────────────────────────────────────────────────────────
@@ -90,6 +94,7 @@ export default function StravaPage() {
   if (loading) {
     return (
       <div className="space-y-6">
+        <CraftedHeader />
         <PageHeader connected={null} />
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
@@ -109,6 +114,7 @@ export default function StravaPage() {
   if (error) {
     return (
       <div className="space-y-6">
+        <CraftedHeader />
         <PageHeader connected={null} />
         <Card className="rounded-2xl border-border bg-card">
           <CardContent className="py-10 text-center text-muted-foreground text-sm">
@@ -143,6 +149,7 @@ export default function StravaPage() {
 
   return (
     <div className="space-y-6">
+      <CraftedHeader />
       <PageHeader connected={connected} />
 
       {/* ── log a session + today's read ── */}
@@ -160,7 +167,7 @@ export default function StravaPage() {
         <Card className="rounded-2xl border-dashed border-border bg-card">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="text-2xl">🚴</span>
+              <Bike className="h-6 w-6 text-muted-foreground shrink-0" aria-hidden />
               <div className="min-w-0">
                 <p className="text-sm font-medium">Runs and rides can come in on their own</p>
                 <p className="text-xs text-muted-foreground">Connect Strava and synced activities join the sessions you log here.</p>
@@ -175,10 +182,10 @@ export default function StravaPage() {
 
       {/* ── summary stats ── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatCard label="Total activities" value={String(totalActivities)} emoji="📊" />
-        <StatCard label="Total distance" value={`${totalDistanceKm.toFixed(1)} km`} emoji="📍" />
-        <StatCard label="Total time" value={`${totalHours.toFixed(1)}h`} emoji="⏱️" />
-        <StatCard label="Avg heart rate" value={avgHR != null ? `${avgHR} bpm` : "—"} emoji="❤️" />
+        <StatCard label="Total activities" value={String(totalActivities)} icon={<BarChart3 className="h-3.5 w-3.5" />} />
+        <StatCard label="Total distance" value={`${totalDistanceKm.toFixed(1)} km`} icon={<MapPin className="h-3.5 w-3.5" />} />
+        <StatCard label="Total time" value={`${totalHours.toFixed(1)}h`} icon={<Clock className="h-3.5 w-3.5" />} />
+        <StatCard label="Avg heart rate" value={avgHR != null ? `${avgHR} bpm` : "—"} icon={<Heart className="h-3.5 w-3.5" />} />
       </div>
 
       {/* ── activity type breakdown ── */}
@@ -193,9 +200,9 @@ export default function StravaPage() {
                 key={type}
                 className="flex items-center gap-2 rounded-xl border border-border bg-muted/30 px-3 py-2"
               >
-                <span className="text-lg leading-none">{activityEmoji(type)}</span>
+                <ActivityGlyph type={type} className="h-4 w-4 text-muted-foreground" />
                 <div>
-                  <p className="text-sm font-semibold">{count}</p>
+                  <p className="text-sm font-semibold tabular-nums">{count}</p>
                   <p className="text-[10px] text-muted-foreground leading-none mt-0.5">{type}</p>
                 </div>
               </div>
@@ -223,7 +230,7 @@ export default function StravaPage() {
                         className={[
                           "w-full rounded-t-md transition-all",
                           hasActivity
-                            ? "bg-orange-500/80 hover:bg-orange-500"
+                            ? "bg-move/80 hover:bg-move"
                             : "bg-muted/40",
                         ].join(" ")}
                         style={{ height: `${Math.max(pct, hasActivity ? 4 : 2)}%` }}
@@ -235,7 +242,7 @@ export default function StravaPage() {
                       {w.week}
                     </p>
                     {/* km */}
-                    <p className={`text-[10px] font-medium ${hasActivity ? "text-foreground" : "text-muted-foreground/40"} leading-none`}>
+                    <p className={`text-[10px] font-medium tabular-nums ${hasActivity ? "text-foreground" : "text-muted-foreground/40"} leading-none`}>
                       {hasActivity ? `${w.distanceKm}` : "—"}
                     </p>
                   </div>
@@ -279,8 +286,8 @@ function PageHeader({ connected }: { connected: boolean | null }) {
   return (
     <div className="flex items-center justify-between gap-3 flex-wrap">
       <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <span>🏃</span> Training
+        <h1 className="text-2xl font-semibold flex items-center gap-2">
+          <Footprints className="h-6 w-6 text-muted-foreground" aria-hidden /> Training
         </h1>
         <p className="text-muted-foreground text-sm mt-0.5">
           Sessions you log, sessions Strava sends, and what your body says about today
@@ -298,22 +305,21 @@ function PageHeader({ connected }: { connected: boolean | null }) {
   )
 }
 
-function StatCard({ label, value, emoji }: { label: string; value: string; emoji: string }) {
+function StatCard({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
   return (
     <Card className="rounded-2xl border-border bg-card">
       <CardContent className="pt-5 pb-4">
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1.5">
-          <span>{emoji}</span>
+          {icon}
           <span>{label}</span>
         </div>
-        <p className="text-2xl font-bold tabular-nums">{value}</p>
+        <p className="text-2xl font-semibold tabular-nums">{value}</p>
       </CardContent>
     </Card>
   )
 }
 
 function ActivityRow({ activity, onDelete }: { activity: StravaActivityRow; onDelete?: () => void }) {
-  const emoji = activityEmoji(activity.type)
   const distKm = activity.distanceM != null && activity.distanceM > 0 ? (activity.distanceM / 1000).toFixed(2) + " km" : null
   const duration = fmtDuration(activity.movingTimeSec)
   const date = fmtDate(activity.startDate)
@@ -322,7 +328,7 @@ function ActivityRow({ activity, onDelete }: { activity: StravaActivityRow; onDe
     <div className="flex items-center gap-3 px-5 py-3 min-w-0 hover:bg-muted/20 transition-colors">
       {/* emoji + type */}
       <div className="flex flex-col items-center gap-0.5 shrink-0 w-9">
-        <span className="text-xl leading-none">{emoji}</span>
+        <ActivityGlyph type={activity.type} className="h-5 w-5 text-muted-foreground" />
         <span className="text-[9px] text-muted-foreground/60 leading-none">{activity.type}</span>
       </div>
 
@@ -443,7 +449,7 @@ function LogSessionCard({ types, onLogged }: { types: { value: string; label: st
         <div className="flex flex-wrap gap-1.5">
           {types.map(t => (
             <button key={t.value} type="button" onClick={() => setType(t.value)} className={chip(type === t.value)}>
-              <span className="mr-1">{activityEmoji(t.value)}</span>{t.label}
+              <ActivityGlyph type={t.value} className="mr-1 inline h-3.5 w-3.5" />{t.label}
             </button>
           ))}
         </div>
@@ -559,7 +565,7 @@ function LoadCard({ data }: { data: LoadData | null }) {
       </CardHeader>
       <CardContent className="space-y-4">
         <div>
-          <span className={`inline-block rounded-full border px-3 py-1 text-xs font-semibold ${SUGGESTION_TONE[suggestion.suggestion]}`}>
+          <span className={`inline-block rounded-full border px-3 py-1 text-xs font-medium ${SUGGESTION_TONE[suggestion.suggestion]}`}>
             {SUGGESTION_LABEL[suggestion.suggestion]}
           </span>
           <p className="text-xs text-muted-foreground mt-2 leading-relaxed">{suggestion.reason}</p>
@@ -568,19 +574,19 @@ function LoadCard({ data }: { data: LoadData | null }) {
         <div className="border-t border-border pt-3">
           <div className="flex items-baseline justify-between gap-2">
             <p className="text-[11px] text-muted-foreground">Training load</p>
-            <p className={`text-xs font-semibold ${TREND_TONE[load.trend]}`}>{TREND_LABEL[load.trend]}</p>
+            <p className={`text-xs font-medium ${TREND_TONE[load.trend]}`}>{TREND_LABEL[load.trend]}</p>
           </div>
           <div className="mt-2 grid grid-cols-3 gap-2 text-center">
             <div>
-              <p className="font-display text-lg leading-none text-move">{load.sessions7d}</p>
+              <p className="font-display text-lg leading-none text-move tabular-nums">{load.sessions7d}</p>
               <p className="text-[10px] text-muted-foreground mt-1">sessions · 7d</p>
             </div>
             <div>
-              <p className="font-display text-lg leading-none text-move">{load.minutes7d}</p>
+              <p className="font-display text-lg leading-none text-move tabular-nums">{load.minutes7d}</p>
               <p className="text-[10px] text-muted-foreground mt-1">min · 7d</p>
             </div>
             <div>
-              <p className="font-display text-lg leading-none text-move">{load.ratio != null ? load.ratio.toFixed(2) : "—"}</p>
+              <p className="font-display text-lg leading-none text-move tabular-nums">{load.ratio != null ? load.ratio.toFixed(2) : "—"}</p>
               <p className="text-[10px] text-muted-foreground mt-1">vs 4-wk avg</p>
             </div>
           </div>

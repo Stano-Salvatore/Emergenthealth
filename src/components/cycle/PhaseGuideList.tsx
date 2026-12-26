@@ -54,7 +54,7 @@ export function PhaseGuideList({ current, premenstrual, days, mode, ferritin }: 
             <button onClick={() => setOpen(isOpen ? null : phase)} className="w-full flex items-center gap-3 px-3 py-2.5 text-left">
               <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ background: PHASE_HEX[phase] }} />
               <span className="flex-1 min-w-0">
-                <span className="text-sm font-semibold">{g.emoji} {g.name}</span>
+                <span className="text-sm font-semibold">{g.name}</span>
                 <span className="text-xs text-muted-foreground"> · {days[phase] ?? g.typicalDays}</span>
               </span>
               {here && <span className="text-[10px] rounded-full bg-primary/15 text-primary px-2 py-0.5 shrink-0">{premenstrual && phase === "luteal" ? "premenstrual" : "now"}</span>}

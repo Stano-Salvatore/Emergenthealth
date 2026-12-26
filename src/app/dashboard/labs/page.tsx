@@ -41,8 +41,8 @@ function statusColor(r: LabResult) {
   // reads it: what the limit settles, else the lab's own mark.
   if (parseLabQualifier(r.qualifier) || (min == null && max == null)) {
     const status = rangeStatus({ ...r, flag: parseLabFlag(r.flag), qualifier: parseLabQualifier(r.qualifier) })
-    return status === "above" || status === "below" ? "text-red-400"
-      : status === "in-range" ? "text-green-400"
+    return status === "above" || status === "below" ? "text-status-off"
+      : status === "in-range" ? "text-status-on"
         : "text-foreground"
   }
   const inRange =
@@ -50,10 +50,17 @@ function statusColor(r: LabResult) {
   if (inRange) {
     const nearMin = min != null && value < min + (min * 0.1)
     const nearMax = max != null && value > max - (max * 0.1)
-    if (nearMin || nearMax) return "text-yellow-400"
-    return "text-green-400"
+    if (nearMin || nearMax) return "text-status-watch"
+    return "text-status-on"
   }
-  return "text-red-400"
+  return "text-status-off"
+}
+
+function statusDot(color: string) {
+  if (color === "text-status-on") return "bg-status-on"
+  if (color === "text-status-watch") return "bg-status-watch"
+  if (color === "text-status-off") return "bg-status-off"
+  return "bg-muted-foreground"
 }
 
 function Sparkline({ marker, entries }: { marker: string; entries: LabResult[] }) {
@@ -123,9 +130,10 @@ function MarkerCard({
           </button>
         </div>
         <div className="flex items-end gap-3 mt-1">
-          <span className={cn("text-3xl font-bold tabular-nums", color)}>
+          <span className="text-3xl font-semibold tabular-nums text-foreground">
             {labValueText(latest.value, latest.qualifier)}
           </span>
+          <span className={cn("mb-2 inline-block h-2.5 w-2.5 rounded-full", statusDot(color))} aria-hidden />
           <span className="text-muted-foreground text-sm mb-1">{latest.unit}</span>
           {(latest.referenceMin != null || latest.referenceMax != null) && (
             <span className="text-muted-foreground text-xs mb-1">
@@ -153,13 +161,14 @@ function MarkerCard({
               <span className="text-muted-foreground text-xs w-24 shrink-0">
                 {format(new Date(e.date), "MMM d, yyyy")}
               </span>
-              <span className={cn("font-semibold tabular-nums", statusColor(e))}>
+              <span className="inline-flex items-center gap-1.5 font-medium tabular-nums text-foreground">
+                <span className={cn("inline-block h-2 w-2 rounded-full", statusDot(statusColor(e)))} aria-hidden />
                 {labValueText(e.value, e.qualifier)} {e.unit}
               </span>
               {e.notes && <span className="text-muted-foreground text-xs flex-1 truncate">{e.notes}</span>}
               <button
                 onClick={() => onDelete(e.id)}
-                className="text-muted-foreground hover:text-red-400 transition-colors ml-auto shrink-0"
+                className="text-muted-foreground hover:text-status-off transition-colors ml-auto shrink-0"
                 aria-label="Delete"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -275,7 +284,7 @@ export default function LabsPage() {
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-8">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Lab Results</h1>
+        <h1 className="text-2xl font-semibold text-foreground">Lab results</h1>
         <p className="text-muted-foreground text-sm mt-1">Track your blood work and biomarkers over time.</p>
       </div>
 
@@ -291,7 +300,7 @@ export default function LabsPage() {
       <Card className="bg-card/60 border-border/50">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
-            <Plus className="h-4 w-4" /> Add Result
+            <Plus className="h-4 w-4" /> Add result
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -364,7 +373,7 @@ export default function LabsPage() {
           </div>
 
           {jump && (
-            <p className="text-xs text-amber-400">
+            <p className="text-xs text-status-watch">
               That is about {Math.round(jump.factor)}× the last {canonicalMarker(marker)} ({labValueText(jump.previous.value, jump.previous.qualifier)} {jump.previous.unit} on{" "}
               {format(new Date(jump.previous.date), "MMM d, yyyy")}) — check the unit before saving.
             </p>
@@ -375,7 +384,7 @@ export default function LabsPage() {
             disabled={saving || !marker || !value || !unit || !date}
             className="w-full"
           >
-            {saving ? "Saving…" : "Add Result"}
+            {saving ? "Saving…" : "Add result"}
           </Button>
         </CardContent>
       </Card>

@@ -35,12 +35,12 @@ export function shiftMonth(month: string, by: number): string {
 }
 
 const MARK_CLASS: Record<DayMark, string> = {
-  period: "bg-rose-500 text-white font-semibold",
-  between: "bg-rose-400/60 text-white",
+  period: "bg-heart text-primary-foreground font-medium",
+  between: "bg-heart/60 text-primary-foreground",
   spotting: "",
-  predicted: "border-2 border-dashed border-rose-400/70 text-rose-300",
-  fertile: "bg-emerald-500/15 text-emerald-300",
-  ovulation: "border-2 border-amber-400 bg-amber-400/15 text-amber-300 font-semibold",
+  predicted: "border-2 border-dashed border-heart/70 text-heart",
+  fertile: "bg-status-on/15 text-status-on",
+  ovulation: "border-2 border-status-watch bg-status-watch/15 text-status-watch font-medium",
   break: "bg-muted/60 text-muted-foreground",
 }
 
@@ -84,18 +84,18 @@ export function CycleCalendar({ month, marks, logs, today, selected, onSelect, o
             >
               {Number(d.slice(8))}
               {(mark === "spotting" || extra) && (
-                <span className={cn("absolute bottom-1 h-1 w-1 rounded-full", mark === "spotting" ? "bg-rose-400" : "bg-muted-foreground/70")} />
+                <span className={cn("absolute bottom-1 h-1 w-1 rounded-full", mark === "spotting" ? "bg-heart" : "bg-muted-foreground/70")} />
               )}
             </button>
           )
         })}
       </div>
       <div className="flex flex-wrap gap-x-3 gap-y-1 mt-3 text-[10px] text-muted-foreground">
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Period</span>
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full border border-dashed border-rose-400" /> Predicted</span>
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500/40" /> Fertile (estimate)</span>
-        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full border border-amber-400" /> Ovulation</span>
-        <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-rose-400" /> Spotting</span>
+        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-heart" /> Period</span>
+        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full border border-dashed border-heart" /> Predicted</span>
+        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-status-on/40" /> Fertile (estimate)</span>
+        <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full border border-status-watch" /> Ovulation</span>
+        <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-heart" /> Spotting</span>
       </div>
     </div>
   )

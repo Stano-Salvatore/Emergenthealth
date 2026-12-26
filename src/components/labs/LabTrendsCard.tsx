@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
-import { ChevronDown, TrendingUp, TrendingDown, Minus } from "lucide-react"
+import { ChevronDown, TrendingUp, TrendingDown, Minus, Microscope } from "lucide-react"
 
 // What moved between draws, and what was going on in between.
 //
@@ -48,9 +48,9 @@ interface Trend {
 }
 
 const STATUS_STYLE: Record<Trend["status"], string> = {
-  "above": "text-rose-400",
-  "below": "text-amber-400",
-  "in-range": "text-emerald-400",
+  "above": "text-status-off",
+  "below": "text-status-watch",
+  "in-range": "text-status-on",
   "unknown": "text-muted-foreground",
 }
 
@@ -80,10 +80,13 @@ export function LabTrendsCard() {
   const hidden = data.trends.length - shown.length
 
   return (
-    <Card className="border-sky-500/20 bg-sky-500/5">
+    <Card className="border-border bg-card">
       <CardContent className="pt-3 pb-3 space-y-2.5">
         <div>
-          <p className="text-xs font-semibold">🔬 What changed since last time</p>
+          <p className="text-xs font-semibold flex items-center gap-1.5">
+            <Microscope className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+            What changed since last time
+          </p>
           <p className="text-[11px] text-muted-foreground">
             {data.notable.length > 0 && !showAll
               ? `${data.notable.length} marker${data.notable.length === 1 ? "" : "s"} outside the range your report printed, or newly crossed it`
@@ -108,7 +111,7 @@ export function LabTrendsCard() {
                       className={cn(
                         "rounded-md border px-1.5 py-0.5 text-[10px]",
                         h.newSince
-                          ? "border-sky-500/40 bg-sky-500/10 text-sky-300"
+                          ? "border-primary/40 bg-primary/10 text-foreground"
                           : "border-border bg-secondary/40 text-muted-foreground",
                       )}
                     >

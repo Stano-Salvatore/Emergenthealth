@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import { FileUp, X } from "lucide-react"
+import { FileUp, FileText, X } from "lucide-react"
 import { todayLocalISO } from "@/lib/local-date"
 import { LAB_IMPORT_MAX_CHARS, LAB_IMPORT_TOO_LARGE } from "@/lib/lab-import-limit"
 
@@ -174,7 +174,10 @@ export function LabImportCard({ onSaved }: { onSaved: () => void }) {
       <CardContent className="pt-3 pb-3 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-xs font-semibold">📄 Import from a photo or PDF</p>
+            <p className="text-xs font-semibold flex items-center gap-1.5">
+              <FileText className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+              Import from a photo or PDF
+            </p>
             <p className="text-[11px] text-muted-foreground">
               Every marker on the page in one go, instead of typing them one at a time.
             </p>
@@ -195,7 +198,7 @@ export function LabImportCard({ onSaved }: { onSaved: () => void }) {
           onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f) }}
         />
 
-        {error && <p className="text-[11px] text-rose-400">{error}</p>}
+        {error && <p className="text-[11px] text-status-off">{error}</p>}
 
         {parsed && (
           <div className="space-y-2.5">
@@ -217,7 +220,7 @@ export function LabImportCard({ onSaved }: { onSaved: () => void }) {
             </div>
 
             {!parsed.date && (
-              <p className="text-[11px] text-amber-400">
+              <p className="text-[11px] text-status-watch">
                 No date was printed where the reader could find it — check this one before saving.
               </p>
             )}
@@ -247,10 +250,10 @@ export function LabImportCard({ onSaved }: { onSaved: () => void }) {
                       <p className="text-[10px] text-muted-foreground truncate">printed as “{r.rawMarker}”</p>
                     )}
                     {(r.checks ?? []).map(c => (
-                      <p key={c.text} className="text-[10px] text-amber-400 leading-snug">{c.text}</p>
+                      <p key={c.text} className="text-[10px] text-status-watch leading-snug">{c.text}</p>
                     ))}
                   </div>
-                  {r.qualifier && <span className="text-xs text-amber-400 shrink-0">{r.qualifier}</span>}
+                  {r.qualifier && <span className="text-xs text-status-watch shrink-0">{r.qualifier}</span>}
                   <Input
                     type="number"
                     step="any"
@@ -283,8 +286,8 @@ export function LabImportCard({ onSaved }: { onSaved: () => void }) {
                       onChange={e => editRange(i, { referenceMax: bound(e.target.value) })}
                       className="h-6 w-12 px-1 text-[10px] tabular-nums"
                     />
-                    {r.flag === "high" && <span className="text-rose-400">↑</span>}
-                    {r.flag === "low" && <span className="text-amber-400">↓</span>}
+                    {r.flag === "high" && <span className="text-status-off">↑</span>}
+                    {r.flag === "low" && <span className="text-status-watch">↓</span>}
                   </span>
                 </div>
               ))}
@@ -295,7 +298,7 @@ export function LabImportCard({ onSaved }: { onSaved: () => void }) {
             )}
 
             {parsed.unreadable.length > 0 && (
-              <p className="text-[11px] text-amber-400">
+              <p className="text-[11px] text-status-watch">
                 Couldn&apos;t read: {parsed.unreadable.join(", ")} — add those by hand, or retake the photo straighter.
               </p>
             )}

@@ -11,7 +11,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { Loader2 } from "lucide-react"
+import { Loader2, Flower2 } from "lucide-react"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { addDaysISO } from "@/lib/local-date"
@@ -90,8 +91,11 @@ export default function CyclePage() {
 
   if (!data) {
     return (
-      <div className="max-w-2xl mx-auto py-10 text-center text-sm text-muted-foreground">
-        {failed ? <>The cycle couldn&apos;t load. <button className="underline" onClick={() => load()}>Try again</button></> : <Loader2 className="h-5 w-5 animate-spin mx-auto" />}
+      <div className="max-w-2xl mx-auto space-y-4">
+        <CraftedHeader />
+        <div className="py-10 text-center text-sm text-muted-foreground">
+          {failed ? <>The cycle couldn&apos;t load. <button className="underline" onClick={() => load()}>Try again</button></> : <Loader2 className="h-5 w-5 animate-spin mx-auto" />}
+        </div>
       </div>
     )
   }
@@ -99,18 +103,21 @@ export default function CyclePage() {
   if (data.visibility !== "on") {
     return (
       <div className="max-w-xl mx-auto space-y-4">
+        <CraftedHeader />
         <div>
-          <h1 className="text-2xl font-bold">🌸 Cycle</h1>
+          <h1 className="text-2xl font-semibold flex items-center gap-2">
+            <Flower2 className="h-6 w-6 text-muted-foreground" aria-hidden /> Cycle
+          </h1>
           <p className="text-sm text-muted-foreground mt-1">Your period, your phases, and what each one tends to bring.</p>
         </div>
         <Card>
           <CardContent className="pt-5 space-y-4">
             <ul className="text-sm space-y-1.5">
-              <li>🩸 Where you are today, and when the next period is likely</li>
-              <li>🌗 Every phase explained — what to expect, food, movement, sleep and medicines</li>
-              <li>💊 What the pill or a coil means for it, and pill reminders that skip the break week</li>
-              <li>📈 Your own sleep, HRV and mood in each phase, once two cycles are logged</li>
-              <li>🏠 A line on the home page on period days and two days before</li>
+              <li>Where you are today, and when the next period is likely</li>
+              <li>Every phase explained — what to expect, food, movement, sleep and medicines</li>
+              <li>What the pill or a coil means for it, and pill reminders that skip the break week</li>
+              <li>Your own sleep, HRV and mood in each phase, once two cycles are logged</li>
+              <li>A line on the home page on period days and two days before</li>
             </ul>
             <p className="text-xs text-muted-foreground">Only you see it, and you can turn it off any time. Predictions are estimates, never contraception.</p>
             <CycleSettingsCard settings={data.settings} today={data.todayStr} setup onSaved={() => load()} />
@@ -141,8 +148,11 @@ export default function CyclePage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-4">
+      <CraftedHeader />
       <div>
-        <h1 className="text-2xl font-bold">🌸 Cycle</h1>
+        <h1 className="text-2xl font-semibold flex items-center gap-2">
+          <Flower2 className="h-6 w-6 text-muted-foreground" aria-hidden /> Cycle
+        </h1>
         <p className="text-sm text-muted-foreground mt-1">{CONTRACEPTION_GUIDE[data.settings.contraception].name}</p>
       </div>
 
