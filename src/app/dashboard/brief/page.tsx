@@ -10,7 +10,7 @@ export default async function BriefPage() {
   const name = session?.user?.name?.split(" ")[0] ?? "there"
   return (
     <div className="space-y-4">
-      <CraftedHeader title="Brief" />
+      <CraftedHeader />
       <BriefView name={name} />
     </div>
   )
