@@ -27,7 +27,6 @@ export interface BriefTodayData {
   daily?: { today: BriefDayOutlook; tomorrow: BriefDayOutlook } | null
   outfit: string
   targets?: BriefTargets | null
-  bedtime?: { target: string; basis: "ring" | "phone"; sample: number; debtH: number | null } | null
 }
 export interface BriefCheckIn { energy: number; mood: number; intention: string | null; waterGoalMl: number }
 
@@ -269,6 +268,7 @@ export function CraftedBrief({
               {targets && (
                 <Card>
                   <CardContent className="pt-4 pb-4">
+                    {/* Bedtime and weekly sleep debt stay in Emergy's brief above. */}
                     <p className="text-sm mb-3">
                       {(() => {
                         const met = [
@@ -299,15 +299,6 @@ export function CraftedBrief({
                       )}
                     </div>
                     <p className="text-[11px] text-muted-foreground text-right mt-3 tabular-nums">{syncedLabel(targets.lastSyncedAt)}</p>
-                    {today?.bedtime && (
-                      <p className="text-sm mt-3 pt-3 border-t border-border/60">
-                        Tonight aim for ~<span className="font-medium tabular-nums font-mono">{today.bedtime.target}</span> — {
-                          today.bedtime.basis === "ring"
-                            ? "your best nights started around then"
-                            : "when your phone usually goes down for the night"
-                        }{today.bedtime.debtH != null ? `. You're about ${today.bedtime.debtH}h short of your sleep goal this week, so a little earlier pays it back` : ""}.
-                      </p>
-                    )}
                   </CardContent>
                 </Card>
               )}

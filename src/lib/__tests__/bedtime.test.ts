@@ -56,6 +56,9 @@ describe("the suggestion reaches the evening surfaces", () => {
   it("Tonight's brief says it out loud", () => {
     expect(readFileSync("src/components/dashboard/BriefView.tsx", "utf8")).toMatch(/aim for/i)
   })
+  it("Crafted Brief leaves the bedtime sentence to Emergy", () => {
+    expect(readFileSync("src/components/crafted/CraftedBrief.tsx", "utf8")).not.toMatch(/aim for/i)
+  })
   it("the evening briefing prompt knows it", () => {
     expect(stripped("src/app/api/briefing/route.ts")).toMatch(/suggestBedtime\(|suggested bedtime/i)
   })

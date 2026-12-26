@@ -38,6 +38,18 @@ describe("Crafted Brief", () => {
     expect(view).not.toMatch(/#60a5fa/)
     expect(view).not.toMatch(/Dashboard/)
   })
+
+  it("leaves the Brief heading to the section tabs", () => {
+    const page = strip("src/app/dashboard/brief/page.tsx")
+    expect(page).toMatch(/<CraftedHeader\s*\/>/)
+    expect(page).not.toMatch(/title=["']Brief["']/)
+  })
+
+  it("leaves tonight's bedtime to Emergy rather than repeating it under the rings", () => {
+    expect(view).not.toMatch(/Tonight aim for/)
+    expect(view).not.toMatch(/today\?\.bedtime/)
+    expect(view).toMatch(/Last synced/)
+  })
 })
 
 describe("Crafted Check-in", () => {
