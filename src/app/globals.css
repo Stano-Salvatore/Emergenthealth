@@ -429,6 +429,17 @@ html:not(.light)[data-ui="crafted"] {
 [data-ui="crafted"] .ops-internal { display: none; }
 html[data-crafted-dev="1"][data-ui="crafted"] .ops-internal { display: revert; }
 
+/* Metrics below the fold: Crafted sleep stays slate-blue, empty bars stay
+   warm stone, and Original keeps its status greens. */
+[data-ui="crafted"] .metrics-debt-bar-empty,
+[data-ui="crafted"] .metrics-sleep-track { background: var(--crafted-track); }
+[data-ui="crafted"] .metrics-debt-bar-met,
+[data-ui="crafted"] .metrics-sleep-fill { background: var(--crafted-sleep); }
+[data-ui="crafted"] .metrics-debt-progress-met > div { background: var(--crafted-sleep); }
+[data-ui="crafted"] .metrics-sleep-icon { color: var(--crafted-sleep); }
+[data-ui="crafted"] .metrics-recovery-icon { color: var(--crafted-good); }
+[data-ui="crafted"] .metrics-activity-icon { color: var(--primary); }
+
 /* Defensive catch-all: no element (a wide flex row that refuses to shrink, a
    fixed-width chart, an unbroken string) may ever push the page wider than
    the viewport. Flex/grid children default to `min-width: auto`, which lets

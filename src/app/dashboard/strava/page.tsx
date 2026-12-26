@@ -8,6 +8,7 @@ import {
   Mountain, Activity, Snowflake, Trophy, BarChart3, MapPin, Clock, Heart,
 } from "lucide-react"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { useIsCrafted } from "@/lib/ui-style"
 import type { StravaActivityRow, WeeklyStats } from "@/app/api/strava/activities/route"
 import type { TrainingLoad, ReadinessSuggestion } from "@/lib/training-load"
 
@@ -61,6 +62,7 @@ interface LoadData {
 }
 
 export default function StravaPage() {
+  const crafted = useIsCrafted()
   const [data, setData] = useState<ApiData | null>(null)
   const [loadData, setLoadData] = useState<LoadData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -230,8 +232,8 @@ export default function StravaPage() {
                         className={[
                           "w-full rounded-t-md transition-all",
                           hasActivity
-                            ? "bg-move/80 hover:bg-move"
-                            : "bg-muted/40",
+                            ? crafted ? "bg-primary/80 hover:bg-primary" : "bg-move/80 hover:bg-move"
+                            : crafted ? "bg-[var(--crafted-track,var(--muted))]" : "bg-muted/40",
                         ].join(" ")}
                         style={{ height: `${Math.max(pct, hasActivity ? 4 : 2)}%` }}
                         title={`${w.week}: ${w.distanceKm} km, ${w.count} activities, ${w.durationMin} min`}
@@ -411,6 +413,8 @@ function LogSessionCard({ types, onLogged }: { types: { value: string; label: st
 
   const showDistance = type === "Run" || type === "Ride" || type === "Walk" || type === "Hike" || type === "Swim"
   const [distanceKm, setDistanceKm] = useState("")
+  const crafted = useIsCrafted()
+  const presetSelected = MINUTE_PRESETS.includes(minutes)
 
   async function submit() {
     setSaving(true)
@@ -437,7 +441,11 @@ function LogSessionCard({ types, onLogged }: { types: { value: string; label: st
 
   const chip = (active: boolean) =>
     `rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-      active ? "border-move bg-move/15 text-move" : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
+      active
+        ? crafted
+          ? "border-primary bg-primary/15 text-primary"
+          : "border-move bg-move/15 text-move"
+        : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
     }`
 
   return (
@@ -460,12 +468,21 @@ function LogSessionCard({ types, onLogged }: { types: { value: string; label: st
             {MINUTE_PRESETS.map(m => (
               <button key={m} type="button" onClick={() => setMinutes(m)} className={chip(minutes === m)}>{m} min</button>
             ))}
-            <input
-              type="number" min={1} max={1440} value={minutes}
-              onChange={e => setMinutes(Math.max(1, Math.min(1440, Number(e.target.value) || 1)))}
-              className="w-20 rounded-full border border-border bg-muted/30 px-3 py-1.5 text-xs tabular-nums"
-              aria-label="Minutes"
-            />
+            <label className="relative inline-flex items-center">
+              <input
+                type="number" min={1} max={1440}
+                value={presetSelected ? "" : minutes}
+                placeholder="custom"
+                onChange={e => {
+                  const raw = e.target.value
+                  if (raw === "") return
+                  setMinutes(Math.max(1, Math.min(1440, Number(raw) || 1)))
+                }}
+                className="w-[4.75rem] rounded-lg border border-border bg-background px-2.5 py-1.5 pr-8 text-xs tabular-nums placeholder:text-muted-foreground/70"
+                aria-label="Custom minutes"
+              />
+              <span className="pointer-events-none absolute right-2 text-[10px] text-muted-foreground">min</span>
+            </label>
           </div>
         </div>
 
@@ -542,8 +559,13 @@ const SUGGESTION_TONE: Record<ReadinessSuggestion["suggestion"], string> = {
   hard: "border-status-on/50 bg-status-on/10 text-status-on", moderate: "border-move/50 bg-move/10 text-move",
   easy: "border-status-watch/50 bg-status-watch/10 text-status-watch", rest: "border-status-off/50 bg-status-off/10 text-status-off",
 }
+const SUGGESTION_TONE_CRAFTED: Record<ReadinessSuggestion["suggestion"], string> = {
+  hard: "border-primary/50 bg-primary/10 text-primary", moderate: "border-primary/50 bg-primary/10 text-primary",
+  easy: "border-status-watch/50 bg-status-watch/10 text-status-watch", rest: "border-status-off/50 bg-status-off/10 text-status-off",
+}
 
 function LoadCard({ data }: { data: LoadData | null }) {
+  const crafted = useIsCrafted()
   if (!data) {
     return (
       <Card className="rounded-2xl border-border bg-card h-full">
@@ -553,6 +575,7 @@ function LoadCard({ data }: { data: LoadData | null }) {
     )
   }
   const { load, suggestion, readiness } = data
+  const suggestionTone = crafted ? SUGGESTION_TONE_CRAFTED[suggestion.suggestion] : SUGGESTION_TONE[suggestion.suggestion]
   return (
     <Card className="rounded-2xl border-border bg-card h-full">
       <CardHeader className="pb-3">
@@ -565,7 +588,7 @@ function LoadCard({ data }: { data: LoadData | null }) {
       </CardHeader>
       <CardContent className="space-y-4">
         <div>
-          <span className={`inline-block rounded-full border px-3 py-1 text-xs font-medium ${SUGGESTION_TONE[suggestion.suggestion]}`}>
+          <span className={`inline-block rounded-full border px-3 py-1 text-xs font-medium ${suggestionTone}`}>
             {SUGGESTION_LABEL[suggestion.suggestion]}
           </span>
           <p className="text-xs text-muted-foreground mt-2 leading-relaxed">{suggestion.reason}</p>
