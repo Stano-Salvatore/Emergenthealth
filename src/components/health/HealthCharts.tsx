@@ -52,6 +52,31 @@ function usePrimaryColor() {
   return useCssColor("--primary", "#6366f1")
 }
 
+function useIsCraftedDom() {
+  const [crafted, setCrafted] = useState(() => {
+    if (typeof document === "undefined") return false
+    return document.documentElement.getAttribute("data-ui") === "crafted"
+  })
+
+  useEffect(() => {
+    const update = () => setCrafted(document.documentElement.getAttribute("data-ui") === "crafted")
+    update()
+    const obs = new MutationObserver(update)
+    obs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-ui"],
+    })
+    return () => obs.disconnect()
+  }, [])
+
+  return crafted
+}
+
+/** Dim a token without assuming it is a 6-digit hex. */
+function fade(color: string, pct: number) {
+  return `color-mix(in srgb, ${color} ${pct}%, transparent)`
+}
+
 // ── Tooltip ────────────────────────────────────────────────────────────────────
 
 // recharts' own tooltip props are generic over the chart's data type and do
@@ -109,11 +134,13 @@ function todayLabel() {
 // ── Charts ─────────────────────────────────────────────────────────────────────
 
 export function SleepChart({ data, goal = 7.5 }: { data: ChartDay[]; goal?: number }) {
-  const primary = useCssColor("--domain-sleep", "#818cf8")
-  const off = useCssColor("--status-off", "#f87171")
-  const primaryDim = primary + "55"
-  const primaryMid = primary + "99"
-  const primaryFaint = primary + "44"
+  const crafted = useIsCraftedDom()
+  const primary = useCssColor(crafted ? "--crafted-sleep" : "--domain-sleep", crafted ? "#5E7194" : "#818cf8")
+  const off = useCssColor("--status-off", crafted ? "#B85A4A" : "#f87171")
+  const track = useCssColor("--crafted-track", "#DFD0BD")
+  const primaryDim = crafted ? track : primary + "55"
+  const primaryMid = crafted ? fade(primary, 70) : primary + "99"
+  const primaryFaint = crafted ? fade(primary, 40) : primary + "44"
   const d = [...data].reverse()
   const hasStages = d.some(r => r.deepMin != null || r.remMin != null)
   const axis = { fill: getAxisFill(), fontSize: 10 }
@@ -160,8 +187,10 @@ export function SleepChart({ data, goal = 7.5 }: { data: ChartDay[]; goal?: numb
 }
 
 export function StepsChart({ data, goal = 8000 }: { data: ChartDay[]; goal?: number }) {
+  const crafted = useIsCraftedDom()
   const primary = usePrimaryColor()
-  const move = useCssColor("--domain-move", "#a3e635")
+  const move = useCssColor(crafted ? "--primary" : "--domain-move", crafted ? "#C96A4A" : "#a3e635")
+  const track = useCssColor("--crafted-track", "#DFD0BD")
   const d = [...data].reverse().filter(r => r.steps != null)
   if (!d.length) return null
   const axis = { fill: getAxisFill(), fontSize: 10 }
@@ -179,7 +208,7 @@ export function StepsChart({ data, goal = 8000 }: { data: ChartDay[]; goal?: num
           <ReferenceLine x={today} stroke={primary} strokeOpacity={0.35} strokeWidth={1} />
           <Bar dataKey="steps" name="Steps" radius={[3, 3, 0, 0]}>
             {d.map((row, i) => (
-              <Cell key={i} fill={row.steps != null && row.steps >= goal ? move : move + "55"} />
+              <Cell key={i} fill={row.steps != null && row.steps >= goal ? move : crafted ? track : move + "55"} />
             ))}
           </Bar>
         </BarChart>
@@ -189,8 +218,9 @@ export function StepsChart({ data, goal = 8000 }: { data: ChartDay[]; goal?: num
 }
 
 export function ActivityChart({ data }: { data: ChartDay[] }) {
-  const move = useCssColor("--domain-move", "#a3e635")
-  const fuel = useCssColor("--domain-fuel", "#22d3ee")
+  const crafted = useIsCraftedDom()
+  const move = useCssColor(crafted ? "--primary" : "--domain-move", crafted ? "#C96A4A" : "#a3e635")
+  const fuel = useCssColor("--domain-fuel", crafted ? "#3D7A8C" : "#22d3ee")
   const d = [...data].reverse().filter(r => r.activeMin != null || r.calories != null)
   if (!d.length) return null
   const axis = { fill: getAxisFill(), fontSize: 10 }
@@ -274,9 +304,10 @@ export function WeightChart({ data }: { data: ChartDay[] }) {
 }
 
 export function ReadinessChart({ data }: { data: ChartDay[] }) {
+  const crafted = useIsCraftedDom()
   const primary = usePrimaryColor()
-  const on = useCssColor("--status-on", "#34d399")
-  const off = useCssColor("--status-off", "#f87171")
+  const on = useCssColor(crafted ? "--crafted-good" : "--status-on", crafted ? "#4D8B31" : "#34d399")
+  const off = useCssColor("--status-off", crafted ? "#B85A4A" : "#f87171")
   const d = [...data].reverse().filter(r => r.readiness != null)
   if (!d.length) return null
   const axis = { fill: getAxisFill(), fontSize: 10 }
@@ -296,8 +327,8 @@ export function ReadinessChart({ data }: { data: ChartDay[] }) {
             {d.map((row, i) => (
               <Cell key={i} fill={
                 row.readiness != null && row.readiness >= 85 ? on :
-                row.readiness != null && row.readiness >= 70 ? on + "88" :
-                off + "88"
+                row.readiness != null && row.readiness >= 70 ? (crafted ? fade(on, 70) : on + "88") :
+                crafted ? fade(off, 70) : off + "88"
               } />
             ))}
           </Bar>
@@ -308,7 +339,10 @@ export function ReadinessChart({ data }: { data: ChartDay[] }) {
 }
 
 export function HRVChart({ data }: { data: ChartDay[] }) {
-  const primary = usePrimaryColor()
+  const crafted = useIsCraftedDom()
+  const accent = usePrimaryColor()
+  const recovery = useCssColor("--crafted-good", "#4D8B31")
+  const primary = crafted ? recovery : accent
   const d = [...data].reverse().filter(r => r.hrv != null)
   if (!d.length) return null
   const vals = d.map(r => r.hrv!).filter(Boolean)
@@ -359,8 +393,9 @@ export function SpO2Chart({ data }: { data: ChartDay[] }) {
 }
 
 export function ActivityScoreChart({ data }: { data: ChartDay[] }) {
-  const move = useCssColor("--domain-move", "#a3e635")
-  const off = useCssColor("--status-off", "#f87171")
+  const crafted = useIsCraftedDom()
+  const move = useCssColor(crafted ? "--primary" : "--domain-move", crafted ? "#C96A4A" : "#a3e635")
+  const off = useCssColor("--status-off", crafted ? "#B85A4A" : "#f87171")
   const d = [...data].reverse().filter(r => r.activityScore != null)
   if (!d.length) return null
   const axis = { fill: getAxisFill(), fontSize: 10 }
@@ -378,8 +413,8 @@ export function ActivityScoreChart({ data }: { data: ChartDay[] }) {
             {d.map((row, i) => (
               <Cell key={i} fill={
                 row.activityScore != null && row.activityScore >= 85 ? move :
-                row.activityScore != null && row.activityScore >= 70 ? move + "88" :
-                off + "88"
+                row.activityScore != null && row.activityScore >= 70 ? (crafted ? fade(move, 70) : move + "88") :
+                crafted ? fade(off, 70) : off + "88"
               } />
             ))}
           </Bar>
@@ -390,8 +425,9 @@ export function ActivityScoreChart({ data }: { data: ChartDay[] }) {
 }
 
 export function StressRecoveryChart({ data }: { data: ChartDay[] }) {
-  const off = useCssColor("--status-off", "#f87171")
-  const on = useCssColor("--status-on", "#34d399")
+  const crafted = useIsCraftedDom()
+  const off = useCssColor("--status-off", crafted ? "#B85A4A" : "#f87171")
+  const on = useCssColor(crafted ? "--crafted-good" : "--status-on", crafted ? "#4D8B31" : "#34d399")
   const d = [...data].reverse().filter(r => r.stressHigh != null || r.recoveryHigh != null)
   if (!d.length) return null
   const axis = { fill: getAxisFill(), fontSize: 10 }
@@ -413,9 +449,10 @@ export function StressRecoveryChart({ data }: { data: ChartDay[] }) {
 }
 
 export function MoodChart({ data }: { data: ChartDay[] }) {
-  const off = useCssColor("--status-off", "#f87171")
-  const watch = useCssColor("--status-watch", "#fbbf24")
-  const on = useCssColor("--status-on", "#34d399")
+  const crafted = useIsCraftedDom()
+  const off = useCssColor("--status-off", crafted ? "#B85A4A" : "#f87171")
+  const watch = useCssColor("--status-watch", crafted ? "#B8863A" : "#fbbf24")
+  const on = useCssColor(crafted ? "--crafted-good" : "--status-on", crafted ? "#4D8B31" : "#34d399")
   const d = [...data].reverse().filter(r => r.mood != null)
   if (!d.length) return null
   const MOOD_LABELS: Record<number, string> = { 1: "Awful", 2: "Bad", 3: "OK", 4: "Good", 5: "Great" }

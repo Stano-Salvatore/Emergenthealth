@@ -474,7 +474,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                     <span className="tabular-nums">{(debtActualMin / 60).toFixed(1)}h of {(debtGoalMin / 60).toFixed(0)}h goal</span>
                   </div>
                   <Progress value={Math.min((debtActualMin / debtGoalMin) * 100, 100)}
-                    className={`h-2 ${debtMin > 120 ? "[&>div]:bg-status-off" : debtMin > 0 ? "[&>div]:bg-status-watch" : "[&>div]:bg-status-on"}`} />
+                    className={`h-2 ${debtMin > 120 ? "[&>div]:bg-status-off" : debtMin > 0 ? "[&>div]:bg-status-watch" : "metrics-debt-progress-met [&>div]:bg-status-on"}`} />
                 </div>
 
                 {/* Per-night bars */}
@@ -483,7 +483,13 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                     const h = log.sleepDuration != null ? log.sleepDuration / 60 : 0
                     const pct = Math.min((h / (SLEEP_GOAL_H + 2)) * 100, 100)
                     const goalPct = (SLEEP_GOAL_H / (SLEEP_GOAL_H + 2)) * 100
-                    const color = h === 0 ? "bg-secondary" : h >= SLEEP_GOAL_H ? "bg-status-on" : h >= 6 ? "bg-status-watch" : "bg-status-off"
+                    const color = h === 0
+                      ? "metrics-debt-bar-empty bg-secondary"
+                      : h >= SLEEP_GOAL_H
+                        ? "metrics-debt-bar-met bg-status-on"
+                        : h >= 6
+                          ? "metrics-debt-bar-short bg-status-watch"
+                          : "metrics-debt-bar-poor bg-status-off"
                     return (
                       <div key={i} className="flex-1 flex flex-col items-center gap-1 relative" style={{ height: 56 }}>
                         {/* Goal line */}
@@ -543,8 +549,8 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                 {/* Not a bar chart of nights: the number is about pairs of days,
                     and a per-night bar would invite reading one night as
                     "irregular", which it cannot be on its own. */}
-                <div className="h-2 rounded-full bg-secondary overflow-hidden">
-                  <div className="h-full rounded-full bg-primary transition-all"
+                <div className="metrics-sleep-track h-2 rounded-full bg-secondary overflow-hidden">
+                  <div className="metrics-sleep-fill h-full rounded-full bg-primary transition-all"
                     style={{ width: `${Math.max(0, Math.min(100, rhythmNow.sri))}%` }} />
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
@@ -779,7 +785,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card className="lg:col-span-2">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Moon className="h-4 w-4 text-primary" /> Sleep — last {Math.min(logs.length, 30)} days
+                    <Moon className="metrics-sleep-icon h-4 w-4 text-primary" /> Sleep — last {Math.min(logs.length, 30)} days
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="min-w-0 overflow-x-auto"><SleepChart data={chartData} goal={SLEEP_GOAL_H} /></CardContent>
@@ -790,7 +796,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Shield className="h-4 w-4 text-move" /> Readiness score
+                    <Shield className="metrics-recovery-icon h-4 w-4 text-move" /> Readiness score
                   </CardTitle>
                 </CardHeader>
                 <CardContent><ReadinessChart data={chartData} /></CardContent>
@@ -801,7 +807,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Zap className="h-4 w-4 text-move" /> Activity score
+                    <Zap className="metrics-activity-icon h-4 w-4 text-move" /> Activity score
                   </CardTitle>
                 </CardHeader>
                 <CardContent><ActivityScoreChart data={chartData} /></CardContent>
@@ -812,7 +818,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Footprints className="h-4 w-4 text-move" /> Steps
+                    <Footprints className="metrics-activity-icon h-4 w-4 text-move" /> Steps
                   </CardTitle>
                 </CardHeader>
                 <CardContent><StepsChart data={chartData} goal={STEP_GOAL} /></CardContent>
@@ -823,7 +829,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Zap className="h-4 w-4 text-move" /> Activity
+                    <Zap className="metrics-activity-icon h-4 w-4 text-move" /> Activity
                   </CardTitle>
                 </CardHeader>
                 <CardContent><ActivityChart data={chartData} /></CardContent>
@@ -845,7 +851,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <Card>
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-medium flex items-center gap-1.5">
-                    <Activity className="h-4 w-4 text-primary" /> HRV
+                    <Activity className="metrics-recovery-icon h-4 w-4 text-primary" /> HRV
                   </CardTitle>
                 </CardHeader>
                 <CardContent><HRVChart data={chartData} /></CardContent>
