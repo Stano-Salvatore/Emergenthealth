@@ -12,8 +12,7 @@ import { format } from "date-fns"
 import { COMPOUNDS, COMPOUND_LABELS, LIMIT_MG, decayed, hoursToBedtime } from "@/lib/caffeine"
 import { cutoffHoursBeforeBed } from "@/lib/caffeine-personal"
 
-// Caffeine's own tab is gone: "In my body" hosts these pieces now, with its
-// circulating list slotted between the status cards and the logging tools.
+// Caffeine's own tab is gone: Log → Today hosts the circulating pieces now.
 // The state lives in one hook so an add or delete updates every piece at once,
 // wherever the host page chose to put them.
 
@@ -138,8 +137,8 @@ function ActiveNowCard({ activeMg, halfLifeH, personal, bedtime, bedtimeMin, las
   return (
     <Card className="rounded-2xl border border-border bg-card">
       <CardContent className="pt-4 pb-4">
-        <div className="flex items-start justify-between gap-4">
-          <div>
+        <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
+          <div className="min-w-0">
             <p className="text-xs text-muted-foreground">In your system now</p>
             <p className="text-2xl font-black tabular-nums log-ink mt-0.5">
               {activeMg} <span className="text-sm font-semibold text-muted-foreground">mg</span>
@@ -162,7 +161,7 @@ function ActiveNowCard({ activeMg, halfLifeH, personal, bedtime, bedtimeMin, las
               </p>
             )}
           </div>
-          <div className="flex-1 max-w-[220px] pt-1">
+          <div className="w-full sm:flex-1 sm:max-w-[220px] pt-1">
             <svg viewBox="0 0 100 32" className="w-full h-12" preserveAspectRatio="none">
               <polyline points={points} fill="none" stroke="currentColor"
                 className="text-primary" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
@@ -199,7 +198,7 @@ function ActiveNowCard({ activeMg, halfLifeH, personal, bedtime, bedtimeMin, las
 }
 
 /** The two status cards: what's active now (with decay curve) and today's total. */
-export function CaffeineStatusCards({ data }: { data: CaffeineData }) {
+export function CaffeineStatusCards({ data, showDailyTotal = true }: { data: CaffeineData; showDailyTotal?: boolean }) {
   const limit = data.limitMg > 0 ? data.limitMg : LIMIT_MG
   const pct = Math.min((data.totalMg / limit) * 100, 100)
   const barColor = progressColor(data.totalMg, limit)
@@ -211,7 +210,7 @@ export function CaffeineStatusCards({ data }: { data: CaffeineData }) {
           bedtime={data.bedtime} bedtimeMin={data.bedtimeMin} lastCoffeeBy={data.lastCoffeeBy} />
       )}
 
-      <Card className="rounded-2xl border border-border bg-card">
+      {showDailyTotal && <Card className="rounded-2xl border border-border bg-card">
         <CardContent className="pt-4 pb-4 space-y-2">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>Today&apos;s intake</span>
@@ -232,7 +231,7 @@ export function CaffeineStatusCards({ data }: { data: CaffeineData }) {
             <span>{limit} mg</span>
           </div>
         </CardContent>
-      </Card>
+      </Card>}
     </>
   )
 }
@@ -330,7 +329,7 @@ export function CaffeineLogTools({ data, adding, deleting, onAdd, onDelete }: {
 }
 
 // The standalone route. Unreachable in normal navigation — the proxy folds
-// /dashboard/caffeine into the intake page's "In my body" tab — but kept
+// /dashboard/caffeine into Log → Today — but kept
 // working so nothing that renders it directly ever meets a broken page.
 export default function CaffeinePage() {
   const caf = useCaffeine()

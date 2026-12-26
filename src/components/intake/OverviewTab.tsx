@@ -12,6 +12,7 @@ import { todayLocalISO } from "@/lib/local-date"
 import { resolveWaterGoal, sumHydration } from "@/lib/hydration"
 import { drinkCaloriesTotal } from "@/lib/drink-calories"
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { BodyLoadTab } from "@/components/intake/BodyLoadTab"
 import type { LucideIcon } from "lucide-react"
 
 interface Micronutrient { name: string; amount: number; unit: string; dailyPct: number }
@@ -171,7 +172,7 @@ export function OverviewTab({ onGoTo }: { onGoTo: (tab: string) => void }) {
 
       {/* caffeine */}
       <GoalRow
-        emoji="☕" icon={Coffee} label="Caffeine" onClick={() => onGoTo("body")}
+        emoji="☕" icon={Coffee} label="Caffeine" onClick={() => onGoTo("intake")}
         value={caffeine?.totalMg ?? 0} goal={caffeineMax}
         display={`${caffeine?.totalMg ?? 0} of max ${caffeineMax} mg${caffeine?.activeMg ? ` · ≈${caffeine.activeMg} mg active now` : ""}`}
         color="bg-amber-500" craftedBar="log-bar-mind" overIsBad
@@ -228,6 +229,8 @@ export function OverviewTab({ onGoTo }: { onGoTo: (tab: string) => void }) {
           </CardContent>
         </Card>
       )}
+
+      <BodyLoadTab embedded onGoTo={onGoTo} />
 
       {/* personalize */}
       <div className="rounded-xl border border-border/60 bg-secondary/20 px-3.5 py-3">

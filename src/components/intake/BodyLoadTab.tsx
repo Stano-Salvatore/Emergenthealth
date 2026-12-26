@@ -48,7 +48,13 @@ function progress(s: ActiveSubstance): number {
   return Math.min(100, Math.max(4, (left / total) * 100))
 }
 
-export function BodyLoadTab() {
+export function BodyLoadTab({
+  embedded = false,
+  onGoTo,
+}: {
+  embedded?: boolean
+  onGoTo?: (tab: string) => void
+} = {}) {
   const [substances, setSubstances] = useState<ActiveSubstance[]>([])
   const [unmodeled, setUnmodeled] = useState<UnmodeledDose[]>([])
   const [loading, setLoading] = useState(true)
@@ -103,17 +109,35 @@ export function BodyLoadTab() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-16 text-muted-foreground">
+      <div className={`flex items-center justify-center text-muted-foreground ${embedded ? "py-3" : "py-16"}`}>
         <Loader2 className="h-5 w-5 animate-spin" />
       </div>
     )
   }
 
+  const nothingCirculating = substances.length === 0 && unmodeled.length === 0
+
   return (
     <div className="space-y-4">
+      {embedded && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">In your body right now</p>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => onGoTo?.("intake")}
+              className="text-[11px] text-muted-foreground hover:text-foreground transition-colors">
+              Log a drink
+            </button>
+            <button type="button" onClick={() => onGoTo?.("meds")}
+              className="text-[11px] text-muted-foreground hover:text-foreground transition-colors">
+              Log a dose
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Caffeine status first — the two cards worth glancing at: what's in
           your system now (with its decay curve) and today's total. */}
-      {!caf.loading && <CaffeineStatusCards data={caf.data} />}
+      {!caf.loading && <CaffeineStatusCards data={caf.data} showDailyTotal={!embedded} />}
 
       {/* Alcohol gets the same treatment directly underneath, on the same 12h
           axis, so the two are comparable at a glance — and so the difference
@@ -128,6 +152,7 @@ export function BodyLoadTab() {
         />
       )}
 
+      {!(embedded && nothingCirculating) && (
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
           {substances.length === 0
@@ -143,6 +168,7 @@ export function BodyLoadTab() {
           <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} /> Refresh
         </button>
       </div>
+      )}
 
       {/* A dose the app has no half-life for may well still be working. Left
           out, the screen said "Clear right now" an hour after a sleeping pill. */}
@@ -162,7 +188,15 @@ export function BodyLoadTab() {
         </Card>
       )}
 
-      {substances.length === 0 && unmodeled.length === 0 ? (
+      {nothingCirculating ? (
+        embedded ? (
+          <div className="rounded-xl border border-border/60 bg-secondary/20 px-3.5 py-2.5 flex items-center gap-2">
+            <CraftedGlyph icon={HeartPulse} emoji="🫀" className="h-4 w-4 shrink-0" emojiClassName="text-base" />
+            <p className="text-xs text-muted-foreground">
+              Clear right now — log a coffee, drink, or dose to track how long it stays
+            </p>
+          </div>
+        ) : (
         <Card className="border-dashed">
           <CardContent className="pt-8 pb-8 text-center space-y-2">
             <p className="flex justify-center">
@@ -174,6 +208,7 @@ export function BodyLoadTab() {
             </p>
           </CardContent>
         </Card>
+        )
       ) : substances.length > 0 && (
         <div className="space-y-2.5">
           {substances.map(s => (
@@ -289,9 +324,9 @@ export function BodyLoadTab() {
         </div>
       )}
 
-      {/* Caffeine logging — compound quick-add and today's log, below the
-          status the tab is really for. */}
-      {!caf.loading && (
+      {/* Caffeine logging stays on Intake. Today only glances at what is
+          still circulating, with links to the tabs that record a drink or dose. */}
+      {!embedded && !caf.loading && (
         <CaffeineLogTools
           data={caf.data}
           adding={caf.adding}
@@ -301,10 +336,12 @@ export function BodyLoadTab() {
         />
       )}
 
+      {!(embedded && nothingCirculating) && (
       <p className="text-[10px] text-muted-foreground/50">
         Population-average models applied to one body — useful for planning, not measurement.
         Alcohol here is an estimate of what&apos;s left to process, never a fitness-to-drive check. {PHARMA_DISCLAIMER}
       </p>
+      )}
     </div>
   )
 }

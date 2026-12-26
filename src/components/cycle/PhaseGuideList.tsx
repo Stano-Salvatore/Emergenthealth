@@ -83,7 +83,7 @@ export function PhaseGuideList({ current, premenstrual, days, mode, ferritin }: 
                 )}
                 <div className="flex flex-wrap gap-2 pt-1">
                   <Link href="/dashboard/intake?tab=food" className="text-xs rounded-full bg-primary/10 text-primary px-2.5 py-1">Food →</Link>
-                  <Link href="/dashboard/intake?tab=body" className="text-xs rounded-full bg-primary/10 text-primary px-2.5 py-1">In my body →</Link>
+                  <Link href="/dashboard/intake" className="text-xs rounded-full bg-primary/10 text-primary px-2.5 py-1">In my body →</Link>
                   <Link href="/dashboard/chat" className="text-xs rounded-full bg-primary/10 text-primary px-2.5 py-1">Ask Emergy →</Link>
                 </div>
               </div>

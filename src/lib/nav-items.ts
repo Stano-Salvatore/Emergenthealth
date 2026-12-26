@@ -91,7 +91,7 @@ export const OPT_IN_ROUTES: Record<string, "cycle"> = {
 // query like "weight" or "meds" directly on the right tab.
 export const TAB_ITEMS: NavItem[] = [
   { href: "/dashboard/intake?tab=meds",   label: "Medications",      emoji: "💊", section: "Core" },
-  { href: "/dashboard/intake?tab=body",   label: "In my body",       emoji: "☕", section: "Core" },
+  { href: "/dashboard/intake",            label: "In my body",       emoji: "☕", section: "Core" },
   { href: "/dashboard/intake?tab=food",   label: "Food",             emoji: "🍽️", section: "Core" },
   { href: "/dashboard/intake?tab=intake", label: "Water",            emoji: "💧", section: "Core" },
   { href: "/dashboard/health?tab=body",   label: "Weight",           emoji: "⚖️", section: "Core" },
@@ -132,7 +132,6 @@ export const SECTION_NAV: Record<SectionGroup, SectionLink[]> = {
   ],
   log: [
     { href: "/dashboard/intake",            label: "Today",      emoji: "📊" },
-    { href: "/dashboard/intake?tab=body",   label: "In my body", emoji: "🫀" },
     { href: "/dashboard/intake?tab=meds",   label: "Meds",       emoji: "💊" },
     { href: "/dashboard/intake?tab=intake", label: "Intake",     emoji: "🥤" },
     { href: "/dashboard/intake?tab=food",   label: "Food",       emoji: "🍽️" },

@@ -51,6 +51,20 @@ describe("Crafted Log sub-tabs", () => {
     expect(food).toMatch(/log-micro-pill/)
   })
 
+  it("folds In my body into Today without a separate Log tab", () => {
+    const nav = strip("src/lib/nav-items.ts")
+    const proxy = strip("src/proxy.ts")
+    expect(nav).not.toMatch(/label: "In my body", emoji: "🫀"/)
+    expect(intake).toMatch(/BodyLoadTab|OverviewTab/)
+    expect(overview).toMatch(/BodyLoadTab embedded/)
+    expect(body).toMatch(/Clear right now — log a coffee, drink, or dose to track how long it stays/)
+    expect(body).toMatch(/embedded/)
+    expect(body).toMatch(/showDailyTotal=\{!embedded\}/)
+    expect(body).toMatch(/!embedded && !caf\.loading/)
+    expect(proxy).toMatch(/tab: "body"/)
+    expect(proxy).toMatch(/\/dashboard\/in-my-body/)
+  })
+
   it("uses device-neutral Crafted copy and wraps Food micronutrient chips", () => {
     expect(overview).toMatch(/From today&apos;s meals and synced tags|From today's meals and synced tags/)
     expect(meds).toMatch(/Medications, vitamins, and drinks/)
