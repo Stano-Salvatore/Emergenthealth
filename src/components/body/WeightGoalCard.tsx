@@ -29,7 +29,8 @@ const PACES = [0.25, 0.5, 0.75, 1.0]
 
 const STATUS_LABEL: Record<WeightGoalProgress["status"], string> = {
   on_pace: "On pace", ahead: "Faster than planned", behind: "Behind pace", stalled: "Plateau",
-  reversing: "Wrong way", holding: "Holding", drifting: "Drifting", reached: "Reached", no_data: "No data yet",
+  reversing: "Wrong way", holding: "Holding", drifting: "Drifting", reached: "Reached",
+  tracking: "Early trend", no_data: "No data yet",
 }
 const STATUS_TONE: Record<WeightGoalProgress["status"], string> = {
   on_pace: "border-status-on/50 bg-status-on/10 text-status-on",
@@ -40,6 +41,7 @@ const STATUS_TONE: Record<WeightGoalProgress["status"], string> = {
   stalled: "border-status-watch/50 bg-status-watch/10 text-status-watch",
   drifting: "border-status-watch/50 bg-status-watch/10 text-status-watch",
   reversing: "border-status-off/50 bg-status-off/10 text-status-off",
+  tracking: "border-border bg-muted/30 text-muted-foreground",
   no_data: "border-border bg-muted/30 text-muted-foreground",
 }
 
@@ -238,14 +240,25 @@ export function WeightGoalCard() {
   )
 }
 
+function dayTick(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number)
+  if (!y || !m || !d) return iso
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+}
+
+function dayMsOf(iso: string): number {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number)
+  return new Date(y, (m || 1) - 1, d || 1).getTime()
+}
+
 function TrendChart({ series, targetKg, projectedKg }: { series: WeightTrendPoint[]; targetKg: number | null; projectedKg: number | null }) {
   if (series.length < 2) {
     return <p className="text-[11px] text-muted-foreground/70">Log weight on a few days and the trend line appears here.</p>
   }
   const W = 320, H = 96, PAD = 6
   const dayMs = 86_400_000
-  const t0 = Date.parse(series[0].date)
-  const t1 = Date.parse(series[series.length - 1].date)
+  const t0 = dayMsOf(series[0].date)
+  const t1 = dayMsOf(series[series.length - 1].date)
   const tEnd = projectedKg != null ? t1 + 28 * dayMs : t1
   const ys = series.flatMap(p => [p.kg, p.trendKg])
   if (targetKg != null) ys.push(targetKg)
@@ -255,7 +268,7 @@ function TrendChart({ series, targetKg, projectedKg }: { series: WeightTrendPoin
   const x = (t: number) => PAD + ((t - t0) / Math.max(1, tEnd - t0)) * (W - PAD * 2)
   const y = (v: number) => PAD + (1 - (v - lo) / (hi - lo)) * (H - PAD * 2)
 
-  const trendPath = series.map((p, i) => `${i ? "L" : "M"}${x(Date.parse(p.date)).toFixed(1)},${y(p.trendKg).toFixed(1)}`).join(" ")
+  const trendPath = series.map((p, i) => `${i ? "L" : "M"}${x(dayMsOf(p.date)).toFixed(1)},${y(p.trendKg).toFixed(1)}`).join(" ")
   const last = series[series.length - 1]
 
   return (
@@ -265,7 +278,7 @@ function TrendChart({ series, targetKg, projectedKg }: { series: WeightTrendPoin
           <line x1={PAD} x2={W - PAD} y1={y(targetKg)} y2={y(targetKg)} stroke="currentColor" strokeOpacity={0.25} strokeDasharray="3 3" />
         )}
         {series.map(p => (
-          <circle key={p.date} cx={x(Date.parse(p.date))} cy={y(p.kg)} r={1.8} fill="var(--domain-fuel)" fillOpacity={0.35} />
+          <circle key={p.date} cx={x(dayMsOf(p.date))} cy={y(p.kg)} r={1.8} fill="var(--domain-fuel)" fillOpacity={0.35} />
         ))}
         <path d={trendPath} fill="none" stroke="var(--domain-fuel)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {projectedKg != null && (
@@ -276,8 +289,8 @@ function TrendChart({ series, targetKg, projectedKg }: { series: WeightTrendPoin
         )}
       </svg>
       <div className="flex justify-between text-[10px] text-muted-foreground/70">
-        <span>{new Date(t0).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
-        <span>{new Date(t1).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}{projectedKg != null ? " → +4 wk" : ""}</span>
+        <span>{dayTick(series[0].date)}</span>
+        <span>{dayTick(series[series.length - 1].date)}{projectedKg != null ? " → +4 wk" : ""}</span>
       </div>
       <p className="text-[10px] text-muted-foreground/60 mt-1">
         dots: readings · line: 7-day trend{projectedKg != null ? " · dashed: 4 weeks at this pace" : ""}{targetKg != null ? " · dotted: target" : ""}

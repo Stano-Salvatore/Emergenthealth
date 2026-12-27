@@ -7,11 +7,17 @@ import {
   format, isToday, isSameDay, isSameMonth, parseISO,
   eachDayOfInterval,
 } from "date-fns"
-import { ChevronLeft, ChevronRight, RefreshCw, MapPin, X, Clock, Link as LinkIcon, Smartphone, Plus, Pencil, Trash2, Repeat as RepeatIcon, Bell, Check } from "lucide-react"
+import {
+  ChevronLeft, ChevronRight, RefreshCw, MapPin, X, Clock, Link as LinkIcon, Smartphone,
+  Plus, Pencil, Trash2, Repeat as RepeatIcon, Bell, Check, Calendar, Pill, Dumbbell, Timer, Sparkles, Moon,
+  type LucideIcon,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { createDeviceEvent, isNativeApp as isNativeCalendarApp } from "@/lib/native/device-calendar"
-import { swipeAction } from "@/lib/calendar-nav"
+import { swipeAction, initialAnchorDate, anchorAfterViewChange } from "@/lib/calendar-nav"
+import { readableEventTitle, eventGlyphName } from "@/lib/calendar-event-label"
+import { useIsCrafted } from "@/lib/ui-style"
 import { REPEAT_OPTIONS, repeatLabel, type Repeat } from "@/lib/recurrence"
 import { resyncNotifications } from "@/lib/native/notifications"
 
@@ -109,6 +115,21 @@ function eventCoversDay(e: CalendarEvent, day: Date): boolean {
   return d >= dayKey(start) && d <= dayKey(end)
 }
 
+const EVENT_GLYPH: Record<ReturnType<typeof eventGlyphName>, LucideIcon> = {
+  MapPin, Bell, Pill, Check, Dumbbell, Timer, Sparkles, Moon, Calendar, Clock,
+}
+
+function EventChipLabel({ event, crafted }: { event: CalendarEvent; crafted: boolean }) {
+  if (!crafted) return <>{event.title}</>
+  const Icon = EVENT_GLYPH[eventGlyphName(event.kind, event.title)]
+  return (
+    <span className="flex items-center gap-1 min-w-0">
+      <Icon className="h-3 w-3 shrink-0 opacity-90" aria-hidden />
+      <span className="truncate">{readableEventTitle(event)}</span>
+    </span>
+  )
+}
+
 function parseEventDate(dateStr: string, isAllDay: boolean): Date {
   // Take only the date part so both "2026-07-25" and a full ISO string
   // ("2026-07-25T00:00:00.000Z", as device all-day events used to send) parse
@@ -203,6 +224,7 @@ function EventDetail({ event, onClose, onEdit, onDelete, onChanged }: {
   onDelete: (e: CalendarEvent, scope: "occurrence" | "series") => Promise<void>
   onChanged: () => void
 }) {
+  const crafted = useIsCrafted()
   const v = eventVisual(event, "accent")
   const start = event.start ? (event.isAllDay ? parseEventDate(event.start, true) : parseISO(event.start)) : null
   const end = event.end ? (event.isAllDay ? parseEventDate(event.end, true) : parseISO(event.end)) : null
@@ -233,7 +255,7 @@ function EventDetail({ event, onClose, onEdit, onDelete, onChanged }: {
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className={`h-3 w-3 rounded-sm shrink-0 ${v.className ?? ""}`} style={v.style} />
-            <h3 className="font-semibold text-base leading-snug">{event.title}</h3>
+            <h3 className="font-semibold text-base leading-snug">{crafted ? readableEventTitle(event) : event.title}</h3>
           </div>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground shrink-0 mt-0.5">
             <X className="h-4 w-4" />
@@ -518,12 +540,13 @@ function NewEventSheet({ day, startHour, initial, canUseDevice, onClose, onSaved
   )
 }
 
-function AgendaView({ from, days, events, now, onEventClick }: {
+function AgendaView({ from, days, events, now, onEventClick, crafted }: {
   from: Date
   days: number
   events: CalendarEvent[]
   now: Date
   onEventClick: (e: CalendarEvent) => void
+  crafted: boolean
 }) {
   const dayList = Array.from({ length: days }, (_, i) => addDays(from, i))
   const nowMs = now.getTime()
@@ -567,7 +590,7 @@ function AgendaView({ from, days, events, now, onEventClick }: {
                     <span className="text-[11px] font-mono text-muted-foreground w-11 shrink-0">
                       {e.isAllDay ? "all day" : start ? format(start, "HH:mm") : ""}
                     </span>
-                    <span className="text-sm min-w-0 flex-1 truncate">{e.title}</span>
+                    <span className="text-sm min-w-0 flex-1 truncate"><EventChipLabel event={e} crafted={crafted} /></span>
                     {e.source === "app" && (
                       // Says plainly that this line came from the app rather
                       // than a calendar the user keeps elsewhere.
@@ -584,12 +607,13 @@ function AgendaView({ from, days, events, now, onEventClick }: {
   )
 }
 
-function MonthView({ currentMonth, events, onEventClick, onDayClick }: {
+function MonthView({ currentMonth, events, onEventClick, onDayClick, crafted }: {
   currentMonth: Date
   events: CalendarEvent[]
   onEventClick: (e: CalendarEvent) => void
   /** Tap a day cell to open just that day. */
   onDayClick?: (day: Date) => void
+  crafted: boolean
 }) {
   const monthStart = startOfMonth(currentMonth)
   const monthEnd = endOfMonth(currentMonth)
@@ -647,7 +671,7 @@ function MonthView({ currentMonth, events, onEventClick, onDayClick }: {
                           {!evt.isAllDay && evt.start && (
                             <span className="opacity-60 mr-1 font-normal">{format(parseISO(evt.start), "H:mm")}</span>
                           )}
-                          {evt.title}
+                          {crafted ? readableEventTitle(evt) : evt.title}
                         </button>
                       )
                     })}
@@ -667,7 +691,7 @@ function MonthView({ currentMonth, events, onEventClick, onDayClick }: {
 
 // ── Week View ─────────────────────────────────────────────────────────────────
 
-function WeekView({ weekStart, dayCount, events, now, onEventClick, onDayClick, onSlotClick }: {
+function WeekView({ weekStart, dayCount, events, now, onEventClick, onDayClick, onSlotClick, crafted }: {
   weekStart: Date
   dayCount: number
   events: CalendarEvent[]
@@ -677,6 +701,7 @@ function WeekView({ weekStart, dayCount, events, now, onEventClick, onDayClick, 
   onDayClick?: (day: Date) => void
   /** Tap an empty hour to start a new event there (native only). */
   onSlotClick?: (day: Date, hour: number) => void
+  crafted: boolean
 }) {
   const gridRef = useRef<HTMLDivElement>(null)
   const days = Array.from({ length: dayCount }, (_, i) => addDays(weekStart, i))
@@ -747,7 +772,7 @@ function WeekView({ weekStart, dayCount, events, now, onEventClick, onDayClick, 
                     <button key={evt.id} onClick={() => onEventClick(evt)}
                       className={`w-full text-[11px] font-semibold px-1.5 py-[3px] rounded-[4px] truncate text-left text-white transition-all hover:brightness-110 ${v.className ?? ""}`}
                       style={v.style}>
-                      {evt.title}
+                      <EventChipLabel event={evt} crafted={crafted} />
                     </button>
                   )
                 })}
@@ -823,7 +848,7 @@ function WeekView({ weekStart, dayCount, events, now, onEventClick, onDayClick, 
                         width: `calc(${widthPct}% - 4px)`,
                         ...v.style,
                       }}>
-                      <p className="text-[11px] font-semibold leading-tight truncate">{evt.title}</p>
+                      <p className="text-[11px] font-semibold leading-tight truncate"><EventChipLabel event={evt} crafted={crafted} /></p>
                       {height > 28 && (
                         <p className="text-[10px] leading-tight opacity-80 truncate">
                           {format(parseISO(evt.start), "HH:mm")}{evt.end ? ` – ${format(parseISO(evt.end), "HH:mm")}` : ""}
@@ -905,6 +930,7 @@ function MiniMonthPicker({ initial, selected, onPick }: {
 export default function CalendarPage() {
   // Week stays the default everywhere; 3 days is an option for when seven
   // columns are too narrow to read. The choice is remembered.
+  const crafted = useIsCrafted()
   const [view, setView] = useState<ViewMode>("week")
   // Inside the Android app the composer can also hand an event to the phone's
   // calendar; read the shell synchronously rather than awaiting the bridge.
@@ -929,13 +955,20 @@ export default function CalendarPage() {
   }, [])
 
   useEffect(() => {
+    let next: ViewMode = "week"
     try {
       const saved = localStorage.getItem(VIEW_KEY)
-      if (VIEW_ORDER.includes(saved as ViewMode)) { setView(saved as ViewMode); return }
-    } catch { /* private mode */ }
-    // First visit: seven columns are too tight to read on a phone, so a narrow
-    // screen opens on three days — the same call Google and Samsung make.
-    if (typeof window !== "undefined" && window.innerWidth < 640) setView("3day")
+      if (VIEW_ORDER.includes(saved as ViewMode)) next = saved as ViewMode
+      // First visit: seven columns are too tight to read on a phone, so a narrow
+      // screen opens on three days — the same call Google and Samsung make.
+      else if (typeof window !== "undefined" && window.innerWidth < 640) next = "3day"
+    } catch {
+      if (typeof window !== "undefined" && window.innerWidth < 640) next = "3day"
+    }
+    setView(next)
+    // weekStart starts on Monday. Day-anchored views have to move onto today
+    // or a Sunday open of 3-day lands on Mon–Wed of the same week.
+    setWeekStart(initialAnchorDate(next, new Date()))
   }, [])
 
   useEffect(() => { setCanUseDevice(isNativeCalendarApp()) }, [])
@@ -953,8 +986,10 @@ export default function CalendarPage() {
     setView(v)
     try { localStorage.setItem(VIEW_KEY, v) } catch { /* private mode */ }
     // Moving between 3-day and week keeps you on the same day rather than
-    // jumping to an unrelated week.
+    // jumping to an unrelated week. 3-day on the current week still has to
+    // include today — Monday's window does not, on a Sunday.
     if (v === "week") setWeekStart(w => startOfWeek(w, { weekStartsOn: 1 }))
+    else if (v !== "month") setWeekStart(w => anchorAfterViewChange(v, w, new Date()))
   }
 
   // Only the visible period plus a buffer is fetched, and only re-fetched when
@@ -1160,16 +1195,17 @@ export default function CalendarPage() {
           through the day never counts (see swipeAction). */}
       <div className="flex-1 flex flex-col min-h-0 overflow-y-auto scrollbar-thin" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {view === "agenda" ? (
-          <AgendaView from={weekStart} days={AGENDA_DAYS} events={events} now={now} onEventClick={setSelectedEvent} />
+          <AgendaView from={weekStart} days={AGENDA_DAYS} events={events} now={now} onEventClick={setSelectedEvent} crafted={crafted} />
         ) : view !== "month" ? (
           <WeekView
             weekStart={weekStart} dayCount={dayCount} events={events} now={now}
             onEventClick={setSelectedEvent}
             onDayClick={openDay}
             onSlotClick={(day, hour) => setComposeAt({ day, hour })}
+            crafted={crafted}
           />
         ) : (
-          <MonthView currentMonth={currentMonth} events={events} onEventClick={setSelectedEvent} onDayClick={openDay} />
+          <MonthView currentMonth={currentMonth} events={events} onEventClick={setSelectedEvent} onDayClick={openDay} crafted={crafted} />
         )}
       </div>
 

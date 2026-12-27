@@ -15,7 +15,7 @@ const MAX_STALENESS_DAYS = 2
 
 export interface ScanResult {
   anomalies: Anomaly[]
-  /** The five overnight signals against their own baselines, outliers or not. */
+  /** Overnight signals against their own baselines, outliers or not. */
   vitals: Vital[]
   /** Days of data in the window — below MIN_HISTORY_DAYS+1 nothing can fire. */
   days: number
@@ -161,6 +161,10 @@ const VITAL_DEFS: { key: string; label: string; unit: string; decimals: number }
   { key: "breathingRate", label: "Breathing", unit: " /min", decimals: 1 },
   { key: "skinTemp", label: "Skin temperature", unit: " °C", decimals: 1 },
   { key: "spo2", label: "Blood oxygen", unit: "%", decimals: 1 },
+  // Strain grades these two with the five above. Leaving them off the table
+  // let Overview say "Major signs of strain" over five green rows.
+  { key: "sleepLatency", label: "Time to fall asleep", unit: " min", decimals: 1 },
+  { key: "sleepEfficiency", label: "Sleep efficiency", unit: "%", decimals: 0 },
 ]
 
 export interface Vital {

@@ -70,4 +70,11 @@ describe("Crafted overnight polish", () => {
     expect(card).toMatch(/strainHeadline/)
     expect(strip("src/lib/overnight-status.ts")).toMatch(/Major signs of strain|strainHeadline/)
   })
+
+  it("names a watched pattern even when recent data is too thin to rebuild it", () => {
+    const watched = strip("src/components/dashboard/WatchedPatterns.tsx")
+    expect(watched).toMatch(/watchedPatternTitle/)
+    expect(watched).toMatch(/Not enough recent data right now/)
+    expect(watched).toMatch(/Stop watching/)
+  })
 })

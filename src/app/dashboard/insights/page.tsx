@@ -20,6 +20,7 @@ import { weaknessReason } from "@/lib/insight-weakness"
 import { noPatternsYet, PERIOD_DAYS } from "@/lib/pattern-rules"
 import { DeltaPill, GroupChips, TierBadge } from "@/components/insights/InsightParts"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { rememberPatternTitles } from "@/lib/pattern-label"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -254,7 +255,7 @@ export default function InsightsPage() {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         return r.json() as Promise<CorrelationsData>
       })
-      .then(d => { setEntry({ period: p, data: d }); setError(null) })
+      .then(d => { rememberPatternTitles(d.insights ?? []); setEntry({ period: p, data: d }); setError(null) })
       .catch(e => setError(String(e)))
   }, [])
 

@@ -41,6 +41,22 @@ describe("vitalsPanel", () => {
     const series = { skinTemp: days("skinTemp", [36.5, 36.6, 36.4]) }
     expect(vitalsPanel(series, "2026-09-03")).toHaveLength(0)
   })
+
+  it("includes time to fall asleep and sleep efficiency when those nights exist", () => {
+    const series = {
+      sleepLatency: days("sleepLatency", [18, 20, 19, 21, 18, 20, 19, 22, 18, 20, 19, 21, 18, 20, 128]),
+      sleepEfficiency: days("sleepEfficiency", [91, 90, 92, 91, 90, 91, 92, 90, 91, 90, 92, 91, 90, 91, 82]),
+    }
+    const panel = vitalsPanel(series, "2026-09-15")
+    const latency = panel.find(v => v.key === "sleepLatency")
+    expect(latency?.label).toBe("Time to fall asleep")
+    expect(latency?.value).toBe(128)
+    expect(latency?.unit).toBe(" min")
+    const efficiency = panel.find(v => v.key === "sleepEfficiency")
+    expect(efficiency?.label).toBe("Sleep efficiency")
+    expect(efficiency?.value).toBe(82)
+    expect(efficiency?.unit).toBe("%")
+  })
 })
 
 describe("the card exists and the scan feeds it", () => {
