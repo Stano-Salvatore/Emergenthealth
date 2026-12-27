@@ -6,6 +6,7 @@ import {
   ResponsiveContainer, ReferenceLine, CartesianGrid,
   ComposedChart, Area, Cell,
 } from "recharts"
+import { ChartTooltip, CHART_TOOLTIP_WRAPPER } from "@/components/ui/chart-tooltip"
 
 // ── Theme-aware helpers ────────────────────────────────────────────────────────
 
@@ -77,25 +78,11 @@ function fade(color: string, pct: number) {
   return `color-mix(in srgb, ${color} ${pct}%, transparent)`
 }
 
-// ── Tooltip ────────────────────────────────────────────────────────────────────
-
-// recharts' own tooltip props are generic over the chart's data type and do
-// not narrow usefully here; this is the slice of them this tooltip reads.
-type TipEntry = { name?: string; value?: number | string; color?: string; fill?: string }
-type TipProps = { active?: boolean; payload?: TipEntry[]; label?: string | number }
-
-function Tip({ active, payload, label }: TipProps) {
-  if (!active || !payload?.length) return null
-  return (
-    <div style={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, padding: "6px 10px", fontSize: 11 }}>
-      <p style={{ fontWeight: 600, marginBottom: 2 }}>{label}</p>
-      {payload.map((p, i) => (
-        <p key={i} style={{ color: p.color ?? p.fill }}>
-          {p.name}: <strong>{p.value}</strong>
-        </p>
-      ))}
-    </div>
-  )
+const Tip = ChartTooltip
+const tipProps = {
+  content: <Tip />,
+  wrapperStyle: CHART_TOOLTIP_WRAPPER,
+  cursor: { fill: "color-mix(in srgb, var(--foreground) 8%, transparent)" },
 }
 
 // ── Data types ─────────────────────────────────────────────────────────────────
@@ -150,11 +137,11 @@ export function SleepChart({ data, goal = 7.5 }: { data: ChartDay[]; goal?: numb
       <div>
         <p className="text-xs text-muted-foreground font-medium mb-2">Duration (hours) — dashed = {goal}h goal</p>
         <ResponsiveContainer width="100%" height={130}>
-          <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+          <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} accessibilityLayer={false}>
             <CartesianGrid vertical={false} stroke={getGrid()} />
             <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
             <YAxis tick={axis} axisLine={false} tickLine={false} unit="h" domain={[0, 10]} width={28} />
-            <Tooltip content={<Tip />} />
+            <Tooltip {...tipProps} />
             <ReferenceLine y={goal} stroke={primary} strokeDasharray="4 2" strokeOpacity={0.6} />
             <ReferenceLine x={today} stroke={primary} strokeOpacity={0.35} strokeWidth={1} />
             <Bar dataKey="sleepH" name="Sleep" radius={[3, 3, 0, 0]}>
@@ -169,11 +156,11 @@ export function SleepChart({ data, goal = 7.5 }: { data: ChartDay[]; goal?: numb
         <div>
           <p className="text-xs text-muted-foreground font-medium mb-2">Sleep stages (minutes)</p>
           <ResponsiveContainer width="100%" height={110}>
-            <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+            <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} accessibilityLayer={false}>
               <CartesianGrid vertical={false} stroke={getGrid()} />
               <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
               <YAxis tick={axis} axisLine={false} tickLine={false} width={28} />
-              <Tooltip content={<Tip />} />
+              <Tooltip {...tipProps} />
               <Bar dataKey="deepMin" name="Deep" stackId="s" fill={primary} radius={0} />
               <Bar dataKey="remMin" name="REM" stackId="s" fill={primaryMid} radius={0} />
               <Bar dataKey="lightMin" name="Light" stackId="s" fill={primaryFaint} radius={0} />
@@ -199,11 +186,11 @@ export function StepsChart({ data, goal = 8000 }: { data: ChartDay[]; goal?: num
     <div>
       <p className="text-xs text-muted-foreground font-medium mb-2">Steps — dashed = {goal.toLocaleString()} goal</p>
       <ResponsiveContainer width="100%" height={130}>
-        <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
+        <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 4, bottom: 0 }} accessibilityLayer={false}>
           <CartesianGrid vertical={false} stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} width={32} tickFormatter={v => v >= 1000 ? `${v / 1000}k` : String(v)} />
-          <Tooltip content={<Tip />} />
+          <Tooltip {...tipProps} />
           <ReferenceLine y={goal} stroke={move} strokeDasharray="4 2" strokeOpacity={0.6} />
           <ReferenceLine x={today} stroke={primary} strokeOpacity={0.35} strokeWidth={1} />
           <Bar dataKey="steps" name="Steps" radius={[3, 3, 0, 0]}>
@@ -228,12 +215,12 @@ export function ActivityChart({ data }: { data: ChartDay[] }) {
     <div>
       <p className="text-xs text-muted-foreground font-medium mb-2">Active minutes & calories burned</p>
       <ResponsiveContainer width="100%" height={130}>
-        <ComposedChart data={d} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
+        <ComposedChart data={d} margin={{ top: 4, right: 4, left: 4, bottom: 0 }} accessibilityLayer={false}>
           <CartesianGrid stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis yAxisId="min" tick={axis} axisLine={false} tickLine={false} />
           <YAxis yAxisId="cal" orientation="right" tick={axis} axisLine={false} tickLine={false} />
-          <Tooltip content={<Tip />} />
+          <Tooltip {...tipProps} />
           <Bar yAxisId="min" dataKey="activeMin" name="Active min" fill={move} fillOpacity={0.8} barSize={10} radius={[3, 3, 0, 0]} />
           <Line yAxisId="cal" type="monotone" dataKey="calories" name="Calories" stroke={fuel} strokeWidth={2} dot={false} />
         </ComposedChart>
@@ -260,11 +247,11 @@ export function HRChart({ data }: { data: ChartDay[] }) {
     <div>
       <p className="text-xs text-muted-foreground font-medium mb-2">Resting heart rate (bpm)</p>
       <ResponsiveContainer width="100%" height={130}>
-        <LineChart data={d} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+        <LineChart data={d} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} accessibilityLayer={false}>
           <CartesianGrid stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[min, max]} width={32} />
-          <Tooltip content={<Tip />} />
+          <Tooltip {...tipProps} />
           <ReferenceLine x={today} stroke={primary} strokeOpacity={0.35} strokeWidth={1} />
           <Line type="monotone" dataKey="restingHR" name="HR" stroke={heart} strokeWidth={2} dot={{ r: 2, fill: heart }} />
         </LineChart>
@@ -285,7 +272,7 @@ export function WeightChart({ data }: { data: ChartDay[] }) {
     <div>
       <p className="text-xs text-muted-foreground font-medium mb-2">Weight (kg)</p>
       <ResponsiveContainer width="100%" height={130}>
-        <ComposedChart data={d} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
+        <ComposedChart data={d} margin={{ top: 4, right: 4, left: 4, bottom: 0 }} accessibilityLayer={false}>
           <defs>
             <linearGradient id="wGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor={life} stopOpacity={0.25} />
@@ -295,7 +282,7 @@ export function WeightChart({ data }: { data: ChartDay[] }) {
           <CartesianGrid stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[min, max]} width={32} />
-          <Tooltip content={<Tip />} />
+          <Tooltip {...tipProps} />
           <Area type="monotone" dataKey="weight" name="Weight" fill="url(#wGrad)" stroke={life} strokeWidth={2} dot={{ r: 2, fill: life }} />
         </ComposedChart>
       </ResponsiveContainer>
@@ -316,11 +303,11 @@ export function ReadinessChart({ data }: { data: ChartDay[] }) {
     <div>
       <p className="text-xs text-muted-foreground font-medium mb-2">Readiness score (0–100)</p>
       <ResponsiveContainer width="100%" height={130}>
-        <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+        <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} accessibilityLayer={false}>
           <CartesianGrid vertical={false} stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[0, 100]} width={28} />
-          <Tooltip content={<Tip />} />
+          <Tooltip {...tipProps} />
           <ReferenceLine y={70} stroke={on} strokeDasharray="4 2" strokeOpacity={0.5} />
           <ReferenceLine x={today} stroke={primary} strokeOpacity={0.35} strokeWidth={1} />
           <Bar dataKey="readiness" name="Readiness" radius={[3, 3, 0, 0]}>
@@ -354,11 +341,11 @@ export function HRVChart({ data }: { data: ChartDay[] }) {
     <div>
       <p className="text-xs text-muted-foreground font-medium mb-2">HRV — heart rate variability (ms)</p>
       <ResponsiveContainer width="100%" height={130}>
-        <LineChart data={d} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+        <LineChart data={d} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} accessibilityLayer={false}>
           <CartesianGrid stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[min, max]} width={32} />
-          <Tooltip content={<Tip />} />
+          <Tooltip {...tipProps} />
           <ReferenceLine x={today} stroke={primary} strokeOpacity={0.35} strokeWidth={1} />
           <Line type="monotone" dataKey="hrv" name="HRV (ms)" stroke={primary} strokeWidth={2} dot={{ r: 2, fill: primary }} />
         </LineChart>
@@ -379,11 +366,11 @@ export function SpO2Chart({ data }: { data: ChartDay[] }) {
     <div>
       <p className="text-xs text-muted-foreground font-medium mb-2">Blood oxygen SpO₂ (%)</p>
       <ResponsiveContainer width="100%" height={130}>
-        <LineChart data={d} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+        <LineChart data={d} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} accessibilityLayer={false}>
           <CartesianGrid stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[min, max]} width={36} tickFormatter={v => `${v}%`} />
-          <Tooltip content={<Tip />} />
+          <Tooltip {...tipProps} />
           <ReferenceLine y={95} stroke={heart} strokeDasharray="4 2" strokeOpacity={0.5} />
           <Line type="monotone" dataKey="spo2" name="SpO₂" stroke={heart} strokeWidth={2} dot={{ r: 2, fill: heart }} />
         </LineChart>
@@ -403,11 +390,11 @@ export function ActivityScoreChart({ data }: { data: ChartDay[] }) {
     <div>
       <p className="text-xs text-muted-foreground font-medium mb-2">Activity score (0–100)</p>
       <ResponsiveContainer width="100%" height={130}>
-        <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+        <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} accessibilityLayer={false}>
           <CartesianGrid vertical={false} stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[0, 100]} width={28} />
-          <Tooltip content={<Tip />} />
+          <Tooltip {...tipProps} />
           <ReferenceLine y={70} stroke={move} strokeDasharray="4 2" strokeOpacity={0.5} />
           <Bar dataKey="activityScore" name="Activity score" radius={[3, 3, 0, 0]}>
             {d.map((row, i) => (
@@ -435,11 +422,11 @@ export function StressRecoveryChart({ data }: { data: ChartDay[] }) {
     <div>
       <p className="text-xs text-muted-foreground font-medium mb-2">Stress vs recovery (minutes)</p>
       <ResponsiveContainer width="100%" height={130}>
-        <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
+        <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 4, bottom: 0 }} accessibilityLayer={false}>
           <CartesianGrid vertical={false} stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} width={28} />
-          <Tooltip content={<Tip />} />
+          <Tooltip {...tipProps} />
           <Bar dataKey="stressHigh" name="High stress" fill={off} fillOpacity={0.75} radius={[3, 3, 0, 0]} />
           <Bar dataKey="recoveryHigh" name="Recovery" fill={on} fillOpacity={0.75} radius={[3, 3, 0, 0]} />
         </BarChart>
@@ -462,11 +449,11 @@ export function MoodChart({ data }: { data: ChartDay[] }) {
     <div>
       <p className="text-xs text-muted-foreground font-medium mb-2">Mood (1–5)</p>
       <ResponsiveContainer width="100%" height={130}>
-        <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+        <BarChart data={d} barSize={10} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} accessibilityLayer={false}>
           <CartesianGrid vertical={false} stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[0, 5]} width={36} tickFormatter={v => MOOD_LABELS[v as number] ?? ""} />
-          <Tooltip content={<Tip />} formatter={v => [MOOD_LABELS[v as number] ?? String(v), "Mood"]} />
+          <Tooltip {...tipProps} formatter={v => [MOOD_LABELS[v as number] ?? String(v), "Mood"]} />
           <Bar dataKey="mood" name="Mood" radius={[3, 3, 0, 0]}>
             {d.map((row, i) => (
               <Cell key={i} fill={MOOD_COLORS[row.mood!] ?? on} />
@@ -490,11 +477,11 @@ export function BreathingRateChart({ data }: { data: ChartDay[] }) {
     <div>
       <p className="text-xs text-muted-foreground font-medium mb-2">Breathing rate during sleep (breaths/min)</p>
       <ResponsiveContainer width="100%" height={130}>
-        <LineChart data={d} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+        <LineChart data={d} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} accessibilityLayer={false}>
           <CartesianGrid stroke={getGrid()} />
           <XAxis dataKey="date" tick={axis} axisLine={false} tickLine={false} interval="preserveStartEnd" />
           <YAxis tick={axis} axisLine={false} tickLine={false} domain={[min, max]} width={32} />
-          <Tooltip content={<Tip />} />
+          <Tooltip {...tipProps} />
           <Line type="monotone" dataKey="breathingRate" name="Breaths/min" stroke={heart} strokeWidth={2} dot={{ r: 2, fill: heart }} />
         </LineChart>
       </ResponsiveContainer>

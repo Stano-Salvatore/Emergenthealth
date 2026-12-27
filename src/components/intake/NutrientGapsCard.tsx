@@ -7,6 +7,7 @@ import { NUTRIENT_CAVEAT } from "@/lib/nutrients"
 import { labValueText } from "@/lib/lab-flags"
 import { Salad } from "lucide-react"
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { InfoNote } from "@/components/ui/info-note"
 
 interface LabCheck {
   marker: string
@@ -136,10 +137,14 @@ export function NutrientGapsCard() {
           </div>
         )}
 
-        <p className="text-[10px] text-muted-foreground/70 leading-snug border-t border-border/40 pt-2">
-          {NUTRIENT_CAVEAT} Nothing here is a reason to start a supplement on your own — several interact
-          with prescription medication, so that conversation belongs with your doctor or pharmacist.
-        </p>
+        <div className="border-t border-border/40 pt-2">
+          <InfoNote label="How these nutrient figures are counted">
+            <p>
+              {NUTRIENT_CAVEAT} Nothing here is a reason to start a supplement on your own — several interact
+              with prescription medication, so that conversation belongs with your doctor or pharmacist.
+            </p>
+          </InfoNote>
+        </div>
       </CardContent>
     </Card>
   )

@@ -638,6 +638,24 @@ h1, h2 {
 .react-resizable-handle-nw::after { transform: rotate(135deg); }
 .react-resizable-handle-ne::after { transform: rotate(-45deg); }
 
+/* Recharts focuses its wrapper on tap; Android Chrome then draws a thick
+   yellow outline around the plot, and the default tooltip used hsl(var(--card))
+   against hex tokens so the day's numbers sat transparent on the bars. */
+.recharts-wrapper,
+.recharts-wrapper:focus,
+.recharts-wrapper:focus-visible,
+.recharts-surface,
+.recharts-surface:focus,
+.recharts-surface:focus-visible,
+.recharts-wrapper *:focus,
+.recharts-wrapper *:focus-visible {
+  outline: none !important;
+}
+.chart-tooltip {
+  background: var(--card);
+  color: var(--foreground);
+}
+
 /* ── Printable clinical report ────────────────────────────────────────────────
    The dashboard shell is a fixed-height scroll container (h-[100dvh] +
    overflow-hidden), so a naive print captures one viewport and stops, and the

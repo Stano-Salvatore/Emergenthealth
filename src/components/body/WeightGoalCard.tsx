@@ -162,7 +162,13 @@ export function WeightGoalCard() {
         <CardTitle className="text-sm font-medium flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5"><Target className="h-4 w-4 text-fuel" /> Weight goal</span>
           {hasGoal && !editing && (
-            <button onClick={() => setEditing(true)} className="text-xs font-normal text-muted-foreground hover:text-foreground">Edit</button>
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-secondary"
+            >
+              Edit
+            </button>
           )}
         </CardTitle>
       </CardHeader>

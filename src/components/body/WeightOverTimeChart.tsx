@@ -8,6 +8,7 @@ import {
   ResponsiveContainer, ComposedChart, Area, XAxis, YAxis,
   CartesianGrid, Tooltip,
 } from "recharts"
+import { CHART_TOOLTIP_WRAPPER } from "@/components/ui/chart-tooltip"
 import { cn } from "@/lib/utils"
 
 export interface WeightEntry { date: string; weight: number }
@@ -45,7 +46,7 @@ function CustomTooltip({ active, payload, label }: { active?: boolean; payload?:
   if (!active || !payload?.length) return null
   const when = typeof label === "number" ? format(new Date(label), "d MMM yyyy") : String(label ?? "")
   return (
-    <div className="bg-popover border border-border rounded-lg px-3 py-2 text-xs shadow-lg">
+    <div className="chart-tooltip bg-card border border-border rounded-lg px-3 py-2 text-xs shadow-md text-foreground">
       <p className="font-medium mb-1">{when}</p>
       <p className="text-foreground tabular-nums">{payload[0].value.toFixed(1)} kg</p>
     </div>
@@ -108,7 +109,7 @@ export function WeightOverTimeChart({
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={220}>
-            <ComposedChart data={series} margin={{ top: 8, right: 8, left: -10, bottom: 0 }}>
+            <ComposedChart data={series} margin={{ top: 8, right: 8, left: -10, bottom: 0 }} accessibilityLayer={false}>
               <defs>
                 <linearGradient id="weightGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor={chartStroke} stopOpacity={0.3} />
@@ -122,7 +123,7 @@ export function WeightOverTimeChart({
                 tickFormatter={t => { try { return format(new Date(t), tickFmt) } catch { return "" } }} />
               <YAxis tick={{ fontSize: 10, fill: chartTick }} axisLine={false} tickLine={false}
                 domain={[chartMin, chartMax]} tickFormatter={v => Number(v).toFixed(1)} />
-              <Tooltip content={<CustomTooltip />} />
+              <Tooltip content={<CustomTooltip />} wrapperStyle={CHART_TOOLTIP_WRAPPER} />
               <Area type="monotone" dataKey="weight" name="Weight"
                 fill="url(#weightGrad)" stroke={chartStroke} strokeWidth={2}
                 dot={{ r: 2.5, fill: chartStroke, strokeWidth: 0 }}

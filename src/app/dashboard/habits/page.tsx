@@ -9,7 +9,9 @@ import { Progress } from "@/components/ui/progress"
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog"
-import { Flame, Plus, Check, Trash2, Trophy, CheckCircle2, RotateCcw, X, Zap, Bell, AlertTriangle, Pencil, Archive, ArchiveRestore, SkipForward } from "lucide-react"
+import { Flame, Plus, Check, Trash2, Trophy, CheckCircle2, RotateCcw, X, Zap, Bell, AlertTriangle, Pencil, Archive, ArchiveRestore, SkipForward, Palmtree, Pill, Leaf, CloudRain, Sprout, CheckSquare } from "lucide-react"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { cn } from "@/lib/utils"
 import { computeBestStreak, computeCompletionRate } from "@/lib/streak"
 import { WEEKDAY_SHORT, isScheduledOn, makeOffDay } from "@/lib/habit-schedule"
@@ -210,7 +212,7 @@ function MilestoneBanner({ milestone, onDismiss }: { milestone: MilestoneState; 
         {/* content */}
         <div className="relative flex items-center gap-4">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-3xl leading-none ring-1 ring-amber-400/40">
-            🔥
+            <CraftedGlyph icon={Flame} emoji="🔥" className="h-7 w-7 text-amber-400" emojiClassName="text-3xl" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-amber-400/80">
@@ -307,12 +309,16 @@ function HabitForm({ initial, submitLabel, saving, onSubmit }: {
       <div>
         <Label className="text-xs mb-2 block">Type</Label>
         <div className="flex gap-2">
-          {([["habit","✅","Habit"],["medication","💊","Medication"],["vitamin","🌿","Vitamin"]] as const).map(([val, emoji, label]) => (
+          {([
+            ["habit", "✅", CheckSquare, "Habit"],
+            ["medication", "💊", Pill, "Medication"],
+            ["vitamin", "🌿", Leaf, "Vitamin"],
+          ] as const).map(([val, emoji, icon, label]) => (
             <button key={val} type="button" onClick={() => patch({ type: val })}
-              className={cn("flex-1 py-1.5 rounded-lg border text-xs font-medium transition-colors",
+              className={cn("flex-1 py-1.5 rounded-lg border text-xs font-medium transition-colors inline-flex items-center justify-center gap-1",
                 draft.type === val ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-muted-foreground"
               )}>
-              {emoji} {label}
+              <CraftedGlyph icon={icon} emoji={emoji} className="h-3.5 w-3.5" /> {label}
             </button>
           ))}
         </div>
@@ -689,7 +695,7 @@ function HabitCard({ habit, days28, onToggle, onToggleDay, onSkip, onUnskip, onD
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-3 min-w-0">
             {isMed
-              ? <span className="text-base leading-none shrink-0">{habit.icon}</span>
+              ? <CraftedGlyph icon={habit.icon === "🌿" ? Leaf : Pill} emoji={habit.icon ?? "💊"} className="h-4 w-4" emojiClassName="text-base leading-none shrink-0" />
               : <div className="h-3 w-3 rounded-full shrink-0" style={{ backgroundColor: habit.color }} />
             }
             <div className="min-w-0">
@@ -779,7 +785,7 @@ function HabitCard({ habit, days28, onToggle, onToggleDay, onSkip, onUnskip, onD
           {habit.reminderTime && !showTimePicker ? (
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-medium text-amber-400 border border-amber-500/30">
-                🔔 {habit.reminderTime}
+                <CraftedGlyph icon={Bell} emoji="🔔" className="h-3 w-3" /> {habit.reminderTime}
               </span>
               <button
                 onClick={() => { setPendingTime(habit.reminderTime ?? ""); setShowTimePicker(true) }}
@@ -1147,9 +1153,10 @@ export default function HabitsPage() {
         </div>
       )}
 
+      <CraftedHeader />
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h1 className="text-2xl font-bold">Habits</h1>
+          <h1 className="original-only text-2xl font-bold">Habits</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
             {total > 0 ? `${completed} / ${total} done today` : "Track daily habits"}
           </p>
@@ -1162,7 +1169,7 @@ export default function HabitsPage() {
                 ? "border-amber-500/50 bg-amber-500/10 text-amber-400"
                 : "border-border text-muted-foreground hover:text-foreground"
             )}>
-            🌴 {vacation?.active ? "Vacation on" : "Vacation"}
+            <CraftedGlyph icon={Palmtree} emoji="🌴" className="h-3.5 w-3.5" /> {vacation?.active ? "Vacation on" : "Vacation"}
           </button>
           <Dialog open={formOpen} onOpenChange={setFormOpen}>
             <DialogTrigger asChild>
@@ -1186,7 +1193,9 @@ export default function HabitsPage() {
       {showVacation && (
         <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-medium">🌴 Vacation / Streak Freeze</p>
+            <p className="text-sm font-medium inline-flex items-center gap-1.5">
+              <CraftedGlyph icon={Palmtree} emoji="🌴" className="h-3.5 w-3.5" /> Vacation / Streak Freeze
+            </p>
             <button onClick={() => setShowVacation(false)} className="text-muted-foreground hover:text-foreground p-1"><X className="h-3.5 w-3.5" /></button>
           </div>
           <p className="text-xs text-muted-foreground">Missing habits during this period won&apos;t break your streaks.</p>
@@ -1215,7 +1224,7 @@ export default function HabitsPage() {
 
       {vacation?.active && !showVacation && (
         <div className="flex items-center gap-2 text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
-          <span>🌴</span>
+          <CraftedGlyph icon={Palmtree} emoji="🌴" className="h-3.5 w-3.5" />
           <span>Streaks frozen through {vacation.until} — enjoy your break!</span>
           <button onClick={() => saveVacation(false)} className="ml-auto text-muted-foreground hover:text-foreground"><X className="h-3 w-3" /></button>
         </div>
@@ -1263,7 +1272,9 @@ export default function HabitsPage() {
         </div>
       ) : loadError ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/50 px-8 py-16 text-center">
-          <div className="mb-3 text-4xl leading-none select-none">🌧️</div>
+          <div className="mb-3 leading-none select-none">
+            <CraftedGlyph icon={CloudRain} emoji="🌧️" className="h-10 w-10" emojiClassName="text-4xl" />
+          </div>
           <h3 className="text-base font-semibold text-foreground">Couldn&apos;t load your habits</h3>
           <p className="mt-2 max-w-xs text-sm text-muted-foreground leading-relaxed">
             The connection dropped on the way. Your habits are safe — this is just the list.
@@ -1274,7 +1285,9 @@ export default function HabitsPage() {
         </div>
       ) : habits.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/50 px-8 py-16 text-center">
-          <div className="mb-3 text-5xl leading-none select-none">🌱</div>
+          <div className="mb-3 leading-none select-none">
+            <CraftedGlyph icon={Sprout} emoji="🌱" className="h-10 w-10" emojiClassName="text-5xl" />
+          </div>
           <h3 className="text-base font-semibold text-foreground">No habits yet</h3>
           <p className="mt-2 max-w-xs text-sm text-muted-foreground leading-relaxed">
             Start small — add one habit you want to build. Your garden grows as you stay consistent.
@@ -1297,7 +1310,9 @@ export default function HabitsPage() {
           )}
           {medHabits.length > 0 && (
             <div className="space-y-3">
-              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">💊 Medications & Vitamins</h2>
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide inline-flex items-center gap-1.5">
+                <CraftedGlyph icon={Pill} emoji="💊" className="h-3.5 w-3.5" /> Medications & Vitamins
+              </h2>
               {medHabits.map(habit => (
                 <HabitCard key={habit.id} habit={habit} days28={days28} onToggle={toggleComplete} onToggleDay={toggleDay} onSkip={skipToday} onUnskip={unskipToday} onDelete={setPendingDelete} onEdit={setEditing} onUpdateReminder={updateHabitReminder} />
               ))}

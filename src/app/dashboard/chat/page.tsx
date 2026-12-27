@@ -595,12 +595,12 @@ export default function ChatPage() {
             : null
           throw new ChatError(
             mins
-              ? `Phew — that's a lot of questions 🌱 I can pick this back up in about ${mins} minute${mins === 1 ? "" : "s"}.`
-              : "Phew — that's a lot of questions 🌱 Give me a little while and ask again."
+              ? `Phew — that's a lot of questions. I can pick this back up in about ${mins} minute${mins === 1 ? "" : "s"}.`
+              : "Phew — that's a lot of questions. Give me a little while and ask again."
           )
         }
         if (res.status === 401) {
-          throw new ChatError("You've been signed out. Sign in again and I'll be right here 🌱")
+          throw new ChatError("You've been signed out. Sign in again and I'll be right here.")
         }
         throw new ChatError("I couldn't reach my brain just now — please try again in a moment.")
       }
@@ -776,7 +776,7 @@ export default function ChatPage() {
           this indent Emergy's avatar sat right under it. Gone at lg, where the
           sidebar replaces the toggle. */}
       <div className="crafted-only mb-3">
-        <CraftedHeader title="Emergy" eyebrow={subtitle} />
+        <CraftedHeader />
       </div>
       <div className="flex items-center gap-3 mb-4 lg:pl-0">
         <div className="original-only flex items-center gap-3 flex-1 min-w-0 pl-9 lg:pl-0">
@@ -824,7 +824,7 @@ export default function ChatPage() {
           {historyOpen && (
             <div className="absolute right-0 top-full mt-2 z-30 w-72 max-h-80 overflow-y-auto rounded-2xl border border-border bg-background shadow-xl shadow-black/30 p-1.5">
               {conversations.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-6">No past chats yet 🌱</p>
+                <p className="text-sm text-muted-foreground text-center py-6">No past chats yet</p>
               ) : (
                 conversations.map((c) => (
                   // Row is a plain container: the delete control is a real
@@ -984,7 +984,7 @@ export default function ChatPage() {
         </Button>
       </div>
       <p className="text-xs text-muted-foreground text-center mt-2">
-        {listening ? "Listening… speak now" : "Enter to send · Shift+Enter for new line · 🎤 for voice"}
+        {listening ? "Listening… speak now" : "Enter to send · Shift+Enter for new line · mic for voice"}
       </p>
 
     </div>

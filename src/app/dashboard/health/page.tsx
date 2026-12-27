@@ -35,6 +35,7 @@ import { getUserTimezone } from "@/lib/user-timezone"
 import { readSyncStatus } from "@/lib/sync-status-store"
 import { explainBlanks, listPhrase, scopeRemedy, type SyncStatus } from "@/lib/sync-status"
 import { sleepDebt, sleepRegularity } from "@/lib/sleep-rhythm"
+import { InfoNote } from "@/components/ui/info-note"
 import { loadMoodByDay, moodDay } from "@/lib/mood-series"
 import { loadWeightSeries } from "@/lib/weight-series"
 
@@ -558,11 +559,13 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                   on two days running. 100 is the same hours every day; 0 is today telling you nothing about tomorrow.
                   {rhythmBefore != null && rhythmShift != null && Math.abs(rhythmShift) < 2 && " Level with the month before."}
                 </p>
-                <p className="text-[11px] text-muted-foreground/80 leading-relaxed border-l-2 border-status-watch/40 pl-2">
-                  Read off the time you were in bed, which is the window the ring reports — lying awake at 04:00 counts
-                  as asleep here. Nights with no recording are left out rather than counted as a day spent up, so this
-                  is {rhythmNow.pairs} {rhythmNow.pairs === 1 ? "pair" : "pairs"} of days, not every pair in the month.
-                </p>
+                <InfoNote label="How sleep regularity is measured">
+                  <p>
+                    Read off the time you were in bed, which is the window a wearable reports — lying awake at 04:00 counts
+                    as asleep here. Nights with no recording are left out rather than counted as a day spent up, so this
+                    is {rhythmNow.pairs} {rhythmNow.pairs === 1 ? "pair" : "pairs"} of days, not every pair in the month.
+                  </p>
+                </InfoNote>
               </CardContent>
             </Card>
           )}
