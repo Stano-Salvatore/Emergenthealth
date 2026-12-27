@@ -53,7 +53,7 @@ export function CraftedVitalsTable({
               idx === measured.length - 1 ? "" : "border-b border-[var(--crafted-rule-soft,var(--border))]"
             }`}
           >
-            <span className="text-[13px]">{v.label}</span>
+            <span className="text-[13px] leading-snug">{v.label}</span>
             <div className="relative h-0.5 w-10 bg-[var(--crafted-track,var(--border))]">
               <span
                 className="absolute top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"

@@ -1,9 +1,10 @@
 // The Overview vitals line and the Insights "Off your baseline" card used to
 // answer different questions with the same reassuring sentence. The panel
-// judges five overnight vitals at two sigma; the scan also watches sleep
-// latency, efficiency, scores, steps, and three-day drifts at one sigma, then
-// grades those together as strain. A night can sit inside the five-vital band
-// and still be a major-strain night. This is the honest header for that.
+// judges overnight vitals at two sigma, including time to fall asleep and
+// sleep efficiency; the scan also watches scores, steps, and three-day drifts
+// at one sigma, then grades those together as strain. A night can sit inside
+// the two-sigma band and still be a major-strain night. This is the honest
+// header for that.
 
 export type OvernightTone = "good" | "watch" | "off"
 

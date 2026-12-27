@@ -79,4 +79,16 @@ describe("weightGoalProgress", () => {
   it("has nothing to say without readings", () => {
     expect(weightGoalProgress([], { mode: "gain", targetKg: 75, paceKgWk: 0.25, startKg: 70 }).status).toBe("no_data")
   })
+
+  it("calls a lone trend tracking, not missing, when the weekly pace cannot be fit yet", () => {
+    const series = [
+      { date: "2026-08-29", kg: 47 },
+      { date: "2026-08-31", kg: 47 },
+    ]
+    const p = weightGoalProgress(series, { mode: "lose", targetKg: 40, paceKgWk: 0.5, startKg: 47 })
+    expect(p.trendKg).toBe(47)
+    expect(p.slopeKgWk).toBeNull()
+    expect(p.status).toBe("tracking")
+    expect(p.summary).toMatch(/Trend is 47 kg/)
+  })
 })

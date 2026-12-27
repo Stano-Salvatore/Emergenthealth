@@ -9,8 +9,9 @@
 // The bands are the user's own 45-day median with a robust spread — never
 // clinical ranges, and the footer says so. A signal the ring did not report
 // last night shows a dash, not a zero. A stale ring gets one honest line
-// instead of five stale rows dressed as tonight's. Above the rows, the night
-// graded as a whole (body-strain.ts): seven signals, not just these five.
+// instead of stale rows dressed as tonight's. Above the rows, the night
+// graded as a whole (body-strain.ts): seven signals, including time to fall
+// asleep and sleep efficiency.
 
 import { cache } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -93,10 +94,10 @@ export async function VitalsCard({ userId }: { userId: string }) {
     const cycle = await loadCycle(userId).catch(() => null)
     if (cycle?.settings.enabled) cycleLine = lutealNote(cycle.today, scan.strain.signs.map(s => s.metric))
   }
-  // Five vitals at two sigma can all sit in band while sleep latency, a
-  // three-day resting-HR drift, or the strain grade built from those is off.
-  // The header follows the stricter of the two, so Overview cannot say
-  // "all in your usual band" under a night Insights has already graded.
+  // Rows at two sigma can all sit in band while a three-day resting-HR drift
+  // or the strain grade built from those is off. The header follows the
+  // stricter of the two, so Overview cannot say "all in your usual band"
+  // under a night Insights has already graded.
   const band = overnightBandStatus({
     flaggedCount,
     measuredCount: measured.length,
@@ -146,7 +147,7 @@ export async function VitalsCard({ userId }: { userId: string }) {
             </ul>
             <div className="mt-2">
               <InfoNote label="How these bands are judged">
-                <p>Bands are your own 45-day median, not clinical ranges — a flag is something to notice, never a diagnosis. This panel watches five overnight vitals at two sigma; Insights also watches sleep timing and multi-day drifts.</p>
+                <p>Bands are your own 45-day median, not clinical ranges — a flag is something to notice, never a diagnosis. This panel watches overnight vitals, including time to fall asleep and sleep efficiency, at two sigma; Insights also watches multi-day drifts.</p>
               </InfoNote>
             </div>
           </CardContent>

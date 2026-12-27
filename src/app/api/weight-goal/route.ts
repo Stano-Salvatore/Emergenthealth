@@ -11,7 +11,9 @@ import { computeTargets } from "@/lib/targets"
 // the same goals store the settings page uses.
 
 async function payload(userId: string) {
-  const [goals, series] = await Promise.all([getGoals(userId), loadWeightSeries(userId, 120)])
+  // Same history Body's "Weight over time" reads, so the mini chart cannot
+  // stop at a 120-day window while the card below still has later weigh-ins.
+  const [goals, series] = await Promise.all([getGoals(userId), loadWeightSeries(userId, 3650)])
   const trend = weightTrend(series)
   const latest = series.length ? series[series.length - 1].kg : goals.weightKg
   const progress = goals.weightGoalMode

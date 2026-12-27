@@ -30,7 +30,8 @@ export type WeightGoalStatus =
   | "holding"    // maintain goal: inside the band
   | "drifting"   // maintain goal: drifting out of the band
   | "reached"    // target passed
-  | "no_data"    // fewer than two readings in the window
+  | "tracking"   // a trend exists, but not yet enough span for a weekly pace
+  | "no_data"    // no readings at all
 
 export interface WeightGoalProgress {
   status: WeightGoalStatus
@@ -185,6 +186,9 @@ export function weightGoalProgress(series: WeightPoint[], goal: WeightGoalInput)
   }
 
   if (slope == null) {
+    // A current trend is data. Leaving status at no_data printed "No data yet"
+    // beside "trend kg 47" and a chart of the same readings.
+    base.status = "tracking"
     base.summary = `Trend is ${latest.trendKg} kg. A few more weigh-ins and the pace shows.`
     return base
   }

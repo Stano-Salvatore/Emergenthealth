@@ -24,3 +24,63 @@ export function swipeAction(
   if (Math.abs(dx) < Math.abs(dy) * ratio) return null
   return dx < 0 ? "next" : "prev"
 }
+
+export type CalendarViewMode = "day" | "agenda" | "3day" | "week" | "month"
+
+function startOfLocalDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate())
+}
+
+/** Monday of the week that contains `d`, matching the calendar's weekStartsOn: 1. */
+export function startOfCalendarWeek(d: Date): Date {
+  const day = startOfLocalDay(d)
+  const weekday = (day.getDay() + 6) % 7
+  day.setDate(day.getDate() - weekday)
+  return day
+}
+
+function addLocalDays(d: Date, n: number): Date {
+  const next = startOfLocalDay(d)
+  next.setDate(next.getDate() + n)
+  return next
+}
+
+function windowContains(start: Date, dayCount: number, day: Date): boolean {
+  const s = startOfLocalDay(start).getTime()
+  const t = startOfLocalDay(day).getTime()
+  const end = addLocalDays(start, dayCount - 1).getTime()
+  return t >= s && t <= end
+}
+
+/**
+ * Where a view should sit. Week opens on Monday; day, 3-day and agenda open
+ * on today so a Sunday visit is not stranded on Monday–Wednesday.
+ */
+export function initialAnchorDate(view: CalendarViewMode, now: Date): Date {
+  if (view === "week") return startOfCalendarWeek(now)
+  return startOfLocalDay(now)
+}
+
+/**
+ * After a view change, keep the day the user was looking at — except when
+ * switching onto 3-day during the current week, which must include today.
+ * Opening 3-day on Sunday while `weekStart` is still Monday would otherwise
+ * show 21–23 Dec on the 27th.
+ */
+export function anchorAfterViewChange(
+  nextView: CalendarViewMode,
+  currentAnchor: Date,
+  now: Date,
+): Date {
+  if (nextView === "week") return startOfCalendarWeek(currentAnchor)
+  if (nextView === "month") return currentAnchor
+  const today = startOfLocalDay(now)
+  const anchor = startOfLocalDay(currentAnchor)
+  if (nextView === "3day") {
+    if (windowContains(anchor, 3, today)) return anchor
+    const currentWeek = startOfCalendarWeek(today).getTime() === startOfCalendarWeek(anchor).getTime()
+    if (currentWeek) return today
+    return anchor
+  }
+  return anchor
+}
