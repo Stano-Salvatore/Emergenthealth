@@ -1,7 +1,47 @@
 "use client"
 
 import { useEffect, useState, useCallback } from "react"
+import {
+  Trophy, Moon, Scale, Smile, FileText, Sprout, Flame, Gem, Star, TrendingDown,
+  Brain, Target, PersonStanding, Droplets, Waves, BookOpen, Landmark, Pill, Leaf,
+  Laptop, Bot, Rocket, Crown, Sunrise, Sun, Lock, type LucideIcon,
+} from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { cn } from "@/lib/utils"
+
+const ACHIEVEMENT_ICONS: Record<string, LucideIcon> = {
+  first_habit: Sprout,
+  week_streak: Flame,
+  month_streak: Gem,
+  all_habits: Star,
+  sleep_7: Moon,
+  sleep_30: Moon,
+  weight_5: Scale,
+  weight_30: TrendingDown,
+  mood_7: Smile,
+  mood_30: Brain,
+  focus_5: Target,
+  focus_25: PersonStanding,
+  journal_5: FileText,
+  journal_15: FileText,
+  intake_7: Droplets,
+  intake_30: Waves,
+  book_1: BookOpen,
+  book_5: Landmark,
+  supplement_7: Pill,
+  supplement_30: Leaf,
+  github_7: Laptop,
+  github_30: Bot,
+  level_5: Rocket,
+  level_10: Crown,
+  checkin_7: Sunrise,
+  checkin_30: Sun,
+}
+
+function AchievementGlyph({ id, emoji, className = "h-7 w-7" }: { id: string; emoji: string; className?: string }) {
+  const Icon = ACHIEVEMENT_ICONS[id] ?? Trophy
+  return <CraftedGlyph icon={Icon} emoji={emoji} className={className} emojiClassName="text-3xl" />
+}
 
 interface HabitStreak {
   id: string
@@ -190,9 +230,13 @@ export default function StreaksPage() {
               className="pointer-events-auto flex items-center gap-3 bg-card border border-primary/40 shadow-lg rounded-2xl px-4 py-3 min-w-[260px] animate-in slide-in-from-bottom-4 fade-in duration-300"
               style={{ animationDelay: `${i * 80}ms` }}
             >
-              <span className="text-3xl">{t.emoji}</span>
+              <span className="text-3xl leading-none">
+                <AchievementGlyph id={t.id} emoji={t.emoji} />
+              </span>
               <div className="flex-1 min-w-0">
-                <p className="font-semibold text-sm leading-tight">🏆 Achievement Unlocked!</p>
+                <p className="font-semibold text-sm leading-tight inline-flex items-center gap-1.5">
+                  <CraftedGlyph icon={Trophy} emoji="🏆" className="h-4 w-4" /> Achievement Unlocked!
+                </p>
                 <p className="text-xs text-foreground font-medium">{t.title}</p>
                 <p className="text-xs text-muted-foreground">{t.desc}</p>
               </div>
@@ -320,11 +364,15 @@ export default function StreaksPage() {
       {/* Achievements unlocked */}
       {unlocked.length > 0 && (
         <div>
-          <h2 className="text-base font-semibold mb-3">🏆 Earned ({unlocked.length})</h2>
+          <h2 className="text-base font-semibold mb-3 inline-flex items-center gap-1.5">
+            <CraftedGlyph icon={Trophy} emoji="🏆" className="h-4 w-4" /> Earned ({unlocked.length})
+          </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
             {unlocked.map(a => (
               <div key={a.id} className="rounded-xl border border-primary/30 bg-primary/5 p-3.5 text-center">
-                <div className="text-3xl mb-1.5">{a.emoji}</div>
+                <div className="mb-1.5 flex justify-center leading-none">
+                  <AchievementGlyph id={a.id} emoji={a.emoji} />
+                </div>
                 <p className="text-sm font-semibold leading-tight">{a.title}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{a.desc}</p>
               </div>
@@ -336,11 +384,15 @@ export default function StreaksPage() {
       {/* Achievements locked */}
       {locked.length > 0 && (
         <div>
-          <h2 className="text-base font-semibold mb-3 text-muted-foreground">🔒 Locked ({locked.length})</h2>
+          <h2 className="text-base font-semibold mb-3 text-muted-foreground inline-flex items-center gap-1.5">
+            <CraftedGlyph icon={Lock} emoji="🔒" className="h-4 w-4" /> Locked ({locked.length})
+          </h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
             {locked.map(a => (
               <div key={a.id} className="rounded-xl border border-border bg-card/50 p-3.5 text-center opacity-60">
-                <div className="text-3xl mb-1.5 grayscale">{a.emoji}</div>
+                <div className="mb-1.5 flex justify-center leading-none grayscale">
+                  <AchievementGlyph id={a.id} emoji={a.emoji} />
+                </div>
                 <p className="text-sm font-semibold leading-tight">{a.title}</p>
                 <p className="text-xs text-muted-foreground mt-0.5 mb-2">{a.desc}</p>
                 <div className="h-1.5 rounded-full bg-secondary overflow-hidden">

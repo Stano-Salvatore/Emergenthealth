@@ -65,8 +65,13 @@ export function WeightOverTimeChart({
   onRange: (days: number) => void
 }) {
   const [nowMs] = useState(() => Date.now())
-  const cutoff = format(new Date(nowMs - range * 864e5), "yyyy-MM-dd")
-  const visible = entries.filter(e => e.date >= cutoff)
+  const showAll = range <= 0
+  const cutoff = showAll ? "" : format(new Date(nowMs - range * 864e5), "yyyy-MM-dd")
+  const visible = showAll ? entries : entries.filter(e => e.date >= cutoff)
+  const cutoff180 = format(new Date(nowMs - 180 * 864e5), "yyyy-MM-dd")
+  const hasOlderThanRange = entries.some(e => e.date < cutoff)
+  const hasIn180 = entries.some(e => e.date >= cutoff180)
+  const widenTo180 = !showAll && range < 180 && hasIn180
   const series = visible.map(e => ({ ts: parseISO(e.date).getTime(), weight: e.weight }))
   const spanDays = series.length > 1
     ? (series[series.length - 1].ts - series[0].ts) / 864e5
@@ -104,8 +109,25 @@ export function WeightOverTimeChart({
         ) : visible.length === 0 ? (
           <div className="h-48 flex flex-col items-center justify-center gap-2 text-muted-foreground text-sm">
             <Scale className="h-8 w-8 opacity-30" aria-hidden />
-            <p>No weight data yet.</p>
-            <p className="text-xs opacity-60">Log a weigh-in below, or sync from your wearable or health app.</p>
+            {entries.length === 0 ? (
+              <>
+                <p>No weight data yet.</p>
+                <p className="text-xs opacity-60">Log a weigh-in below, or sync from your wearable or health app.</p>
+              </>
+            ) : (
+              <>
+                <p>No weigh-ins in the last {range} days</p>
+                {hasOlderThanRange && (
+                  <button
+                    type="button"
+                    onClick={() => onRange(widenTo180 ? 180 : 0)}
+                    className="rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"
+                  >
+                    {widenTo180 ? "Show 180d" : "Show all"}
+                  </button>
+                )}
+              </>
+            )}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={220}>

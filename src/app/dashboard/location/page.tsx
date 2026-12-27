@@ -5,6 +5,7 @@ import { distanceM } from "@/lib/places"
 import { useSearchParams } from "next/navigation"
 import { format, parseISO, subDays, addDays, formatDistanceToNow } from "date-fns"
 import { ChevronLeft, ChevronRight, MapPin, Clock, Zap, Navigation, RefreshCw, Trash2, Plus, Search, Settings2, X } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { trackToSvgPath } from "@/lib/gpx"
@@ -490,14 +491,16 @@ function PlacesSection({ autoTagged }: { autoTagged: { name: string; emoji: stri
         <div className="flex flex-wrap gap-2">
           {autoTagged.map((t, i) => (
             <span key={i} className="text-xs bg-green-500/10 text-green-400 border border-green-500/20 rounded-full px-3 py-1">
-              ⚡ {t.emoji} {t.name} auto-tagged
+              <CraftedGlyph icon={Zap} emoji="⚡" className="h-3 w-3 inline" /> {t.emoji} {t.name} auto-tagged
             </span>
           ))}
         </div>
       )}
 
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">📍 Places visited</p>
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider inline-flex items-center gap-1.5">
+          <CraftedGlyph icon={MapPin} emoji="📍" className="h-3.5 w-3.5" /> Places visited
+        </p>
         <div className="flex gap-1">
           <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" onClick={() => setShowManager(v => !v)}>
             <Settings2 className="h-3.5 w-3.5"/> Saved
@@ -551,7 +554,9 @@ function PlacesSection({ autoTagged }: { autoTagged: { name: string; emoji: stri
                 <div className="flex items-center gap-1.5">
                   <p className="text-sm font-medium truncate">{c.place}</p>
                   {c.isAuto && (
-                    <span className="text-[10px] bg-green-500/10 text-green-400 border border-green-500/20 rounded-full px-1.5 shrink-0">⚡ auto</span>
+                    <span className="text-[10px] bg-green-500/10 text-green-400 border border-green-500/20 rounded-full px-1.5 shrink-0 inline-flex items-center gap-0.5">
+                      <CraftedGlyph icon={Zap} emoji="⚡" className="h-2.5 w-2.5" /> auto
+                    </span>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(c.checkedAt), { addSuffix: true })}</p>

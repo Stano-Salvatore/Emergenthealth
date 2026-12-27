@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { resyncNotifications } from "@/lib/native/notifications"
 import { Plus, Trash2, Bell, BellOff, X, Calendar } from "lucide-react"
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { InfoNote } from "@/components/ui/info-note"
 import { parseDose } from "@/lib/dose"
 
 function scheduledDose(dose: string | null): { doseAmount?: number; doseUnit?: string } {
@@ -286,11 +287,22 @@ export function MedScheduleCard({ onDoseLogged }: { onDoseLogged?: () => void })
         </div>
 
         {items.length === 0 && !adding && (
-          <p className="text-[11px] text-muted-foreground">
-            Add what you&apos;re meant to take and when. You&apos;ll get a reminder at each time
-            you haven&apos;t logged it, and an honest adherence figure — worked out from the doses
-            you actually logged, not from ticking a box.
-          </p>
+          <>
+            <p className="original-only text-[11px] text-muted-foreground">
+              Add what you&apos;re meant to take and when. You&apos;ll get a reminder at each time
+              you haven&apos;t logged it, and an honest adherence figure — worked out from the doses
+              you actually logged, not from ticking a box.
+            </p>
+            <div className="crafted-only">
+              <InfoNote label="How the medication plan works">
+                <p>
+                  Add what you&apos;re meant to take and when. You&apos;ll get a reminder at each time
+                  you haven&apos;t logged it, and an honest adherence figure — worked out from the doses
+                  you actually logged, not from ticking a box.
+                </p>
+              </InfoNote>
+            </div>
+          </>
         )}
 
         {items.map(s => {

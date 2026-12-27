@@ -10,6 +10,7 @@ import {
 import { LongView } from "@/components/stats/LongView"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { InfoNote } from "@/components/ui/info-note"
 import { bestDowDay } from "@/lib/stats-dow"
 
 interface StatsData {
@@ -188,9 +189,16 @@ export default function StatsPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold">What predicts what → Patterns</p>
-            <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+            <p className="original-only text-xs text-muted-foreground mt-0.5 leading-relaxed">
               Patterns moved here from Trends — one place, every finding checked against chance before it&apos;s shown.
             </p>
+            <div className="crafted-only mt-0.5">
+              <InfoNote label="Where pattern findings live">
+                <p>
+                  Patterns moved here from Trends — one place, every finding checked against chance before it&apos;s shown.
+                </p>
+              </InfoNote>
+            </div>
           </div>
           <ArrowRight className="h-4 w-4 text-primary shrink-0" aria-hidden />
         </div>

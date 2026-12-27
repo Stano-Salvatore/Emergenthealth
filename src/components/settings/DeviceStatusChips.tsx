@@ -50,7 +50,7 @@ export function DeviceStatusChips() {
           ? { id: "d-head", group: "Emergy", label: "Chat head", tone: "ok", value: head.keep ? "floating, stays after close" : "floating" }
           : { id: "d-head", group: "Emergy", label: "Chat head", tone: head.keep ? "warn" : "off", value: head.keep ? "should be floating but isn't" : "put away" })
       if (head.batteryUnrestricted === false) {
-        out.push({ id: "d-batt", group: "Emergy", label: "Battery", tone: "warn", value: "optimised — Android may kill him", detail: "Settings → Emergy floating → Allow background" })
+        out.push({ id: "d-batt", group: "Emergy", label: "Battery", tone: "warn", value: "Battery optimised — Android may pause background sync", detail: "Settings → Emergy floating → Allow background" })
       }
     }
     if (!loc.enabled) {
@@ -104,7 +104,7 @@ export function DeviceStatusChips() {
         out.push({ id: "d-loc-bg", group: "Data", label: "Location permission", tone: "warn", value: "only while using the app", detail: "Set it to Allow all the time" })
       }
       if (!svc.batteryUnrestricted && !out.some(r => r.id === "d-batt")) {
-        out.push({ id: "d-batt", group: "Data", label: "Battery", tone: "warn", value: "optimised — Android may stop tracking", detail: "Settings → Automatic place check-ins → Allow background" })
+        out.push({ id: "d-batt", group: "Data", label: "Battery", tone: "warn", value: "Battery optimised — Android may pause tracking", detail: "Settings → Automatic place check-ins → Allow background" })
       }
     } else {
       out.push({ id: "d-loc", group: "Data", label: "Background location", tone: loc.failure ? "warn" : "ok", value: loc.failure ? loc.failure : "tracking while the app is open" })

@@ -1,7 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import { Sparkles, Check, X, RefreshCw } from "lucide-react"
+import { Sparkles, Check, X, RefreshCw, MapPin } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { Button } from "@/components/ui/button"
 
 // Frequent places mined from stored GPS points, offered as one-tap saved
@@ -130,7 +131,10 @@ export function SuggestedPlaces({ refreshKey = 0, onSaved }: { refreshKey?: numb
           return (
             <li key={k} className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-sm truncate">📍 {c.name}</p>
+                <p className="text-sm truncate inline-flex items-center gap-1.5 min-w-0">
+                  <CraftedGlyph icon={MapPin} emoji="📍" className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{c.name}</span>
+                </p>
                 <p className="text-[11px] text-muted-foreground truncate">
                   Seen {c.days} days · last {c.lastSeen}{c.address ? ` · ${c.address}` : ""}
                 </p>

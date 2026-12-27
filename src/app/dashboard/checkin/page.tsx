@@ -249,7 +249,7 @@ export default function CheckInPage() {
   if (loading) {
     return (
       <div className="space-y-4">
-        <CraftedHeader title="Check-in" />
+        <CraftedHeader />
       <div className="flex flex-col items-center px-4 pt-6 pb-10" style={{ paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom))" }}>
         <div className="w-full max-w-sm space-y-6 animate-pulse">
           <div className="h-1 rounded-full bg-border w-full" />
@@ -274,7 +274,7 @@ export default function CheckInPage() {
     // Android nav bar — you had to scroll to find things. Flowing from the top
     // (with safe-area padding) keeps everything reachable with a normal scroll.
     <div className="space-y-4">
-      <CraftedHeader title="Check-in" />
+      <CraftedHeader />
     <div
       className="flex flex-col items-center px-4 pt-6 pb-10"
       style={{ paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom))" }}

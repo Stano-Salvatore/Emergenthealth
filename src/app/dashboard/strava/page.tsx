@@ -288,7 +288,7 @@ function PageHeader({ connected }: { connected: boolean | null }) {
   return (
     <div className="flex items-center justify-between gap-3 flex-wrap">
       <div>
-        <h1 className="text-2xl font-semibold flex items-center gap-2">
+        <h1 className="original-only text-2xl font-semibold flex items-center gap-2">
           <Dumbbell className="h-6 w-6 text-muted-foreground" aria-hidden /> Training
         </h1>
         <p className="text-muted-foreground text-sm mt-0.5">

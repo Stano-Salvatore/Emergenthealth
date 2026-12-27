@@ -768,8 +768,8 @@ export default function MedicationsPage() {
         <Card className="border-amber-500/30 bg-amber-500/5">
           <CardContent className="pt-3 pb-3">
             <p className="text-xs text-amber-400">
-              <span className="font-semibold">{unnamedTypeCount} unnamed tag {unnamedTypeCount === 1 ? "type" : "types"}</span>
-              {" "}— tap the pencil on any entry to name it. Naming one renames all entries of that type.
+              <span className="font-semibold">{unnamedTypeCount} unnamed {unnamedTypeCount === 1 ? "medication" : "medications"}</span>
+              {" "}— tap the pencil to name {unnamedTypeCount === 1 ? "it" : "them"}. Naming one names every entry of that kind.
             </p>
           </CardContent>
         </Card>
