@@ -5,7 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { format, subDays } from "date-fns"
-import { BookOpen, MapPin, Plus, Trash2, ChevronLeft, ChevronRight, Check, Sparkles } from "lucide-react"
+import { BookOpen, MapPin, Plus, Trash2, ChevronLeft, ChevronRight, Check, Sparkles, Flame, Angry, Frown, Meh, Smile, Laugh } from "lucide-react"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CheckInGlyph } from "@/components/checkin/CheckInGlyph"
 
 const WRITING_PROMPTS = [
   "What's one thing you're grateful for today?",
@@ -23,11 +25,11 @@ const WRITING_PROMPTS = [
 ]
 
 const MOODS = [
-  { value: 1, emoji: "😴", label: "Awful" },
-  { value: 2, emoji: "😕", label: "Bad" },
-  { value: 3, emoji: "😐", label: "OK" },
-  { value: 4, emoji: "🙂", label: "Good" },
-  { value: 5, emoji: "😄", label: "Great" },
+  { value: 1, emoji: "😴", icon: Angry, label: "Awful" },
+  { value: 2, emoji: "😕", icon: Frown, label: "Bad" },
+  { value: 3, emoji: "😐", icon: Meh, label: "OK" },
+  { value: 4, emoji: "🙂", icon: Smile, label: "Good" },
+  { value: 5, emoji: "😄", icon: Laugh, label: "Great" },
 ]
 
 const PLACE_EMOJIS = ["📍","🏠","🏢","☕","🏋️","🛒","🍽️","🌳","✈️","🏥","📚","🎯"]
@@ -178,16 +180,18 @@ export default function JournalPage() {
       {/* header + date nav */}
       {/* Wraps: the subtitle, the streak and the day picker together are wider
           than a phone, and the subtitle was breaking to three lines to fit. */}
+      <CraftedHeader />
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
+          <h1 className="original-only text-2xl font-bold flex items-center gap-2">
             <BookOpen className="h-6 w-6 text-primary" /> Journal
           </h1>
           <div className="flex items-center gap-3 mt-0.5 flex-wrap">
             <p className="text-muted-foreground text-sm">Daily reflection & location log</p>
             {journalStreak !== null && journalStreak > 0 && (
               <span className="text-xs text-amber-400 font-medium flex items-center gap-1">
-                🔥 {journalStreak} entries
+                <Flame className="crafted-only h-3 w-3" aria-hidden />
+                <span className="original-only">🔥</span> {journalStreak} entries
               </span>
             )}
           </div>
@@ -219,7 +223,7 @@ export default function JournalPage() {
                     ? "bg-primary/15 border-primary scale-105"
                     : "border-border hover:bg-secondary hover:scale-105"
                 }`}>
-                <span className="text-2xl">{m.emoji}</span>
+                <CheckInGlyph icon={m.icon} emoji={m.emoji} />
                 <span className="text-[10px] text-muted-foreground">{m.label}</span>
               </button>
             ))}

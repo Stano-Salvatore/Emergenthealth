@@ -5,7 +5,8 @@ import { useCallback, useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import { Star, Sparkles, FlaskConical, Ruler } from "lucide-react"
+import { Star, Sparkles, FlaskConical, Ruler, Search, X, ChevronDown, ChevronRight } from "lucide-react"
+import { InfoNote } from "@/components/ui/info-note"
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { CategoryGlyph } from "@/components/insights/category-icons"
 import { useInsightsPrefs } from "@/components/dashboard/insightsControls"
@@ -159,27 +160,23 @@ function InsightCard({ insight }: { insight: InsightResult }) {
 
         {/* Finding text */}
         <p className="text-sm text-muted-foreground leading-relaxed">{insight.finding}</p>
-        {weakness && (
-          <p className="text-xs text-muted-foreground/80 leading-relaxed border-l-2 border-border pl-2">
-            {weakness}
-          </p>
-        )}
-        {insight.confounded && (
-          // Not a weakness in the data and not a verdict on the effect — a
-          // statement that the two sides differ in something else too. The
-          // card still shows its number; the reader gets to discount it.
-          <p className="text-xs text-muted-foreground/80 leading-relaxed border-l-2 border-sky-500/40 pl-2">
-            {insight.confounded}
-          </p>
-        )}
-        {insight.coverage && (
-          // Not a weakness in the effect — a limit on what the diary can
-          // answer. Shown on every tier, because a solid card built on
-          // thirty-two logged days out of ninety is still a card about
-          // thirty-two days.
-          <p className="text-xs text-muted-foreground/80 leading-relaxed border-l-2 border-amber-500/40 pl-2">
-            {insight.coverage}
-          </p>
+        {(weakness || insight.confounded || insight.coverage) && (
+          <InfoNote label="Why this card reads this way">
+            {weakness && <p>{weakness}</p>}
+            {insight.confounded && (
+              // Not a weakness in the data and not a verdict on the effect — a
+              // statement that the two sides differ in something else too. The
+              // card still shows its number; the reader gets to discount it.
+              <p>{insight.confounded}</p>
+            )}
+            {insight.coverage && (
+              // Not a weakness in the effect — a limit on what the diary can
+              // answer. Shown on every tier, because a solid card built on
+              // thirty-two logged days out of ninety is still a card about
+              // thirty-two days.
+              <p>{insight.coverage}</p>
+            )}
+          </InfoNote>
         )}
         {suggestion && (
           <Link
@@ -248,6 +245,8 @@ export default function InsightsPage() {
   // tap away rather than being deleted, because "nothing found" and "nothing
   // survived the filter" are different answers and the user deserves both.
   const [showWeak, setShowWeak] = useState(false)
+  const [query, setQuery] = useState("")
+  const [collapsed, setCollapsed] = useState<Partial<Record<Category, boolean>>>({})
 
   const load = useCallback((p: Period, refresh = false) => {
     return fetch(`/api/insights/correlations?period=${p}${refresh ? "&refresh=1" : ""}`)
@@ -271,15 +270,25 @@ export default function InsightsPage() {
   const allInsights = data?.insights ?? []
   const weakCount = allInsights.filter(i => i.tier === "noise").length
   const visible = showWeak ? allInsights : allInsights.filter(i => i.tier !== "noise")
+  const needle = query.trim().toLowerCase()
+  const searched = needle
+    ? visible.filter(i => {
+        const hay = [
+          i.title, i.finding, i.category, CATEGORY_META[i.category]?.label,
+          i.highGroupLabel, i.lowGroupLabel, i.coverage, i.confounded,
+        ].filter(Boolean).join(" ").toLowerCase()
+        return hay.includes(needle)
+      })
+    : visible
 
   // Group insights by category (preserving sort order within each group)
   const grouped: Partial<Record<Category, InsightResult[]>> = {}
-  for (const insight of visible) {
+  for (const insight of searched) {
     if (!grouped[insight.category]) grouped[insight.category] = []
     grouped[insight.category]!.push(insight)
   }
 
-  const hasAnyInsights = visible.length > 0
+  const hasAnyInsights = searched.length > 0
 
   return (
     <div className="space-y-6">
@@ -346,6 +355,30 @@ export default function InsightsPage() {
         </div>
       </div>
 
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <input
+          type="text"
+          inputMode="search"
+          autoComplete="off"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder="Search patterns — coffee, sleep, HRV…"
+          aria-label="Search patterns"
+          className="h-9 w-full rounded-xl border border-border bg-card pl-9 pr-9 text-sm outline-none focus:ring-1 focus:ring-primary/40"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label="Clear search"
+            className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+
       {/* ── Today vs your own baseline ── */}
       <DailyScoreCard />
       <BaselineAlerts />
@@ -363,6 +396,17 @@ export default function InsightsPage() {
         <Card className="border-dashed border-red-500/30">
           <CardContent className="flex flex-col items-center justify-center py-10 text-center">
             <p className="text-sm text-muted-foreground">Failed to load insights. Please try refreshing.</p>
+          </CardContent>
+        </Card>
+      ) : needle && visible.length > 0 && searched.length === 0 ? (
+        <Card className="border-dashed">
+          <CardContent className="flex flex-col items-center justify-center py-10 text-center gap-2">
+            <p className="text-sm text-muted-foreground">
+              No patterns match “{query.trim()}”.
+            </p>
+            <button type="button" onClick={() => setQuery("")} className="text-xs text-primary hover:underline">
+              Clear search
+            </button>
           </CardContent>
         </Card>
       ) : !hasAnyInsights ? (
@@ -390,20 +434,33 @@ export default function InsightsPage() {
             const categoryInsights = grouped[category]
             if (!categoryInsights || categoryInsights.length === 0) return null
             const meta = CATEGORY_META[category]
+            const open = needle ? true : !collapsed[category]
+            const Chevron = open ? ChevronDown : ChevronRight
 
             return (
               <section key={category}>
-                <CardHeader className="px-0 pb-3 pt-0">
-                  <CardTitle className={cn("text-sm font-semibold uppercase tracking-widest flex items-center gap-2 insight-cat", meta.color)}>
+                <button
+                  type="button"
+                  onClick={() => setCollapsed(c => ({ ...c, [category]: !c[category] }))}
+                  aria-expanded={open}
+                  className="mb-3 flex w-full items-center gap-2 text-left"
+                >
+                  <span className={cn("text-sm font-semibold uppercase tracking-widest flex items-center gap-2 insight-cat flex-1", meta.color)}>
                     <CategoryGlyph category={category} emoji={meta.emoji} className="h-3.5 w-3.5" emojiClassName="text-sm" />
                     {meta.label}
-                  </CardTitle>
-                </CardHeader>
-                <div className="space-y-3">
-                  {categoryInsights.map(insight => (
-                    <InsightCard key={insight.id} insight={insight} />
-                  ))}
-                </div>
+                    <span className="text-[11px] font-normal normal-case tracking-normal text-muted-foreground tabular-nums">
+                      {categoryInsights.length}
+                    </span>
+                  </span>
+                  <Chevron className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden />
+                </button>
+                {open && (
+                  <div className="space-y-3">
+                    {categoryInsights.map(insight => (
+                      <InsightCard key={insight.id} insight={insight} />
+                    ))}
+                  </div>
+                )}
               </section>
             )
           })}

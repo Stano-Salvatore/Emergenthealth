@@ -14,6 +14,7 @@ export function CraftedToday({
   source,
   goals,
   sourceLabel,
+  sleepDebtH,
   vitals,
 }: {
   greeting: string
@@ -21,6 +22,7 @@ export function CraftedToday({
   source: RingSource
   goals: { sleepH: number; steps: number }
   sourceLabel: string
+  sleepDebtH?: number | null
   vitals: React.ReactNode
 }) {
   const rings = craftedRings(source, goals)
@@ -104,6 +106,14 @@ export function CraftedToday({
               </div>
             ))}
           </div>
+          {sleepDebtH != null && (
+            <div className="mt-1.5 flex items-baseline justify-between border-t border-border px-1.5 pt-2">
+              <span className="text-[11px] text-muted-foreground">Sleep debt</span>
+              <span className="text-[13px] font-semibold tabular-nums text-foreground">
+                {Math.max(0, sleepDebtH).toFixed(1)}h
+              </span>
+            </div>
+          )}
         </div>
       )}
 

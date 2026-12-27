@@ -22,6 +22,8 @@ import { vitalText } from "@/lib/vital-format"
 import { loadCycle } from "@/lib/cycle-load"
 import { lutealNote } from "@/lib/cycle-text"
 import { CraftedVitalsTable } from "@/components/crafted/CraftedVitalsTable"
+import { overnightBandStatus } from "@/lib/overnight-status"
+import { InfoNote } from "@/components/ui/info-note"
 
 const STRAIN_TONE = {
   none: "border-emerald-500/30 bg-emerald-500/5",
@@ -91,20 +93,18 @@ export async function VitalsCard({ userId }: { userId: string }) {
     const cycle = await loadCycle(userId).catch(() => null)
     if (cycle?.settings.enabled) cycleLine = lutealNote(cycle.today, scan.strain.signs.map(s => s.metric))
   }
-  const status = flaggedCount > 0
-    ? `${flaggedCount} outside the usual band`
-    : measured.length === scan.vitals.length
-      ? "all in your usual band"
-      : `all ${measured.length} measured in your usual band`
-
-  // Strain and the band line used to disagree: "all in your usual band" sat
-  // above a strain headline built from the same night. Crafted keeps one
-  // status — the band — and only mentions strain when a reading actually left it.
-  const craftedStatus = flaggedCount > 0
-    ? status
-    : scan.strain && scan.strain.level !== "none" && flaggedCount > 0
-      ? scan.strain.headline
-      : status
+  // Five vitals at two sigma can all sit in band while sleep latency, a
+  // three-day resting-HR drift, or the strain grade built from those is off.
+  // The header follows the stricter of the two, so Overview cannot say
+  // "all in your usual band" under a night Insights has already graded.
+  const band = overnightBandStatus({
+    flaggedCount,
+    measuredCount: measured.length,
+    totalCount: scan.vitals.length,
+    strainLevel: scan.strain?.level ?? null,
+    strainHeadline: scan.strain?.headline ?? null,
+  })
+  const status = band.text
 
   return (
     <>
@@ -144,13 +144,15 @@ export async function VitalsCard({ userId }: { userId: string }) {
                 </li>
               ))}
             </ul>
-            <p className="text-[11px] text-muted-foreground mt-2">
-              Bands are your own 45-day median, not clinical ranges — a flag is something to notice, never a diagnosis.
-            </p>
+            <div className="mt-2">
+              <InfoNote label="How these bands are judged">
+                <p>Bands are your own 45-day median, not clinical ranges — a flag is something to notice, never a diagnosis. This panel watches five overnight vitals at two sigma; Insights also watches sleep timing and multi-day drifts.</p>
+              </InfoNote>
+            </div>
           </CardContent>
         </Card>
       </div>
-      <CraftedVitalsTable title={title} status={craftedStatus} vitals={scan.vitals} />
+      <CraftedVitalsTable title={title} status={status} statusTone={band.tone} vitals={scan.vitals} />
     </>
   )
 }

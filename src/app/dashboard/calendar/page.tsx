@@ -9,6 +9,7 @@ import {
 } from "date-fns"
 import { ChevronLeft, ChevronRight, RefreshCw, MapPin, X, Clock, Link as LinkIcon, Smartphone, Plus, Pencil, Trash2, Repeat as RepeatIcon, Bell, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { createDeviceEvent, isNativeApp as isNativeCalendarApp } from "@/lib/native/device-calendar"
 import { swipeAction } from "@/lib/calendar-nav"
 import { REPEAT_OPTIONS, repeatLabel, type Repeat } from "@/lib/recurrence"
@@ -1089,6 +1090,9 @@ export default function CalendarPage() {
     // matches the padding the dashboard shell actually reserves — with 100vh
     // the bottom of the grid ended up under the tab bar.
     <div className="flex flex-col h-[calc(100dvh_-_8.25rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] lg:h-[calc(100dvh_-_5.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))]">
+      <div className="crafted-only mb-3 shrink-0">
+        <CraftedHeader />
+      </div>
       {/* ── toolbar ── */}
       <div className="flex items-center justify-between mb-3 flex-shrink-0 gap-2 flex-wrap">
         <div className="flex items-center gap-2">

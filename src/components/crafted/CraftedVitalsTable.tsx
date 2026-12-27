@@ -2,14 +2,22 @@ import { vitalText } from "@/lib/vital-format"
 import { baselineTickPos } from "@/lib/crafted-rings"
 import type { Vital } from "@/lib/anomaly-scan"
 
+const STATUS_COLOR = {
+  good: "var(--crafted-good, var(--status-on))",
+  watch: "var(--status-watch)",
+  off: "var(--status-off)",
+} as const
+
 export function CraftedVitalsTable({
   title,
   status,
+  statusTone = "good",
   vitals,
   staleNote,
 }: {
   title: string
   status?: string
+  statusTone?: "good" | "watch" | "off"
   vitals: Vital[]
   staleNote?: string
 }) {
@@ -31,7 +39,7 @@ export function CraftedVitalsTable({
       <div className="flex items-baseline justify-between pb-1.5 border-b border-border">
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{title}</span>
         {status && (
-          <span className="text-[11.5px] font-semibold" style={{ color: "var(--crafted-good, var(--status-on))" }}>
+          <span className="text-[11.5px] font-semibold" style={{ color: STATUS_COLOR[statusTone] }}>
             {status}
           </span>
         )}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine, CartesianGrid, Cell,
 } from "recharts"
+import { CHART_TOOLTIP_WRAPPER } from "@/components/ui/chart-tooltip"
 
 // A chart small enough to live inside a chat bubble.
 //
@@ -86,7 +87,7 @@ function Tip({ active, payload }: TipProps) {
   if (!active || !payload?.length) return null
   const p = payload[0].payload
   return (
-    <div className="rounded-lg border border-border bg-popover px-2.5 py-1.5 text-xs shadow-lg">
+    <div className="chart-tooltip rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs shadow-md text-foreground">
       <p className="font-medium">{longDay(p.day)}</p>
       <p className="text-muted-foreground tabular-nums">
         {p.hours == null ? "No data" : hm(p.hours)}
@@ -127,11 +128,11 @@ export function ChatChart({ spec }: { spec: string }) {
       </figcaption>
       {/* Height covers the plot and the axis band, so the bubble never gets a nested scrollbar. */}
       <ResponsiveContainer width="100%" height={132}>
-        <BarChart data={data.points} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="18%">
+        <BarChart data={data.points} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="18%" accessibilityLayer={false}>
           <CartesianGrid vertical={false} stroke={grid()} />
           <XAxis dataKey="day" tickFormatter={initial} tick={tick} axisLine={false} tickLine={false} interval={0} />
           <YAxis tick={tick} axisLine={false} tickLine={false} unit="h" width={26} domain={[0, Math.ceil(max)]} allowDecimals={false} />
-          <Tooltip content={<Tip />} cursor={{ fill: "rgba(127,127,127,0.08)" }} />
+          <Tooltip content={<Tip />} wrapperStyle={CHART_TOOLTIP_WRAPPER} cursor={{ fill: "color-mix(in srgb, var(--foreground) 8%, transparent)" }} />
           <ReferenceLine y={data.goalH} stroke={primary} strokeDasharray="4 2" strokeOpacity={0.6} />
           {/* 4px rounded top, square at the baseline it grows from; capped thin. */}
           <Bar dataKey="hours" name="Sleep" radius={[4, 4, 0, 0]} maxBarSize={18}>

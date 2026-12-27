@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { format } from "date-fns"
-import { Timer, Play, Pause, RotateCcw, Check, Brain, Coffee, Zap } from "lucide-react"
+import { Timer, Play, Pause, RotateCcw, Check, Brain, Coffee, Zap, TrendingUp, PartyPopper, CheckCircle2, Pin } from "lucide-react"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 
 type Mode = "focus" | "short_break" | "long_break"
 type Phase = "idle" | "running" | "paused" | "done"
@@ -274,8 +276,9 @@ export default function FocusPage() {
 
   return (
     <div className="space-y-6 max-w-xl mx-auto">
+      <CraftedHeader />
       <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
+        <h1 className="original-only text-2xl font-bold flex items-center gap-2">
           <Timer className="h-6 w-6 text-primary" /> Focus Timer
         </h1>
         <p className="text-muted-foreground text-sm mt-0.5">Pomodoro technique · track deep work</p>
@@ -283,9 +286,9 @@ export default function FocusPage() {
 
       {/* Stats strip */}
       <div className="grid grid-cols-3 gap-3 text-center">
-        <StatCard label="Today's focus" value={`${todayFocusMin}m`} icon="🧠" />
-        <StatCard label="Sessions today" value={String(todayFocusSessions.length)} icon="🍅" />
-        <StatCard label="Week total" value={weekFocusMin >= 60 ? `${(weekFocusMin/60).toFixed(1)}h` : `${weekFocusMin}m`} icon="📈" />
+        <StatCard label="Today's focus" value={`${todayFocusMin}m`} icon="🧠" lucide={Brain} />
+        <StatCard label="Sessions today" value={String(todayFocusSessions.length)} icon="🍅" lucide={Timer} />
+        <StatCard label="Week total" value={weekFocusMin >= 60 ? `${(weekFocusMin/60).toFixed(1)}h` : `${weekFocusMin}m`} icon="📈" lucide={TrendingUp} />
       </div>
 
       {/* Auto-switch banner */}
@@ -295,7 +298,7 @@ export default function FocusPage() {
             ? "bg-green-500/10 border-green-500/30 text-green-400"
             : "bg-primary/10 border-primary/30 text-primary"
         }`}>
-          <span>{justCompletedMode === "focus" ? "🎉" : "✅"}</span>
+          <CraftedGlyph icon={justCompletedMode === "focus" ? PartyPopper : CheckCircle2} emoji={justCompletedMode === "focus" ? "🎉" : "✅"} className="h-4 w-4" />
           <span>
             {justCompletedMode === "focus"
               ? `Great work! Time for a ${isLongBreakNext ? "long break" : "short break"}.`
@@ -373,8 +376,8 @@ export default function FocusPage() {
                   {[...Array(POMODOROS_BEFORE_LONG_BREAK)].map((_, i) => {
                     const filled = i < (pomodoroCount % POMODOROS_BEFORE_LONG_BREAK) || (isLongBreakNext && i < POMODOROS_BEFORE_LONG_BREAK)
                     return (
-                      <span key={i} className={`text-sm leading-none transition-all ${filled ? "opacity-100" : "opacity-25"}`}>
-                        🍅
+                      <span key={i} className={`leading-none transition-all ${filled ? "opacity-100" : "opacity-25"}`}>
+                        <CraftedGlyph icon={Timer} emoji="🍅" className="h-3.5 w-3.5" emojiClassName="text-sm" />
                       </span>
                     )
                   })}
@@ -397,7 +400,9 @@ export default function FocusPage() {
             </div>
           )}
           {phase !== "idle" && label && (
-            <p className="text-center text-sm text-muted-foreground">📌 {label}</p>
+            <p className="text-center text-sm text-muted-foreground inline-flex items-center justify-center gap-1 w-full">
+              <CraftedGlyph icon={Pin} emoji="📌" className="h-3 w-3" /> {label}
+            </p>
           )}
 
           {/* Controls */}
@@ -459,11 +464,13 @@ export default function FocusPage() {
   )
 }
 
-function StatCard({ label, value, icon }: { label: string; value: string; icon: string }) {
+function StatCard({ label, value, icon, lucide }: { label: string; value: string; icon: string; lucide: typeof Brain }) {
   return (
     <Card>
       <CardContent className="pt-3 pb-3 text-center">
-        <p className="text-xl mb-0.5">{icon}</p>
+        <p className="text-xl mb-0.5 flex justify-center">
+          <CraftedGlyph icon={lucide} emoji={icon} className="h-5 w-5" emojiClassName="text-xl" />
+        </p>
         <p className="text-lg font-black">{value}</p>
         <p className="text-[10px] text-muted-foreground">{label}</p>
       </CardContent>

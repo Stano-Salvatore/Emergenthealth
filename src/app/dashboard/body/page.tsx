@@ -702,7 +702,7 @@ export default function BodyPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold flex items-center gap-2">
+        <h1 className="original-only text-2xl font-semibold flex items-center gap-2">
           <Ruler className="h-6 w-6 text-muted-foreground" aria-hidden />
           Body & trackers
         </h1>

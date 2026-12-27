@@ -47,6 +47,7 @@ import { ScreenTimeCard } from "@/components/dashboard/ScreenTimeCard"
 import { isFeatureEnabled } from "@/lib/features"
 import { isHomeOwner } from "@/lib/home-owner"
 import { getGoals } from "@/lib/goals"
+import { sleepDebt } from "@/lib/sleep-rhythm"
 import { MobileToday } from "@/components/dashboard/MobileToday"
 import { CraftedToday } from "@/components/crafted/CraftedToday"
 import { classifyOuraTag } from "@/lib/oura-tag-classify"
@@ -909,6 +910,10 @@ export default async function DashboardPage() {
         }}
         goals={{ sleepH: SLEEP_GOAL_H, steps: STEP_GOAL }}
         sourceLabel={wearable ? "Wearable" : "Phone"}
+        sleepDebtH={(() => {
+          const debt = sleepDebt(healthLogs.map(l => l.sleepDuration), SLEEP_GOAL_H)
+          return debt ? Math.round((debt.shortfallMin / 60) * 10) / 10 : null
+        })()}
         vitals={
           <Suspense fallback={<p className="text-sm text-muted-foreground">Checking last night against your baselines…</p>}>
             <VitalsCard userId={userId} />

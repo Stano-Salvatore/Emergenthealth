@@ -10,6 +10,7 @@ import {
   ResponsiveContainer, ComposedChart, Area, Bar, XAxis, YAxis,
   CartesianGrid, Tooltip, ReferenceLine,
 } from "recharts"
+import { ChartTooltip, CHART_TOOLTIP_WRAPPER } from "@/components/ui/chart-tooltip"
 import { cn } from "@/lib/utils"
 import { todayLocalISO } from "@/lib/local-date"
 import { useClientValue } from "@/lib/use-client-value"
@@ -75,7 +76,7 @@ function LogChart({ logs, color, type, metric }: { logs: LogEntry[]; color: stri
   const maxY = vals.length ? Math.max(...vals) + 1 : 10
   return (
     <ResponsiveContainer width="100%" height={160}>
-      <ComposedChart data={data} margin={{ top: 8, right: 4, left: -20, bottom: 0 }}>
+      <ComposedChart data={data} margin={{ top: 8, right: 4, left: -20, bottom: 0 }} accessibilityLayer={false}>
         <defs>
           <linearGradient id={`cg-${color.replace("#","")}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="5%"  stopColor={color} stopOpacity={0.3} />
@@ -87,8 +88,9 @@ function LogChart({ logs, color, type, metric }: { logs: LogEntry[]; color: stri
         <YAxis tick={{ fontSize: 10, fill: "#6b7280" }} axisLine={false} tickLine={false}
           domain={type === "boolean" ? [0, 1] : [minY, maxY]} />
         <Tooltip
+          content={<ChartTooltip />}
+          wrapperStyle={CHART_TOOLTIP_WRAPPER}
           formatter={(v) => [`${v}${metric.unit ? ` ${metric.unit}` : ""}`, metric.name]}
-          contentStyle={{ background: "#13122b", border: `1px solid ${color}40`, borderRadius: 8, fontSize: 12 }}
           labelFormatter={l => { try { return format(parseISO(l as string), "EEE d MMM") } catch { return l as string } }}
         />
         {metric.minVal != null && <ReferenceLine y={metric.minVal} stroke={color} strokeDasharray="4 2" strokeOpacity={0.4} />}
