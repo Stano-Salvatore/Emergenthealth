@@ -126,7 +126,7 @@ export async function fetchRecentTracks(
     // A failure on the first page is a real failure; on a later one, keep the
     // pages already read rather than throwing the whole sync away.
     if (!res.ok) {
-      if (page === 1) throw new Error(`Last.fm API error: ${res.status}`)
+      if (page === 1) throw new Error(`Last.fm refused the connection (${res.status})`)
       break
     }
     read = page

@@ -181,7 +181,7 @@ export default function SymptomsPage() {
     <div className="space-y-6">
       <CraftedHeader />
       <div>
-        <h1 className="text-2xl font-semibold">Symptoms</h1>
+        <h1 className="original-only text-2xl font-semibold">Symptoms</h1>
         <p className="text-muted-foreground text-sm mt-0.5">
           How you feel — so the patterns can explain it
         </p>

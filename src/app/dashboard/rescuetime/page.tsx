@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
+import { Timer } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 
 interface RescuetimeLog {
   id: string
@@ -132,7 +134,9 @@ export default function RescueTimePage() {
     return (
       <div className="p-6 max-w-3xl mx-auto">
         <div className="rounded-2xl border border-border bg-card p-10 text-center space-y-4">
-          <div className="text-5xl">⏱️</div>
+          <div className="flex justify-center leading-none">
+            <CraftedGlyph icon={Timer} emoji="⏱️" className="h-12 w-12" emojiClassName="text-5xl" />
+          </div>
           <h1 className="text-xl font-bold">Connect RescueTime</h1>
           <p className="text-sm text-muted-foreground max-w-sm mx-auto">
             Track your productivity score, focused work hours, and distraction patterns. Get your API key from{" "}
@@ -175,7 +179,9 @@ export default function RescueTimePage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold">⏱️ RescueTime</h1>
+          <h1 className="text-2xl font-bold inline-flex items-center gap-2">
+            <CraftedGlyph icon={Timer} emoji="⏱️" className="h-6 w-6" emojiClassName="text-2xl" /> RescueTime
+          </h1>
           <p className="text-muted-foreground text-sm mt-0.5">Productivity analytics — last 30 days</p>
         </div>
         <div className="flex gap-2 items-center">

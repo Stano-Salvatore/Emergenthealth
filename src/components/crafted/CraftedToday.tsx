@@ -43,7 +43,7 @@ export function CraftedToday({
           <div className="min-w-0">
             <p className="text-[11.5px] text-muted-foreground tabular-nums">
               {dateLabel}
-              <span className="mx-1.5 text-border">·</span>
+              {" · "}
               <span className="inline-flex align-middle">
                 <WeatherWidget compact />
               </span>

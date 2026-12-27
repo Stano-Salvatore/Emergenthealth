@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
+import { InfoNote } from "@/components/ui/info-note"
 import { cn } from "@/lib/utils"
 import { STATUS_HEX, moodStatus } from "@/lib/score-color"
 import { monthGrid, addMonths, type DayGlyph } from "@/lib/day-glyphs"
@@ -176,7 +177,7 @@ export default function MonthGlyphs({
         ))}
       </div>
 
-      <p className="text-[11px] text-muted-foreground mt-2.5">
+      <p className="original-only text-[11px] text-muted-foreground mt-2.5">
         {loading
           ? "Reading the month…"
           : <>
@@ -186,6 +187,20 @@ export default function MonthGlyphs({
               {" "}<span className="cal-symptom inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: "#fbbf24" }} /> marks a symptom.
             </>}
       </p>
+      <div className="crafted-only mt-2.5">
+        {loading
+          ? <p className="text-[11px] text-muted-foreground">Reading the month…</p>
+          : (
+            <InfoNote label="How to read this month">
+              <p>
+                {`${recordedCount} of ${soFar} days so far have something recorded. `}
+                Colour is that day&apos;s mood; a plain disc is a day logged without one;
+                a dashed outline is a day nothing was written down on — not a bad day.
+                {" "}<span className="cal-symptom inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ background: "#fbbf24" }} /> marks a symptom.
+              </p>
+            </InfoNote>
+          )}
+      </div>
     </div>
   )
 }

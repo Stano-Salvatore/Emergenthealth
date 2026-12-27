@@ -41,7 +41,7 @@ describe("Crafted Insights sub-tabs", () => {
     expect(timeline).toMatch(/Day timeline/)
     expect(experiments).toMatch(/FlaskConical/)
     expect(custom).toMatch(/Ruler/)
-    expect(custom).toMatch(/Custom metrics/)
+    expect(custom).toMatch(/Custom Trackers/)
     expect(baseline).toMatch(/ArrowUp/)
     expect(score).toMatch(/CraftedGlyph/)
   })

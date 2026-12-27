@@ -554,18 +554,36 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                   <div className="metrics-sleep-fill h-full rounded-full bg-primary transition-all"
                     style={{ width: `${Math.max(0, Math.min(100, rhythmNow.sri))}%` }} />
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
+                <p className="original-only text-xs text-muted-foreground leading-relaxed">
                   For every minute of the clock, how often you were in the same state — asleep or awake —
                   on two days running. 100 is the same hours every day; 0 is today telling you nothing about tomorrow.
                   {rhythmBefore != null && rhythmShift != null && Math.abs(rhythmShift) < 2 && " Level with the month before."}
                 </p>
-                <InfoNote label="How sleep regularity is measured">
-                  <p>
-                    Read off the time you were in bed, which is the window a wearable reports — lying awake at 04:00 counts
-                    as asleep here. Nights with no recording are left out rather than counted as a day spent up, so this
-                    is {rhythmNow.pairs} {rhythmNow.pairs === 1 ? "pair" : "pairs"} of days, not every pair in the month.
-                  </p>
-                </InfoNote>
+                {rhythmBefore != null && rhythmShift != null && Math.abs(rhythmShift) < 2 && (
+                  <p className="crafted-only text-xs text-muted-foreground leading-relaxed">Level with the month before.</p>
+                )}
+                <div className="original-only">
+                  <InfoNote label="How sleep regularity is measured">
+                    <p>
+                      Read off the time you were in bed, which is the window a wearable reports — lying awake at 04:00 counts
+                      as asleep here. Nights with no recording are left out rather than counted as a day spent up, so this
+                      is {rhythmNow.pairs} {rhythmNow.pairs === 1 ? "pair" : "pairs"} of days, not every pair in the month.
+                    </p>
+                  </InfoNote>
+                </div>
+                <div className="crafted-only">
+                  <InfoNote label="How sleep regularity is measured">
+                    <p>
+                      For every minute of the clock, how often you were in the same state — asleep or awake —
+                      on two days running. 100 is the same hours every day; 0 is today telling you nothing about tomorrow.
+                    </p>
+                    <p>
+                      Read off the time you were in bed, which is the window a wearable reports — lying awake at 04:00 counts
+                      as asleep here. Nights with no recording are left out rather than counted as a day spent up, so this
+                      is {rhythmNow.pairs} {rhythmNow.pairs === 1 ? "pair" : "pairs"} of days, not every pair in the month.
+                    </p>
+                  </InfoNote>
+                </div>
               </CardContent>
             </Card>
           )}

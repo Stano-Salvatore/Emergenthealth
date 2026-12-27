@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Smile } from "lucide-react"
+import { Angry, Frown, Laugh, Meh, Smile, type LucideIcon } from "lucide-react"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { format, subDays } from "date-fns"
 
 interface MoodEntry {
@@ -49,9 +50,29 @@ const MOOD_EMOJIS: Record<number, string> = {
   5: "😄",
 }
 
+const MOOD_ICONS: Record<number, LucideIcon> = {
+  1: Angry,
+  2: Frown,
+  3: Meh,
+  4: Smile,
+  5: Laugh,
+}
+
 function moodEmoji(avg: number): string {
   const rounded = Math.round(avg)
   return MOOD_EMOJIS[Math.max(1, Math.min(5, rounded))] ?? "😐"
+}
+
+export function MoodFace({ avg, className = "h-7 w-7" }: { avg: number; className?: string }) {
+  const rounded = Math.max(1, Math.min(5, Math.round(avg)))
+  return (
+    <CraftedGlyph
+      icon={MOOD_ICONS[rounded] ?? Meh}
+      emoji={moodEmoji(avg)}
+      className={className}
+      emojiClassName="text-3xl"
+    />
+  )
 }
 
 function moodLabel(avg: number): string {
@@ -186,7 +207,7 @@ export function MoodPatterns() {
         <div className="flex items-end gap-2">
           {/* Average mood summary */}
           <div className="flex flex-col items-center justify-end shrink-0 w-12 pb-5">
-            <span className="text-3xl leading-none mb-0.5">{moodEmoji(weekAvg)}</span>
+            <span className="leading-none mb-0.5 flex justify-center"><MoodFace avg={weekAvg} /></span>
             <span className={`text-sm font-semibold tabular-nums log-ink insight-ink ${MOOD_TEXT_COLORS[Math.round(weekAvg)] ?? "text-foreground"}`}>
               {weekAvg.toFixed(1)}
             </span>

@@ -129,7 +129,7 @@ export function CraftedBrief({
                   <Metric
                     label="Sleep"
                     value={today?.sleep.hours != null ? today.sleep.hours.toFixed(1) : "No data"}
-                    unit={today?.sleep.hours != null ? "hrs" : undefined}
+                    unit={today?.sleep.hours != null ? "h" : undefined}
                   />
                   <Metric
                     label="Readiness"

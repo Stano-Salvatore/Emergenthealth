@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { FlaskConical, Check, X, Plus, Trash2 } from "lucide-react"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { InfoNote } from "@/components/ui/info-note"
 import { cn } from "@/lib/utils"
 import { OUTCOMES, type ExperimentAnalysis, type PhaseDay } from "@/lib/experiments"
 
@@ -246,7 +247,6 @@ export default function ExperimentsPage() {
           <h1 className="text-2xl font-bold flex items-center gap-2 original-only">
             <FlaskConical className="h-6 w-6 text-primary shrink-0" /> Experiments
           </h1>
-          <h1 className="text-[21px] font-semibold tracking-[-0.025em] crafted-only">Experiments</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
             Patterns tell you what moves together. An experiment tells you whether changing it does anything.
           </p>
@@ -324,11 +324,21 @@ export default function ExperimentsPage() {
               </div>
             </div>
 
-            <p className="text-[11px] text-muted-foreground leading-snug">
+            <p className="original-only text-[11px] text-muted-foreground leading-snug">
               {blockDays * blocks} days total. Blocks alternate on and off — which comes first is
               randomised — and the day after each switch is dropped from the analysis so yesterday&apos;s
               dose can&apos;t contaminate today&apos;s reading.
             </p>
+            <div className="crafted-only">
+              <p className="text-[11px] text-muted-foreground leading-snug mb-1.5">{blockDays * blocks} days total.</p>
+              <InfoNote label="How experiment blocks work">
+                <p>
+                  Blocks alternate on and off — which comes first is
+                  randomised — and the day after each switch is dropped from the analysis so yesterday&apos;s
+                  dose can&apos;t contaminate today&apos;s reading.
+                </p>
+              </InfoNote>
+            </div>
 
             <div className="flex gap-2">
               <button
@@ -361,11 +371,20 @@ export default function ExperimentsPage() {
             <CraftedGlyph icon={FlaskConical} emoji="🧪" className="h-10 w-10" emojiClassName="text-5xl" />
           </div>
           <h3 className="text-base font-semibold">No experiments yet</h3>
-          <p className="mt-2 max-w-sm text-sm text-muted-foreground leading-relaxed">
+          <p className="original-only mt-2 max-w-sm text-sm text-muted-foreground leading-relaxed">
             Pick one thing you&apos;ve wondered about — magnesium, no screens after 22:00, an earlier
             last coffee — and run it on and off for a few weeks. The app handles the schedule and the
             statistics; you just answer &quot;did you do it?&quot; each day.
           </p>
+          <div className="crafted-only mt-2">
+            <InfoNote label="How to start an experiment">
+              <p>
+                Pick one thing you&apos;ve wondered about — magnesium, no screens after 22:00, an earlier
+                last coffee — and run it on and off for a few weeks. The app handles the schedule and the
+                statistics; you just answer &quot;did you do it?&quot; each day.
+              </p>
+            </InfoNote>
+          </div>
         </div>
       )}
 

@@ -192,7 +192,7 @@ export function BriefView({ name }: { name: string }) {
                     <p className="text-xs text-muted-foreground mb-0.5 flex items-center gap-1"><Moon className="h-3 w-3" /> Sleep</p>
                     {today?.sleep.hours != null ? (
                       <p className="text-2xl font-bold tabular-nums font-display text-sleep">
-                        {today.sleep.hours.toFixed(1)}<span className="text-sm font-normal text-muted-foreground ml-1">hrs</span>
+                        {today.sleep.hours.toFixed(1)}<span className="text-sm font-normal text-muted-foreground ml-1">h</span>
                       </p>
                     ) : <p className="text-sm text-muted-foreground">No data</p>}
                   </div>

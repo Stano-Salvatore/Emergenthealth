@@ -8,7 +8,7 @@ import { format } from "date-fns"
 import { addDaysISO, localDateStr, zonedDayRange } from "@/lib/local-date"
 import { getUserTimezone } from "@/lib/user-timezone"
 import { WeekReviewAI } from "@/components/dashboard/WeekReviewAI"
-import { MoodPatterns } from "@/components/dashboard/MoodPatterns"
+import { MoodPatterns, MoodFace } from "@/components/dashboard/MoodPatterns"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import {
@@ -196,13 +196,9 @@ export default async function WeekPage() {
   // Mood
   const moodByDay = new Map(moodSeries.map(m => [m.day, m.mood]))
   const moodAvg = moodSeries.length ? moodSeries.reduce((s, m) => s + m.mood, 0) / moodSeries.length : null
-  const moodEmoji = (m: number | null) => {
+  const moodFace = (m: number | null) => {
     if (!m) return "—"
-    if (m >= 4.5) return "😄"
-    if (m >= 3.5) return "🙂"
-    if (m >= 2.5) return "😐"
-    if (m >= 1.5) return "😕"
-    return "😴"
+    return <MoodFace avg={m} className="h-7 w-7 mx-auto" />
   }
 
   // Labelled from noon UTC of each date so the local `format` cannot slide a day.
@@ -316,7 +312,7 @@ export default async function WeekPage() {
                       <td className="text-right py-2 text-muted-foreground tabular-nums log-ink whitespace-nowrap">
                         {l.restingHR != null ? `${l.restingHR}` : "—"}
                       </td>
-                      <td className="text-right py-2">{mood ? moodEmoji(mood) : "—"}</td>
+                      <td className="text-right py-2">{mood ? moodFace(mood) : "—"}</td>
                     </tr>
                   )
                 })}
@@ -453,7 +449,7 @@ export default async function WeekPage() {
           <CardContent>
             <div className="flex items-center gap-4 flex-wrap">
               <div className="text-center">
-                <p className="text-3xl">{moodEmoji(moodAvg)}</p>
+                <p className="flex justify-center leading-none">{moodFace(moodAvg)}</p>
                 <p className="text-sm font-semibold tabular-nums log-ink">{moodAvg?.toFixed(1)}<span className="text-xs text-muted-foreground">/5</span></p>
                 <p className="text-[10px] text-muted-foreground">avg mood</p>
               </div>

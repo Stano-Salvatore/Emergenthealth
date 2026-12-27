@@ -240,10 +240,16 @@ export function WeightGoalCard() {
   )
 }
 
-function dayTick(iso: string): string {
+function dayTick(iso: string, withYear = false): string {
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number)
   if (!y || !m || !d) return iso
-  return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+  return new Date(y, m - 1, d).toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}),
+  })
+}
+
+function yearOf(iso: string): number {
+  return Number(iso.slice(0, 4)) || 0
 }
 
 function dayMsOf(iso: string): number {
@@ -270,6 +276,7 @@ function TrendChart({ series, targetKg, projectedKg }: { series: WeightTrendPoin
 
   const trendPath = series.map((p, i) => `${i ? "L" : "M"}${x(dayMsOf(p.date)).toFixed(1)},${y(p.trendKg).toFixed(1)}`).join(" ")
   const last = series[series.length - 1]
+  const crossesYear = yearOf(series[0].date) !== yearOf(last.date)
 
   return (
     <div>
@@ -289,8 +296,8 @@ function TrendChart({ series, targetKg, projectedKg }: { series: WeightTrendPoin
         )}
       </svg>
       <div className="flex justify-between text-[10px] text-muted-foreground/70">
-        <span>{dayTick(series[0].date)}</span>
-        <span>{dayTick(series[series.length - 1].date)}{projectedKg != null ? " → +4 wk" : ""}</span>
+        <span>{dayTick(series[0].date, crossesYear)}</span>
+        <span>{dayTick(last.date, crossesYear)}{projectedKg != null ? " → +4 wk" : ""}</span>
       </div>
       <p className="text-[10px] text-muted-foreground/60 mt-1">
         dots: readings · line: 7-day trend{projectedKg != null ? " · dashed: 4 weeks at this pace" : ""}{targetKg != null ? " · dotted: target" : ""}

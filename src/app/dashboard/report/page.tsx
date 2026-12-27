@@ -142,7 +142,7 @@ export default function ReportPage() {
       {/* ── Controls (never printed) ── */}
       <div className="print-hide">
         <div className="flex items-start justify-between gap-3 flex-wrap mb-1">
-          <h1 className="text-2xl font-semibold flex items-center gap-2">
+          <h1 className="original-only text-2xl font-semibold flex items-center gap-2">
             <FileText className="h-6 w-6 text-muted-foreground shrink-0" /> Health report
           </h1>
           <div className="flex items-center gap-2">

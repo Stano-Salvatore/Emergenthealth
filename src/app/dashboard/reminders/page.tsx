@@ -9,6 +9,8 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog"
 import { Bell, Plus, Check, Trash2, AlertCircle, Clock, Tag, X, Pencil, Repeat as RepeatIcon, AlarmClockOff } from "lucide-react"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { resyncNotifications } from "@/lib/native/notifications"
 import { REPEAT_OPTIONS, repeatLabel, type Repeat } from "@/lib/recurrence"
 
@@ -276,7 +278,11 @@ export default function RemindersPage() {
             <Clock className="h-3 w-3" />
             {formatDueDate(r.dueDate)}
             {isOverdue(r.dueDate) && !r.isCompleted && " · Overdue"}
-            {r.reminderTime && <span className="ml-1">🔔 {r.reminderTime}</span>}
+            {r.reminderTime && (
+              <span className="ml-1 inline-flex items-center gap-1">
+                <CraftedGlyph icon={Bell} emoji="🔔" className="h-3 w-3" /> {r.reminderTime}
+              </span>
+            )}
             {r.repeat && (
               <span className="ml-1 inline-flex items-center gap-1 text-muted-foreground/80" title={r.repeatUntil ? `until ${r.repeatUntil.slice(0, 10)}` : undefined}>
                 <RepeatIcon className="h-3 w-3" /> {repeatLabel(r.repeat, r.dueDate.slice(0, 10))}
@@ -347,9 +353,10 @@ export default function RemindersPage() {
 
   return (
     <div className="space-y-6">
+      <CraftedHeader />
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold">Reminders</h1>
+          <h1 className="original-only text-2xl font-bold">Reminders</h1>
           <p className="text-muted-foreground text-sm mt-0.5">
             {overdue.length > 0 ? `${overdue.length} overdue` : `${active.length} pending`}
           </p>
