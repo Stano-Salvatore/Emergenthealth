@@ -86,4 +86,28 @@ describe("Daily summary digests", () => {
       "Calendar Summary You have no meetings. RescueTime Summary: 2h productive",
     )
   })
+
+  it("shortens every Calendar Summary, including a 50m one that still has a calendar emoji", () => {
+    const titled = { title: "🗓️ Calendar Summary You have 50m of meetings" }
+    expect(isDailySummaryTitle(titled.title)).toBe(true)
+    expect(isDailySummaryTitle("RescueTime&nbsp;Summary You have 50m")).toBe(true)
+    expect(isDailySummaryTitle("Calendar<br>Summary You have 50m")).toBe(true)
+    expect(readableEventTitle(titled)).toBe("Daily summary")
+    expect(displayEventTitle(titled, true)).toBe("Daily summary")
+    expect(detailEventTitle(titled, true)).toBe("Calendar Summary You have 50m of meetings")
+    expect(displayEventTitle(titled, false)).toBe("🗓️ Calendar Summary You have 50m of meetings")
+    expect(eventGlyphName(undefined, titled.title)).toBe("Calendar")
+  })
+
+  it("shortens a digest stored in the notes when the title is only a clock", () => {
+    const event = {
+      title: "📅 0:50",
+      description: "🗓️ Calendar Summary You have 50m of meetings today. Bring notes.",
+    }
+    expect(isDailySummaryTitle(event.title)).toBe(false)
+    expect(readableEventTitle(event)).toBe("Daily summary")
+    expect(displayEventTitle(event, true)).toBe("Daily summary")
+    expect(detailEventTitle(event, true)).toBe("Calendar Summary You have 50m of meetings today.")
+    expect(eventGlyphName(undefined, event.title, event.description)).toBe("Calendar")
+  })
 })

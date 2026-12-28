@@ -8,7 +8,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { eventVisual } from "@/lib/calendar-colors"
-import { cleanEventDescription, cleanEventText, detailEventTitle, isDailySummaryTitle } from "@/lib/calendar-event-label"
+import { cleanEventDescription, cleanEventText, detailEventTitle, isDailySummaryEvent } from "@/lib/calendar-event-label"
 import { parseEventDate, type CalendarEvent } from "@/lib/calendar-event-model"
 import { repeatLabel } from "@/lib/recurrence"
 import { useIsCrafted } from "@/lib/ui-style"
@@ -27,7 +27,7 @@ export function EventDetail({ event, onClose, onEdit, onDelete, onChanged }: {
   const isAppEvent = event.source === "app" && event.kind === "event" && !!event.eventId
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
-  const summary = isDailySummaryTitle(event.title)
+  const summary = isDailySummaryEvent(event)
   const description = cleanEventDescription(event.description)
   const location = cleanEventText(event.location)
 

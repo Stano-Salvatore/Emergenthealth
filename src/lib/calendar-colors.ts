@@ -47,11 +47,36 @@ export function eventAccentHex(event: CalendarEvent, crafted: boolean): string {
   return normHex(event.color) ?? (crafted ? craftedColorFor(event.title) : "")
 }
 
+/** Ink that stays readable on a solid calendar colour (yellow stays dark, navy stays light). */
+export function contrastInk(hex: string): string {
+  const raw = hex.replace("#", "")
+  if (!/^[0-9a-fA-F]{6}$/.test(raw)) return "var(--foreground)"
+  const n = parseInt(raw, 16)
+  const r = (n >> 16) & 255
+  const g = (n >> 8) & 255
+  const b = n & 255
+  const y = (r * 299 + g * 587 + b * 114) / 1000
+  return y > 170 ? "#1E1A17" : "#FAF3EA"
+}
+
 export function eventVisual(
   event: CalendarEvent,
-  variant: "chip" | "block" | "accent" | "dot",
+  variant: "chip" | "block" | "accent" | "dot" | "pill" | "bar",
   crafted: boolean,
 ): { className?: string; style?: CSSProperties } {
+  if (variant === "pill" || variant === "bar") {
+    const tone = eventAccentHex(event, true) || craftedColorFor(event.title)
+    if (variant === "pill") {
+      return {
+        style: {
+          backgroundColor: `color-mix(in srgb, ${tone} 26%, var(--card))`,
+          color: "var(--foreground)",
+        },
+      }
+    }
+    return { style: { backgroundColor: tone, color: contrastInk(tone) } }
+  }
+
   const hex = normHex(event.color)
   if (!crafted) {
     if (!hex) {

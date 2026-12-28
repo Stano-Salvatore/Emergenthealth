@@ -12,6 +12,6 @@ const EVENT_GLYPH: Record<ReturnType<typeof eventGlyphName>, LucideIcon> = {
 }
 
 export function EventGlyph({ event, className }: { event: CalendarEvent; className?: string }) {
-  const Icon = EVENT_GLYPH[eventGlyphName(event.kind, event.title)]
+  const Icon = EVENT_GLYPH[eventGlyphName(event.kind, event.title, event.description)]
   return <Icon className={className ?? "h-3 w-3 shrink-0 opacity-90"} aria-hidden />
 }
