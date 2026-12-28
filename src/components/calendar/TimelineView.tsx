@@ -76,7 +76,7 @@ export function TimelineView({
   }, [events, weekStart.getTime(), dayCount, maxCols])
 
   return (
-    <div className="flex-1 overflow-hidden rounded-xl border bg-card flex flex-col min-h-[28rem]">
+    <div className={`flex-1 overflow-hidden rounded-xl border bg-card flex flex-col min-h-[28rem] ${crafted ? "border-border" : ""}`}>
       <div className="flex flex-shrink-0 border-b bg-card">
         <div className="w-12 shrink-0 border-r" />
         {days.map((day, i) => {

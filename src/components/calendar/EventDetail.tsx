@@ -43,7 +43,7 @@ export function EventDetail({ event, onClose, onEdit, onDelete, onChanged }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center px-4 pt-4 pb-[max(1.75rem,calc(env(safe-area-inset-bottom)+1.25rem))] sm:p-4" onClick={onClose}>
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
       <div
         className="relative w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-2xl border bg-card shadow-2xl shadow-black/40 p-5 space-y-3"

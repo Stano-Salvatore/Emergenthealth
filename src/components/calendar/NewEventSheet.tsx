@@ -113,7 +113,7 @@ export function NewEventSheet({ day, startHour, initial, canUseDevice, onClose, 
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4" onClick={onClose}>
       <div
         className="w-full sm:max-w-sm max-h-[92dvh] overflow-y-auto bg-background border border-border rounded-t-2xl sm:rounded-2xl p-4 space-y-3"
-        style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
+        style={{ paddingBottom: "max(1.75rem, calc(env(safe-area-inset-bottom) + 1.25rem))" }}
         onClick={e => e.stopPropagation()}
       >
         <p className="text-sm font-medium">{editing ? (initial?.repeat ? "Edit series" : "Edit event") : "New event"}</p>
