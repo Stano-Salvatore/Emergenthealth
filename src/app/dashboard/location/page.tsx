@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation"
 import { format, parseISO, subDays, addDays, formatDistanceToNow } from "date-fns"
 import { ChevronLeft, ChevronRight, MapPin, Clock, Zap, Navigation, RefreshCw, Trash2, Plus, Search, Settings2, X } from "lucide-react"
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { trackToSvgPath } from "@/lib/gpx"
@@ -690,7 +691,7 @@ function StatCard({ icon, label, value, sub }: { icon: React.ReactNode; label: s
         {icon}
         <span className="text-xs font-medium">{label}</span>
       </div>
-      <p className="text-2xl font-bold tabular-nums">{value}</p>
+      <p className="text-2xl font-bold tabular-nums log-ink">{value}</p>
       {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
     </div>
   )
@@ -758,9 +759,14 @@ export default function LocationPage() {
 
   return (
     <div className="space-y-5">
+      <CraftedHeader />
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Location</h1>
+          <h1 className="original-only text-2xl font-bold">Location</h1>
+          <h1 className="crafted-only flex items-center gap-2 text-[21px] font-semibold tracking-[-0.025em]">
+            <MapPin className="h-5 w-5 text-muted-foreground" aria-hidden />
+            Location
+          </h1>
           <p className="text-muted-foreground text-sm mt-0.5">Route trace · places · health correlations</p>
         </div>
         {(

@@ -983,9 +983,13 @@ export default function ChatPage() {
           <Send className="h-4 w-4" />
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground text-center mt-2">
-        {listening ? "Listening… speak now" : "Enter to send · Shift+Enter for new line · mic for voice"}
-      </p>
+      {listening ? (
+        <p className="text-xs text-muted-foreground text-center mt-2">Listening… speak now</p>
+      ) : (
+        <p className="hidden sm:block text-xs text-muted-foreground text-center mt-2">
+          Enter to send · Shift+Enter for new line · mic for voice
+        </p>
+      )}
 
     </div>
   )

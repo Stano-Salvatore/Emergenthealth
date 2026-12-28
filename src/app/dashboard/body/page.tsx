@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -557,6 +557,14 @@ export default function BodyPage() {
   const [savingHeight, setSavingHeight] = useState(false)
   const [weightRange, setWeightRange] = useState(90)
   const [tapeReload, setTapeReload] = useState(0)
+  const weightInputRef = useRef<HTMLInputElement>(null)
+
+  function focusWeighIn() {
+    const input = weightInputRef.current
+    if (!input) return
+    input.scrollIntoView({ behavior: "smooth", block: "center" })
+    input.focus()
+  }
 
   const _td = new Date()
   const today = [_td.getFullYear(), String(_td.getMonth()+1).padStart(2,"0"), String(_td.getDate()).padStart(2,"0")].join("-")
@@ -775,9 +783,20 @@ export default function BodyPage() {
               <Card key={key}>
                 <CardContent className="pt-3 pb-3">
                   <p className="text-xs text-muted-foreground mb-1">{label}</p>
-                  <p className="text-lg font-semibold tabular-nums text-foreground">
-                    {latest.toFixed(1)}{unit}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-lg font-semibold tabular-nums text-foreground">
+                      {latest.toFixed(1)}{unit}
+                    </p>
+                    {key === "weightKg" && (
+                      <button
+                        type="button"
+                        onClick={focusWeighIn}
+                        className="shrink-0 rounded-md border border-border bg-card px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+                      >
+                        Log weigh-in
+                      </button>
+                    )}
+                  </div>
                   {isBmi && bmiInfo && (
                     <p className={cn("inline-flex items-center gap-1.5 text-xs font-medium", bmiInfo.tone)}>
                       <span className={cn("inline-block w-2 h-2 rounded-full", bmiInfo.dot)} />
@@ -814,8 +833,8 @@ export default function BodyPage() {
                 <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} className={inputCls} />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Weight (kg)</Label>
-                <Input type="number" step="0.1" placeholder="e.g. 75.4" value={form.weightKg} onChange={e => setForm(f => ({ ...f, weightKg: e.target.value }))} className={inputCls} />
+                <Label className="text-xs" htmlFor="weight-kg">Weight (kg)</Label>
+                <Input id="weight-kg" ref={weightInputRef} type="number" step="0.1" placeholder="e.g. 75.4" value={form.weightKg} onChange={e => setForm(f => ({ ...f, weightKg: e.target.value }))} className={inputCls} />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Waist (cm)</Label>

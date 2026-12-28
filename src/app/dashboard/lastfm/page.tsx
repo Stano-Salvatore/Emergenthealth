@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { RefreshCw, Trash2, Music, AlertCircle, Radio, History, Moon } from "lucide-react"
 import { YtMusicImport } from "@/components/lastfm/YtMusicImport"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 
 interface LastfmLogRow {
   id: string
@@ -294,11 +295,16 @@ function Dashboard({
 
   return (
     <div className="space-y-5 max-w-3xl">
+      <CraftedHeader />
       {/* Header */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
+          <h1 className="original-only text-2xl font-bold flex items-center gap-2">
             <Radio className="h-6 w-6 text-rose-400" />
+            Last.fm
+          </h1>
+          <h1 className="crafted-only flex items-center gap-2 text-[21px] font-semibold tracking-[-0.025em]">
+            <Radio className="h-5 w-5 text-muted-foreground" aria-hidden />
             Last.fm
           </h1>
           {data.username && (
@@ -376,7 +382,7 @@ function Dashboard({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Card>
               <CardContent className="pt-4 pb-3 text-center">
-                <p className="text-2xl font-black text-rose-400">{totalTracks.toLocaleString()}</p>
+                <p className="text-2xl font-black text-rose-400 log-ink tabular-nums">{totalTracks.toLocaleString()}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">Tracks (30 days)</p>
                 {lateKnown.length > 0 && (
                   <p className="text-[11px] text-indigo-400 mt-1 flex items-center justify-center gap-1">
@@ -388,19 +394,19 @@ function Dashboard({
             </Card>
             <Card>
               <CardContent className="pt-4 pb-3 text-center">
-                <p className="text-2xl font-black text-primary">~{fmtHours(totalMins)}</p>
+                <p className="text-2xl font-black text-primary log-ink tabular-nums">~{fmtHours(totalMins)}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">Listening time (est.)</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="pt-4 pb-3 text-center">
-                <p className="text-2xl font-black text-sky-400">{avgPerDay}</p>
+                <p className="text-2xl font-black text-sky-400 log-ink tabular-nums">{avgPerDay}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">Avg tracks / day</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="pt-4 pb-3 text-center">
-                <p className="text-base font-black text-emerald-400 truncate" title={topArtist}>{topArtist}</p>
+                <p className="text-base font-black text-emerald-400 truncate log-ink" title={topArtist}>{topArtist}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">Top artist</p>
               </CardContent>
             </Card>
@@ -480,7 +486,7 @@ function Dashboard({
                       <td className="py-2.5 pr-4 text-muted-foreground text-xs whitespace-nowrap">
                         {fmtDate(row.date)}
                       </td>
-                      <td className="py-2.5 pr-4 text-right font-semibold text-rose-400">
+                      <td className="py-2.5 pr-4 text-right font-semibold text-rose-400 log-ink tabular-nums">
                         {row.tracksPlayed}
                       </td>
                       <td className="py-2.5 pr-4 text-right text-xs text-muted-foreground whitespace-nowrap">
@@ -534,6 +540,7 @@ export default function LastfmPage() {
   if (loading) {
     return (
       <div className="space-y-4 max-w-3xl">
+        <CraftedHeader />
         <div className="flex items-center gap-3">
           <div className="h-7 w-7 rounded-lg bg-secondary animate-pulse" />
           <div className="h-7 w-32 rounded-lg bg-secondary animate-pulse" />
@@ -551,6 +558,8 @@ export default function LastfmPage() {
 
   if (error) {
     return (
+      <div className="space-y-4 max-w-3xl">
+      <CraftedHeader />
       <div className="flex items-start gap-2 text-sm text-red-400 bg-red-500/10 px-4 py-3 rounded-xl border border-red-500/20 max-w-md">
         <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
         <div>
@@ -561,6 +570,7 @@ export default function LastfmPage() {
           </button>
         </div>
       </div>
+      </div>
     )
   }
 
@@ -568,7 +578,22 @@ export default function LastfmPage() {
 
   return (
     <div className="space-y-5 max-w-3xl">
-      {!data.hasKey ? <ConnectForm onSaved={load} /> : <Dashboard data={data} onRefresh={load} />}
+      {!data.hasKey ? (
+        <>
+          <CraftedHeader />
+          <div>
+            <h1 className="original-only text-2xl font-bold flex items-center gap-2">
+              <Radio className="h-6 w-6 text-rose-400" />
+              Last.fm
+            </h1>
+            <h1 className="crafted-only flex items-center gap-2 text-[21px] font-semibold tracking-[-0.025em]">
+              <Radio className="h-5 w-5 text-muted-foreground" aria-hidden />
+              Last.fm
+            </h1>
+          </div>
+          <ConnectForm onSaved={load} />
+        </>
+      ) : <Dashboard data={data} onRefresh={load} />}
       <YtMusicImport onImported={load} />
     </div>
   )

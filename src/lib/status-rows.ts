@@ -72,3 +72,69 @@ export function freshnessTone(day: string | null, today: string, warnAfterDays: 
   if (!day) return "off"
   return daysBetween(day, today) > warnAfterDays ? "warn" : "ok"
 }
+
+/** Settings hash for a status row, so At a glance can jump to the card that owns it. */
+const SETTINGS_ANCHOR: Record<string, string> = {
+  oura: "oura",
+  lastfm: "lastfm",
+  rescuetime: "rescuetime",
+  "health-connect": "health-connect",
+  "device-calendar": "device-calendar",
+  strava: "strava",
+  github: "github",
+  screentime: "screentime",
+  weather: "weather",
+  location: "location-weather",
+  fcm: "notifications",
+  webpush: "notifications",
+  local: "notifications",
+  delivery: "notifications",
+  telegram: "telegram",
+  email: "goals",
+  widget: "widget",
+  emergy: "emergy-phone",
+  said: "emergy-phone",
+  meds: "goals",
+  "d-notif": "notifications",
+  "d-head": "bubble",
+  "d-batt": "bubble",
+  "d-loc": "background-location",
+  "d-loc-upload": "background-location",
+  "d-loc-bg": "background-location",
+  "d-voice": "voice",
+  "d-motion": "motion",
+}
+
+export function settingsAnchorFor(id: string): string | null {
+  const anchor = SETTINGS_ANCHOR[id]
+  return anchor ? `#${anchor}` : null
+}
+
+/** Which Settings section owns a hash, including cards nested inside it. */
+const HASH_SECTION: Record<string, string> = {
+  oura: "data-connections",
+  lastfm: "data-connections",
+  rescuetime: "data-connections",
+  "health-connect": "data-connections",
+  "device-calendar": "data-connections",
+  strava: "data-connections",
+  github: "data-connections",
+  telegram: "data-connections",
+  screentime: "emergy-phone",
+  bubble: "emergy-phone",
+  voice: "emergy-phone",
+  "background-location": "emergy-phone",
+  motion: "emergy-phone",
+  widget: "emergy-phone",
+  weather: "location-weather",
+}
+
+export function settingsSectionForHash(hash: string): string | null {
+  if (!hash) return null
+  return HASH_SECTION[hash] ?? hash
+}
+
+/** Rows worth a look: amber, red, or a source that went quiet. */
+export function statusNeedsLook(row: Pick<StatusRow, "tone" | "value">): boolean {
+  return row.tone === "warn" || row.tone === "bad" || (row.tone === "off" && row.value.startsWith("went quiet"))
+}

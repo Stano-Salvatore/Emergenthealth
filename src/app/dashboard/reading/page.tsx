@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { BookOpen, BookMarked, Plus, Star, Trash2, Check, ChevronDown, ChevronUp } from "lucide-react"
 import { EmptyState } from "@/components/ui/EmptyState"
+import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 
 interface Book {
   id: string
@@ -271,11 +272,15 @@ export default function ReadingPage() {
 
   return (
     <div className="space-y-6 max-w-2xl">
+      <CraftedHeader />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
+          <h1 className="original-only text-2xl font-bold flex items-center gap-2">
             <BookOpen className="h-6 w-6 text-primary" /> Reading
+          </h1>
+          <h1 className="crafted-only flex items-center gap-2 text-[21px] font-semibold tracking-[-0.025em]">
+            <BookOpen className="h-5 w-5 text-muted-foreground" aria-hidden /> Reading
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">Track your library</p>
         </div>
@@ -287,19 +292,19 @@ export default function ReadingPage() {
         <div className="grid grid-cols-3 gap-3">
           <Card>
             <CardContent className="pt-4 pb-3 text-center">
-              <p className="text-2xl font-black text-blue-400">{reading.length}</p>
+              <p className="text-2xl font-black text-blue-400 log-ink tabular-nums">{reading.length}</p>
               <p className="text-xs text-muted-foreground mt-0.5">Reading now</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-4 pb-3 text-center">
-              <p className="text-2xl font-black text-green-400">{done.length}</p>
+              <p className="text-2xl font-black text-green-400 log-ink tabular-nums">{done.length}</p>
               <p className="text-xs text-muted-foreground mt-0.5">Finished</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="pt-4 pb-3 text-center">
-              <p className="text-2xl font-black text-yellow-400">{avgRating ? avgRating.toFixed(1) : "—"}</p>
+              <p className="text-2xl font-black text-yellow-400 log-ink tabular-nums">{avgRating ? avgRating.toFixed(1) : "—"}</p>
               <p className="text-xs text-muted-foreground mt-0.5">Avg rating</p>
             </CardContent>
           </Card>
