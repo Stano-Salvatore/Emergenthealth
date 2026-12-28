@@ -3,17 +3,56 @@
 // calendars store a duration or a start time as the title with a calendar
 // emoji in the middle (`13:06 📅 0:50`). Crafted strips those glyphs and
 // draws a Lucide icon; Original keeps the stored title.
+//
+// Phone calendars and RescueTime also leak HTML (`&nbsp;`, `&amp;`) into
+// titles, and RescueTime writes a long "Calendar Summary … RescueTime
+// Summary …" digest. Decode and collapse before anything is shown; Crafted
+// chips shorten the digest to "Daily summary" while the detail panel keeps
+// the full decoded text.
 
 const EMOJI_RE = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu
 
 const META_ONLY = /^[\d:.\s·–—-]+$/
 
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: "\u00a0",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: "\"",
+  apos: "'",
+}
+
+/** Decode named and numeric HTML entities without touching the DOM. */
+export function decodeHtmlEntities(input: string): string {
+  if (!input || input.indexOf("&") === -1) return input
+  return input.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z][a-zA-Z0-9]+);/g, (full, body: string) => {
+    if (body[0] === "#") {
+      const hex = body[1] === "x" || body[1] === "X"
+      const code = parseInt(hex ? body.slice(2) : body.slice(1), hex ? 16 : 10)
+      if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return full
+      try {
+        return String.fromCodePoint(code)
+      } catch {
+        return full
+      }
+    }
+    return NAMED_ENTITIES[body.toLowerCase()] ?? full
+  })
+}
+
+/** Decode entities, turn leftover nbsp into spaces, and collapse whitespace. */
+export function cleanEventText(input: string | null | undefined): string {
+  if (!input) return ""
+  return decodeHtmlEntities(input).replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim()
+}
+
 export function stripEventEmoji(title: string): string {
-  return title.replace(EMOJI_RE, " ").replace(/\s+/g, " ").trim()
+  return cleanEventText(title).replace(EMOJI_RE, " ").replace(/\s+/g, " ").trim()
 }
 
 export function leadingEventEmoji(title: string): string | null {
-  const m = title.trim().match(/^\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/u)
+  const m = cleanEventText(title).match(/^\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/u)
   return m ? m[0] : null
 }
 
@@ -21,6 +60,12 @@ export function leadingEventEmoji(title: string): string | null {
 export function titleLooksLikeMeta(title: string): boolean {
   const stripped = stripEventEmoji(title)
   return stripped.length === 0 || META_ONLY.test(stripped)
+}
+
+/** RescueTime / phone-calendar digest rows, after entities are decoded. */
+export function isDailySummaryTitle(title: string): boolean {
+  const t = cleanEventText(title).toLowerCase()
+  return t.includes("calendar summary") || t.includes("rescuetime summary")
 }
 
 /**
@@ -34,11 +79,39 @@ export function readableEventTitle(event: {
   location?: string | null
 }): string {
   const stripped = stripEventEmoji(event.title)
-  if (!titleLooksLikeMeta(event.title)) return stripped || event.title.trim() || "(No title)"
-  const desc = event.description?.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().split(/(?<=\.)\s|\n/)[0]
+  if (!titleLooksLikeMeta(event.title)) return stripped || cleanEventText(event.title) || "(No title)"
+  const desc = cleanEventText(event.description?.replace(/<[^>]+>/g, " ")).split(/(?<=\.)\s|\n/)[0]
   if (desc) return desc
-  if (event.location?.trim()) return event.location.trim()
-  return stripped || event.title.trim() || "(No title)"
+  const location = cleanEventText(event.location)
+  if (location) return location
+  return stripped || cleanEventText(event.title) || "(No title)"
+}
+
+/**
+ * Chip / list label. Crafted shortens RescueTime digests to "Daily summary";
+ * Original keeps the decoded stored title.
+ */
+export function displayEventTitle(
+  event: { title: string; description?: string | null; location?: string | null },
+  crafted: boolean,
+): string {
+  if (crafted && isDailySummaryTitle(event.title)) return "Daily summary"
+  if (!crafted) return cleanEventText(event.title) || event.title.trim() || "(No title)"
+  return readableEventTitle(event)
+}
+
+/** Full title for the detail panel — never shortened. */
+export function detailEventTitle(
+  event: { title: string; description?: string | null; location?: string | null },
+  crafted: boolean,
+): string {
+  if (!crafted) return cleanEventText(event.title) || event.title.trim() || "(No title)"
+  return readableEventTitle(event)
+}
+
+export function cleanEventDescription(description: string | null | undefined): string {
+  if (!description) return ""
+  return cleanEventText(description.replace(/<[^>]+>/g, " "))
 }
 
 export type EventGlyphKind =
@@ -54,6 +127,7 @@ export function eventGlyphName(kind: EventGlyphKind, title: string): "MapPin" | 
   if (kind === "workout") return "Dumbbell"
   if (kind === "focus") return "Timer"
   if (kind === "moment") return "Sparkles"
+  if (isDailySummaryTitle(title)) return "Calendar"
   const emoji = leadingEventEmoji(title)
   if (emoji === "📍" || emoji === "🏠" || emoji === "🏢") return "MapPin"
   if (emoji === "🔔") return "Bell"

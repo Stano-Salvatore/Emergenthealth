@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest"
-import { swipeAction, initialAnchorDate, anchorAfterViewChange } from "@/lib/calendar-nav"
+import {
+  swipeAction, initialAnchorDate, anchorAfterViewChange,
+  timelineScrollHour, timelineScrollTop, selectedDayForMonth,
+} from "@/lib/calendar-nav"
 
 describe("swipeAction", () => {
   it("pages forward on a decisive left swipe", () => {
@@ -59,5 +62,46 @@ describe("3-day calendar anchor", () => {
     const friday = new Date(2026, 11, 25)
     const next = anchorAfterViewChange("3day", friday, sunday)
     expect(next.getDate()).toBe(25)
+  })
+})
+
+describe("timeline scroll and month selection", () => {
+  it("opens today one hour before now so the current-time line has context", () => {
+    const now = new Date(2026, 11, 27, 16, 20, 0)
+    expect(timelineScrollHour(now, true)).toBe(15)
+    expect(timelineScrollTop(now, true, 56)).toBe(15 * 56)
+  })
+
+  it("does not scroll above midnight", () => {
+    expect(timelineScrollHour(new Date(2026, 11, 27, 0, 10, 0), true)).toBe(0)
+  })
+
+  it("opens a non-today window at 07:00", () => {
+    const now = new Date(2026, 11, 27, 16, 20, 0)
+    expect(timelineScrollHour(now, false)).toBe(7)
+  })
+
+  it("keeps the selected day when paging within the same month", () => {
+    const month = new Date(2026, 11, 1)
+    const selected = new Date(2026, 11, 27)
+    const today = new Date(2026, 11, 28)
+    expect(selectedDayForMonth(month, selected, today).getDate()).toBe(27)
+  })
+
+  it("lands on today when paging back to the current month", () => {
+    const month = new Date(2026, 11, 1)
+    const selected = new Date(2026, 10, 12)
+    const today = new Date(2026, 11, 28)
+    expect(selectedDayForMonth(month, selected, today).getDate()).toBe(28)
+  })
+
+  it("lands on the 1st when paging to a month that is not today", () => {
+    const month = new Date(2027, 0, 1)
+    const selected = new Date(2026, 11, 27)
+    const today = new Date(2026, 11, 28)
+    const next = selectedDayForMonth(month, selected, today)
+    expect(next.getFullYear()).toBe(2027)
+    expect(next.getMonth()).toBe(0)
+    expect(next.getDate()).toBe(1)
   })
 })

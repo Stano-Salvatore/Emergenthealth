@@ -84,3 +84,30 @@ export function anchorAfterViewChange(
   }
   return anchor
 }
+
+/**
+ * Hour the timeline should open on. Today: one hour before now so the
+ * current-time line has context above it. Any other window: 07:00, the
+ * start of a typical day, rather than midnight.
+ */
+export function timelineScrollHour(now: Date, viewingToday: boolean): number {
+  if (!viewingToday) return 7
+  return Math.max(0, now.getHours() - 1)
+}
+
+/** Pixel offset for `timelineScrollHour`, matching the grid's hour height. */
+export function timelineScrollTop(now: Date, viewingToday: boolean, hourHeight: number): number {
+  return timelineScrollHour(now, viewingToday) * hourHeight
+}
+
+/**
+ * After paging the month grid, keep the selected day when it still belongs
+ * to that month; otherwise land on today (if this is the current month) or
+ * the 1st.
+ */
+export function selectedDayForMonth(month: Date, selected: Date, today: Date): Date {
+  const sameMonth = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()
+  if (sameMonth(selected, month)) return startOfLocalDay(selected)
+  if (sameMonth(today, month)) return startOfLocalDay(today)
+  return new Date(month.getFullYear(), month.getMonth(), 1)
+}
