@@ -1,11 +1,11 @@
 "use client"
 
-// Place awareness for lazy logging. On the dashboard, once per hour:
-//  · at a SAVED place ("Kaviareň Vták") → auto check-in under its real name,
-//    and offer the usual order as a one-tap log (or a one-time usual setup)
-//  · somewhere new → auto check-in with the reverse-geocoded area, plus a
-//    ⭐ Save button that turns the spot into a saved place for next time
-// The check-in itself never needs a tap — being there is enough.
+// Place awareness for lazy logging. On the dashboard, once the page opens:
+//  · at a SAVED place ("Kaviareň Vták") → offer the usual order as a one-tap
+//    log (or a one-time usual setup). GPS dwell detection writes the check-in.
+//  · somewhere new → offer a ⭐ Save button that turns the spot into a saved
+//    place for next time. No silent reverse-geocoded check-in.
+// A check-in is written only when the user taps Log, or saves a new place.
 
 import { useEffect, useState, useRef } from "react"
 import { MapPin, X, Check, Loader2, Star } from "lucide-react"
@@ -18,8 +18,8 @@ type SavedPlace = PlaceLike & { usualType: string | null; usualMl: number | null
 
 type State =
   | "idle" | "detecting" | "dismissed" | "denied" | "manual-saving"
-  | "at-place"        // at a saved place (auto checked-in); may offer the usual
-  | "somewhere"       // generic check-in done; may offer to save the place
+  | "at-place"        // at a saved place; may offer the usual
+  | "somewhere"       // somewhere new; may offer to save the place
   | "logged"          // one-tap usual logged
   | "saved-place"     // new place saved
 
@@ -60,18 +60,14 @@ export function PlaceDetector() {
     if (state !== "idle") return
     if (!navigator?.geolocation) { setState("denied"); return }
 
-    // Skip if a check-in already happened in the last 2h
-    const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
-    fetch(`/api/checkins?since=${since}&limit=1`)
-      .then(r => r.ok ? r.json() : [])
-      .then(async (recent: unknown[]) => {
-        if (Array.isArray(recent) && recent.length > 0) { dismiss(); return }
-        // Only if location is already granted. This runs on its own, when
-        // the dashboard mounts — so calling getCurrentPosition here raised a
-        // permission dialog on the first screen of the app, before anything
-        // had said what it was for. Settings is where place check-ins are
-        // switched on, and that card explains the collection before it asks.
-        if ((await locationAlreadyGranted()) !== true) { dismiss(); return }
+    // Only if location is already granted. This runs on its own, when
+    // the dashboard mounts — so calling getCurrentPosition here raised a
+    // permission dialog on the first screen of the app, before anything
+    // had said what it was for. Settings is where place check-ins are
+    // switched on, and that card explains the collection before it asks.
+    locationAlreadyGranted()
+      .then(async granted => {
+        if (granted !== true) { dismiss(); return }
 
         setState("detecting")
         const [pos, placesRes] = await Promise.all([
@@ -84,28 +80,17 @@ export function PlaceDetector() {
         // Familiar ground first: a saved place beats a generic area name
         const match = matchSavedPlace(pos.lat, pos.lon, placesRes as SavedPlace[], pos.accuracy ?? 0)
         if (match) {
-          await fetch("/api/checkins", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ place: match.place.name, emoji: match.place.emoji, savedPlaceId: match.place.id, isAuto: true }),
-          }).catch(() => {})
           setAtPlace(match.place)
           setState("at-place")
-          // no usual to offer → just confirm and fade out
-          if (!match.place.usualType) return
           return
         }
 
-        // Somewhere new — generic auto check-in, offer to save the spot
+        // Somewhere new — name the area, offer to save the spot. The stay
+        // itself is recorded by GPS dwell detection, not by this banner.
         try {
           const res = await fetch(`/api/geocode?lat=${pos.lat}&lon=${pos.lon}`)
           if (!res.ok) throw new Error()
           const { place } = await res.json()
-          await fetch("/api/checkins", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ place, emoji: "📍", isAuto: true }),
-          })
           setGenericPlace(place)
           setSavePlaceName("")
           setState("somewhere")
@@ -163,6 +148,12 @@ export function PlaceDetector() {
       })
       if (res.ok) {
         const place: SavedPlace = await res.json()
+        // Saving is an explicit action, so a check-in here is the user's.
+        await fetch("/api/checkins", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ place: place.name, emoji: place.emoji, savedPlaceId: place.id }),
+        }).catch(() => {})
         setAtPlace(place)
         setShowSavePlace(false)
         setShowUsualPicker(true) // straight into "and what's your usual here?"
@@ -204,14 +195,15 @@ export function PlaceDetector() {
     )
   }
 
-  // At a saved place — checked in already; offer the usual (or set one)
+  // At a saved place — offer the usual (or set one). The stay is already
+  // recorded by GPS dwell detection when it lasted long enough.
   if (state === "at-place" && atPlace) {
     return (
       <div className="rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 space-y-2">
         <div className="flex items-center gap-2">
           <span className="text-sm shrink-0">{atPlace.emoji}</span>
           <span className="text-xs flex-1">
-            You&apos;re at <span className="font-semibold">{atPlace.name}</span> — checked in ✓
+            You&apos;re at <span className="font-semibold">{atPlace.name}</span>
           </span>
           <button onClick={dismiss} aria-label="Dismiss" className="text-muted-foreground/40 hover:text-muted-foreground p-1 shrink-0">
             <X className="h-3.5 w-3.5" />
@@ -241,13 +233,14 @@ export function PlaceDetector() {
     )
   }
 
-  // Somewhere unfamiliar — checked in generically; offer to remember the spot
+  // Somewhere unfamiliar — offer to remember the spot. Nothing is logged
+  // until they save the place or type a name themselves.
   if (state === "somewhere") {
     return (
       <div className="rounded-xl border border-border/40 bg-card/30 px-3 py-2 space-y-2">
         <div className="flex items-center gap-2">
-          <Check className="h-3.5 w-3.5 text-green-400 shrink-0" />
-          <span className="text-xs text-muted-foreground flex-1">📍 Logged: {genericPlace}</span>
+          <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+          <span className="text-xs text-muted-foreground flex-1">📍 {genericPlace}</span>
           {!showSavePlace && (
             <button onClick={() => { setShowSavePlace(true); setTimeout(() => inputRef.current?.focus(), 50) }}
               className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors shrink-0">

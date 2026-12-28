@@ -230,6 +230,22 @@ describe("the system prompt", () => {
     expect(prompt).toMatch(/last recorded night is 2026-09-28/)
     expect(prompt).toMatch(/phone's own Sleep API/)
   })
+
+  it("names the current saved place without coordinates", async () => {
+    db.handlers["savedPlace.findMany"] = () => [
+      { id: "home", name: "Home", emoji: "🏠", lat: 48.175421976678, lng: 17.126068557003457, radiusM: 150 },
+    ]
+    db.handlers["locationPoint.findMany"] = () => [
+      { lat: 48.175421976678, lng: 17.126068557003457, accuracyM: 20, trackedAt: new Date("2026-09-29T06:00:00Z") },
+      { lat: 48.175421976678, lng: 17.126068557003457, accuracyM: 20, trackedAt: new Date("2026-09-29T06:30:00Z") },
+      { lat: 48.175421976678, lng: 17.126068557003457, accuracyM: 20, trackedAt: new Date("2026-09-29T06:50:00Z") },
+    ]
+    const { prompt, live } = await buildSystemPrompt("u1")
+    expect(prompt).toMatch(/Currently at Home/)
+    expect(live).toMatch(/Currently at Home/)
+    expect(prompt).not.toMatch(/48\.175/)
+    expect(prompt).not.toMatch(/17\.126/)
+  })
 })
 
 describe("the briefing's fallback names the newest recorded NIGHT", () => {
