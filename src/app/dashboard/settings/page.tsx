@@ -261,7 +261,7 @@ export default async function SettingsPage({
       )}
 
       {/* ══ Account & plan ══ */}
-      <SettingsSection title="Account and plan" icon="user">
+      <SettingsSection id="account" title="Account and plan" icon="user">
       <Card className={plan === "pro" ? "border-primary/30 bg-primary/5" : ""}>
         <CardContent className="pt-4 pb-4 space-y-3">
           <div className="flex items-center justify-between">
@@ -321,7 +321,7 @@ export default async function SettingsPage({
       </SettingsSection>
 
       {/* ══ Appearance ══ */}
-      <SettingsSection title="Appearance" icon="palette">
+      <SettingsSection id="appearance" title="Appearance" icon="palette">
       <Card>
         <CardContent className="pt-4 pb-4 space-y-5">
           <ThemeSwitcher />
@@ -347,51 +347,61 @@ export default async function SettingsPage({
           his name, the voice he replies in, the phone's own sensors. Grouped
           together because "does he work when the app is shut" is one question
           and it used to be answered in three different places. */}
-      <SettingsSection title="Emergy on this phone" icon="phone">
+      <SettingsSection id="emergy-phone" title="Emergy on this phone" icon="phone">
       {/* First, because it explains the rest: half of "the toggle below does
           nothing" is an APK from before the toggle existed. Native only. */}
       <AppUpdateCard />
-      <BubbleCard />
+      <div id="bubble" className="scroll-mt-4"><BubbleCard /></div>
       <WakeWordCard />
-      <VoiceSettings />
-      <BackgroundLocationCard />
-      <MotionCard />
+      <div id="voice" className="scroll-mt-4"><VoiceSettings /></div>
+      <div id="background-location" className="scroll-mt-4"><BackgroundLocationCard /></div>
+      <div id="motion" className="scroll-mt-4"><MotionCard /></div>
       <PhoneSensorsCard />
       {/* Screen Time — Android only, reads native UsageStats */}
-      {isFeatureEnabled("screentime") && <ScreenTimeManager />}
+      <div id="screentime" className="scroll-mt-4">
+        {isFeatureEnabled("screentime") && <ScreenTimeManager />}
+      </div>
       {/* Android home screen widget */}
-      <WidgetSetupCapacitor />
+      <div id="widget" className="scroll-mt-4"><WidgetSetupCapacitor /></div>
       </SettingsSection>
 
       {/* ══ Connected apps & devices ══ */}
       <SettingsSection id="data-connections" title="Data connections" icon="link">
-      <TelegramCard />
+      <div id="telegram" className="scroll-mt-4"><TelegramCard /></div>
 
       {/* Oura Ring connection (client component) */}
-      <OuraManager isConnected={isOuraConnected} hasOauthConfig={!!(process.env.OURA_CLIENT_ID && process.env.OURA_CLIENT_SECRET)} />
+      <div id="oura" className="scroll-mt-4">
+        <OuraManager isConnected={isOuraConnected} hasOauthConfig={!!(process.env.OURA_CLIENT_ID && process.env.OURA_CLIENT_SECRET)} />
+      </div>
       {/* Apple Watch / Apple Health — an iPhone Shortcut posts it (lib/apple-health) */}
       <AppleHealthManager shortcutUrl={readyShortcutUrl()} />
       {/* Health Connect — Android only, syncs from Garmin/Fitbit/Samsung/etc */}
-      <HealthConnectManager lastSync={hcLastSync} />
+      <div id="health-connect" className="scroll-mt-4"><HealthConnectManager lastSync={hcLastSync} /></div>
 
-      <DeviceCalendarManager lastSync={deviceCalLastSync} />
+      <div id="device-calendar" className="scroll-mt-4"><DeviceCalendarManager lastSync={deviceCalLastSync} /></div>
 
       <DeviceCalendarColors />
       {/* Strava */}
-      {isFeatureEnabled("strava") && offerStrava && <StravaManager isConnected={isStravaConnected} />}
+      {isFeatureEnabled("strava") && offerStrava && (
+        <div id="strava" className="scroll-mt-4"><StravaManager isConnected={isStravaConnected} /></div>
+      )}
       {/* GitHub */}
-      <GitHubManager username={githubUsername} />
+      <div id="github" className="scroll-mt-4"><GitHubManager username={githubUsername} /></div>
       {/* RescueTime */}
-      {isFeatureEnabled("rescuetime") && <RescuetimeManager hasKey={hasRescuetimeKey} />}
+      {isFeatureEnabled("rescuetime") && (
+        <div id="rescuetime" className="scroll-mt-4"><RescuetimeManager hasKey={hasRescuetimeKey} /></div>
+      )}
       {/* Last.fm */}
-      {isFeatureEnabled("lastfm") && <LastfmManager />}
+      {isFeatureEnabled("lastfm") && (
+        <div id="lastfm" className="scroll-mt-4"><LastfmManager /></div>
+      )}
       </SettingsSection>
 
       {/* ══ Location & weather ══ Where the app knows you are, and how it
           knows. The switch that turns background tracking on lives with the
           rest of the "Emergy on this phone" toggles; here are the sources
           feeding the same map. */}
-      <SettingsSection title="Location and weather" icon="pin">
+      <SettingsSection id="location-weather" title="Location and weather" icon="pin">
       {/* OwnTracks live location */}
       {keys[0]?.token && (
         <Card>
@@ -412,11 +422,11 @@ export default async function SettingsPage({
         </Card>
       )}
       <TimezoneDetector />
-      <WeatherLocation />
+      <div id="weather" className="scroll-mt-4"><WeatherLocation /></div>
       </SettingsSection>
 
       {/* ══ Goals & reports ══ */}
-      <SettingsSection title="Goals and reports" icon="target">
+      <SettingsSection id="goals" title="Goals and reports" icon="target">
       {/* Personal goals */}
       <GoalsEditor />
 
@@ -449,7 +459,7 @@ export default async function SettingsPage({
       </SettingsSection>
 
       {/* ══ Import & export ══ */}
-      <SettingsSection title="Import and export" icon="download">
+      <SettingsSection id="import-export" title="Import and export" icon="download">
       {/* Samsung Health — one-time CSV import for historical data */}
       <SamsungHealthImporter />
       {/* Google Timeline — the same importer as the Location page: GPS points,
@@ -475,7 +485,7 @@ export default async function SettingsPage({
           home-screen widgets. Kept last and collapsed — nobody needs it to use
           the app. */}
       <div className="ops-internal">
-      <SettingsSection title="Developer" icon="flask">
+      <SettingsSection id="developer" title="Developer" icon="flask">
       {/* Key manager (client component) */}
       <FitKeyManager initialKeys={keyRows} />
 
@@ -502,7 +512,7 @@ export default async function SettingsPage({
 
       {/* ══ Danger zone ══ */}
       <div id="danger-zone">
-      <SettingsSection title="Danger zone" icon="alert" defaultOpen={false}>
+      <SettingsSection id="danger" title="Danger zone" icon="alert" defaultOpen={false}>
       <DeleteAccount />
       </SettingsSection>
       </div>

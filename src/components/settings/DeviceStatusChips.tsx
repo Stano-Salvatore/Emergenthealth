@@ -7,7 +7,8 @@ import { getNotificationPermission } from "@/lib/native/notifications"
 import { readBackgroundLocationEnabled, startBackgroundLocation } from "@/lib/native/background-location"
 import { getLastLocationStartFailure, nativeLocationStatus } from "@/lib/native/location-service"
 import { getAutoSpeak, speechSupported } from "@/lib/voice"
-import type { StatusRow } from "@/lib/status-rows"
+import { settingsAnchorFor, statusNeedsLook, type StatusRow } from "@/lib/status-rows"
+import { ChevronRight } from "lucide-react"
 
 /**
  * A row that can also do something about what it reports.
@@ -147,14 +148,27 @@ export function DeviceStatusChips() {
     <div className="pt-1 sm:col-span-2">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 pt-1">This phone</p>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
-        {rows.map(r => (
+        {rows.map(r => {
+          const href = statusNeedsLook(r) ? settingsAnchorFor(r.id) : null
+          return (
           <div key={r.id} className="flex items-start justify-between gap-3 py-1.5 border-b border-border/40">
             <div className="flex items-center gap-2 min-w-0">
               <span className={`h-2 w-2 rounded-full shrink-0 ${r.tone === "ok" ? "bg-emerald-400" : r.tone === "warn" ? "bg-amber-400" : r.tone === "bad" ? "bg-red-400" : "bg-muted-foreground/40"}`} aria-hidden />
-              <span className="text-sm leading-snug truncate">{r.label}</span>
+              {href ? (
+                <a href={href} className="text-sm leading-snug truncate hover:underline">{r.label}</a>
+              ) : (
+                <span className="text-sm leading-snug truncate">{r.label}</span>
+              )}
             </div>
             <div className="text-right shrink-0 max-w-[55%]">
-              <p className={`text-xs leading-snug ${r.tone === "warn" ? "text-amber-400" : r.tone === "bad" ? "text-red-400" : r.tone === "off" ? "text-muted-foreground" : "text-foreground"}`}>{r.value}</p>
+              {href ? (
+                <a href={href} className="inline-flex items-start justify-end gap-1 hover:underline">
+                  <p className={`text-xs leading-snug ${r.tone === "warn" ? "text-amber-400" : r.tone === "bad" ? "text-red-400" : r.tone === "off" ? "text-muted-foreground" : "text-foreground"}`}>{r.value}</p>
+                  <ChevronRight className="h-3.5 w-3.5 mt-0.5 text-muted-foreground shrink-0" aria-hidden />
+                </a>
+              ) : (
+                <p className={`text-xs leading-snug ${r.tone === "warn" ? "text-amber-400" : r.tone === "bad" ? "text-red-400" : r.tone === "off" ? "text-muted-foreground" : "text-foreground"}`}>{r.value}</p>
+              )}
               {r.detail && <p className="text-[10px] text-muted-foreground leading-snug break-words">{r.detail}</p>}
               {r.action && (
                 <button
@@ -175,7 +189,8 @@ export function DeviceStatusChips() {
               )}
             </div>
           </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )

@@ -6,6 +6,7 @@ import {
   Smartphone, Target, TriangleAlert, User, type LucideIcon,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { settingsSectionForHash } from "@/lib/status-rows"
 
 const ICONS = {
   user: User,
@@ -51,12 +52,26 @@ export function SettingsSection({
   // settles is a mismatch, not a state change.
   useEffect(() => {
     if (!id || typeof window === "undefined") return
-    if (window.location.hash !== `#${id}`) return
-    const frame = requestAnimationFrame(() => {
+    const apply = () => {
+      const hash = window.location.hash.slice(1)
+      if (!hash) return
+      const section = document.getElementById(id)
+      // Nested cards are not in the tree while the section is closed, so the
+      // hash is mapped to its section rather than looked up in the DOM.
+      if (settingsSectionForHash(hash) !== id && hash !== id) return
       setOpen(true)
-      document.getElementById(id)?.scrollIntoView({ block: "start" })
-    })
-    return () => cancelAnimationFrame(frame)
+      // Children mount only after the section opens, so the hashed card is
+      // not in the tree on the first frame.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const el = document.getElementById(hash) ?? section
+          el?.scrollIntoView({ behavior: "smooth", block: "start" })
+        })
+      })
+    }
+    apply()
+    window.addEventListener("hashchange", apply)
+    return () => window.removeEventListener("hashchange", apply)
   }, [id])
   return (
     <section id={id} className="space-y-4 scroll-mt-4">

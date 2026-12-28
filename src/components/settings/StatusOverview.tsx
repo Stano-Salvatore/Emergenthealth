@@ -1,8 +1,9 @@
 import { Card, CardContent } from "@/components/ui/card"
 import { loadStatusOverview } from "@/lib/status-overview"
-import { dayLabel, type StatusRow, type StatusTone } from "@/lib/status-rows"
+import { dayLabel, settingsAnchorFor, statusNeedsLook, type StatusRow, type StatusTone } from "@/lib/status-rows"
 import { DeviceStatusChips } from "@/components/settings/DeviceStatusChips"
 import { SyncNowButton } from "@/components/settings/SyncNowButton"
+import { ChevronRight } from "lucide-react"
 
 const DOT: Record<StatusTone, string> = {
   ok: "bg-emerald-400",
@@ -18,18 +19,31 @@ const TEXT: Record<StatusTone, string> = {
 }
 
 export function StatusLine({ row }: { row: StatusRow }) {
-  return (
-    <div className="flex items-start justify-between gap-3 py-1.5 border-b border-border/40 last:border-0">
+  const href = statusNeedsLook(row) ? settingsAnchorFor(row.id) : null
+  const body = (
+    <>
       <div className="flex items-center gap-2 min-w-0">
         <span className={`h-2 w-2 rounded-full shrink-0 ${DOT[row.tone]}`} aria-hidden />
         <span className="text-sm leading-snug truncate">{row.label}</span>
       </div>
-      <div className="text-right shrink-0 max-w-[55%]">
-        <p className={`text-xs leading-snug ${TEXT[row.tone]}`}>{row.value}</p>
-        {row.detail && <p className="text-[10px] text-muted-foreground leading-snug truncate">{row.detail}</p>}
+      <div className="flex items-start gap-1 shrink-0 max-w-[55%]">
+        <div className="text-right min-w-0">
+          <p className={`text-xs leading-snug ${TEXT[row.tone]}`}>{row.value}</p>
+          {row.detail && <p className="text-[10px] text-muted-foreground leading-snug truncate">{row.detail}</p>}
+        </div>
+        {href && <ChevronRight className="h-3.5 w-3.5 mt-0.5 text-muted-foreground shrink-0" aria-hidden />}
       </div>
-    </div>
+    </>
   )
+  const cls = "flex items-start justify-between gap-3 py-1.5 border-b border-border/40 last:border-0"
+  if (href) {
+    return (
+      <a href={href} className={`${cls} -mx-1 px-1 rounded-md hover:bg-secondary/40 transition-colors`}>
+        {body}
+      </a>
+    )
+  }
+  return <div className={cls}>{body}</div>
 }
 
 /**

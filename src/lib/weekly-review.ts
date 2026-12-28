@@ -11,6 +11,7 @@ import { recordModelTurn } from "@/lib/model-spend"
 import { phoneNights, hoursLabel } from "@/lib/phone-sleep"
 import { weekTally } from "@/lib/habit-schedule"
 import { getVacationWindow, makeIsFrozen } from "@/lib/streak"
+import { wearableNights } from "@/lib/week-nights"
 
 // The weekly review used to be three different things: a Sunday email with
 // bare averages, a dashboard button that asked Haiku for 200 generic words,
@@ -95,7 +96,7 @@ export async function generateWeeklyReview(userId: string, timezone?: string): P
     prisma.healthLog.findMany({
       where: { userId, date: { gte: weekStart, lte: today } },
       orderBy: { date: "asc" },
-      select: { date: true, sleepDuration: true, steps: true, hrv: true, readinessScore: true, activityScore: true, stressHigh: true },
+      select: { date: true, sleepDuration: true, steps: true, hrv: true, readinessScore: true, activityScore: true, stressHigh: true, restingHR: true, spo2: true, activeMinutes: true },
     }),
     prisma.healthLog.findMany({
       where: { userId, date: { gte: prevWeekStart, lte: prevWeekEnd } },
@@ -142,7 +143,8 @@ export async function generateWeeklyReview(userId: string, timezone?: string): P
   if (thisWeekLogs.length === 0 && checkinRows.length === 0 && phoneOnly.length === 0) return null
 
   const daysThisWeek = ((dow + 6) % 7) + 1
-  const trackedDays = new Set(thisWeekLogs.map(l => l.date.toISOString().slice(0, 10))).size
+  // Same definition as This Week's header: a weigh-in row is not a wearable day.
+  const trackedDays = wearableNights(thisWeekLogs).length
 
   const avgSleepMin = avg(thisWeekLogs.map(l => l.sleepDuration))
   const avgSleepH = avgSleepMin != null ? Math.round((avgSleepMin / 60) * 10) / 10 : null

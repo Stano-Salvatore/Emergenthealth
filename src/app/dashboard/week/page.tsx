@@ -20,6 +20,7 @@ import { loadMoodSeries } from "@/lib/mood-series"
 import { weekTally } from "@/lib/habit-schedule"
 import { getVacationWindow, makeIsFrozen } from "@/lib/streak"
 import { sleepDebt } from "@/lib/sleep-rhythm"
+import { wearableNights } from "@/lib/week-nights"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { Sunrise } from "lucide-react"
@@ -121,8 +122,12 @@ export default async function WeekPage() {
     getVacationWindow(userId),
   ])
 
-  // Aggregate
-  const daysInWeek = thisWeekLogs.length
+  // Aggregate. A weigh-in writes a HealthLog row with only `weight`, so
+  // counting rows as nights made the header claim a full week over a review
+  // that had seen one wearable night. Nights are days with sleep or another
+  // wearable reading — the same set the daily breakdown lists.
+  const recordedNights = wearableNights(thisWeekLogs)
+  const daysInWeek = recordedNights.length
 
   // This used to sum `max(0, goal - night)` per night, which is a different
   // number from the one the Health screen shows for the same nights: clamped
@@ -205,7 +210,7 @@ export default async function WeekPage() {
   const weekLabel = `${format(new Date(weekStartStr + "T12:00:00Z"), "MMM d")} – ${format(new Date(todayStr + "T12:00:00Z"), "MMM d, yyyy")}`
   // No ring night, no drink, no focus block, no check-in: the KPI row and the
   // day table have nothing to say, and a row of "—" says it worse than a line.
-  const weekEmpty = daysInWeek === 0 && thisWeekIntake.length === 0 && thisWeekFocus.length === 0 && checkinCount === 0
+  const weekEmpty = thisWeekLogs.length === 0 && thisWeekIntake.length === 0 && thisWeekFocus.length === 0 && checkinCount === 0
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -291,7 +296,7 @@ export default async function WeekPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/50">
-                {thisWeekLogs.map(l => {
+                {recordedNights.map(l => {
                   const dateStr = format(l.date, "yyyy-MM-dd")
                   const mood = moodByDay.get(dateStr) ?? null
                   return (
@@ -316,7 +321,7 @@ export default async function WeekPage() {
                     </tr>
                   )
                 })}
-                {thisWeekLogs.length === 0 && (
+                {recordedNights.length === 0 && (
                   <tr><td colSpan={7} className="py-8 text-center text-muted-foreground">No data for this week yet</td></tr>
                 )}
               </tbody>
