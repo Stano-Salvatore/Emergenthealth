@@ -41,6 +41,7 @@ import { detectStops } from "@/lib/day-stops"
 import { loadKnownModes } from "@/lib/journey-known"
 import { applyKnownModes, buildJourney } from "@/lib/day-journeys"
 import { matchSavedPlace, placeNameKey } from "@/lib/places"
+import { formatPlaceAwareness, readPlaceAwareness } from "@/lib/place-awareness"
 import { DAILY_MAX_DAYS, renderWeek, rollupWeeks, type DailyMetrics } from "@/lib/health-rollup"
 import { parseDose, formatDose } from "@/lib/dose"
 import { SONNET } from "@/lib/models"
@@ -2722,14 +2723,14 @@ export async function buildSystemPrompt(
   // their symptoms but not their prescriptions, and had no idea what they were
   // aiming at. Fetched in one batch alongside the rest so the extra sources
   // cost latency once, not seven times.
-  const [locationPoints, timelineEvents, focusSessions, medSchedules, books, goals, routines, cachedInsights, doseRows, cycle] = await Promise.all([
+  const [locationPoints, timelineEvents, focusSessions, medSchedules, books, goals, routines, cachedInsights, doseRows, cycle, savedPlaces] = await Promise.all([
     // Raw pings, summarised below rather than listed — there can be thousands
     // a week and none of them mean anything individually.
     prisma.locationPoint.findMany({
       where: { userId, trackedAt: { gte: since7 } },
       orderBy: { trackedAt: "asc" }, take: 3000,
-      select: { lat: true, lng: true, trackedAt: true },
-    }).catch(() => [] as { lat: number; lng: number; trackedAt: Date }[]),
+      select: { lat: true, lng: true, trackedAt: true, accuracyM: true },
+    }).catch(() => [] as { lat: number; lng: number; trackedAt: Date; accuracyM: number | null }[]),
     prisma.timelineEvent.findMany({
       where: { userId, occurredAt: { gte: since14 } },
       orderBy: { occurredAt: "desc" }, take: 15,
@@ -2771,6 +2772,10 @@ export async function buildSystemPrompt(
       WHERE "userId" = ${userId} AND "day" >= ${addDaysISO(todayStr, -1)}
     `.catch(() => [] as DoseRow[]),
     loadCycle(userId).catch(() => null),
+    prisma.savedPlace.findMany({
+      where: { userId },
+      select: { id: true, name: true, emoji: true, lat: true, lng: true, radiusM: true },
+    }).catch(() => [] as { id: string; name: string; emoji: string; lat: number; lng: number; radiusM: number }[]),
   ])
 
   const [recentMoods, todayWeather, recentNotes, recentLabs, latestBody, recentWorkouts, recentSymptoms, fastActivePref, fastHistoryPref] = await Promise.all([
@@ -3212,6 +3217,11 @@ export async function buildSystemPrompt(
         const outH = (e.last.getTime() - e.first.getTime()) / 3600_000
         return `- ${day}: ~${e.km.toFixed(1)}km moved, tracked ${fmtTime.format(e.first)}–${fmtTime.format(e.last)} (${outH.toFixed(1)}h span)`
       }).join("\n")
+  const todayEnd = zonedDayRange(tz, todayStr).end
+  const placeAwareness = readPlaceAwareness({
+    now: today, places: savedPlaces, points: locationPoints, todayStart: dayStart, todayEnd,
+  })
+  const placeAwarenessStr = formatPlaceAwareness(placeAwareness, tz, today)
 
   const timelineStr = timelineEvents.length === 0
     ? null
@@ -3399,7 +3409,7 @@ ${screenTimeStr ? `## Screen time (last 7 days)\n${screenTimeStr}\n` : ""}
 ## Calendar (from phone + Google)
 ${calendarStr}
 
-${locationStr ? `## Movement (last 7 days, from their phone's location history)\n${locationStr}\nUse this as life context — a big-distance day is a day out, a flat one is a day in. Never imply you know exactly where they were.\n` : ""}
+${placeAwarenessStr || locationStr ? `## Where they are\n${placeAwarenessStr ?? "No saved-place stay in the recent track."}\n${locationStr ? `\n## Movement (last 7 days, from their phone's location history)\n${locationStr}\n` : ""}\nUse saved place names as life context. Never quote coordinates. For a full stay-by-stay account of a day, call get_day_journey.\n` : ""}
 ${focusStr ? `## Focus sessions (last 7 days)\n${focusStr}\n` : ""}
 ${timelineStr ? `## Their timeline (moments they marked, last 14 days)\n${timelineStr}\n` : ""}
 ${booksStr ? `## Reading\n${booksStr}\n` : ""}
@@ -3416,6 +3426,8 @@ Be concise, reference real data, and use tools when asked to create or complete 
   // The clock used to sit inside the cached prompt, so every message in a new
   // minute re-wrote a 10-15k-token prefix to the cache and paid for it.
   const liveLines = [`Right now it is ${fmtTime.format(today)} (${tz}).`]
+  if (placeAwareness.current) liveLines.push(`Currently at ${placeAwareness.current.name}.`)
+  else if (placeAwareness.last) liveLines.push(`Last at ${placeAwareness.last.name}.`)
   if (activeCaffeineMg > 0) liveLines.push(`≈${activeCaffeineMg}mg of caffeine is still active in their system.`)
   if (fastingLive) liveLines.push(fastingLive)
   const live = `LIVE — changes minute to minute, which is why it sits outside the cached prompt above:\n${liveLines.join("\n")}`

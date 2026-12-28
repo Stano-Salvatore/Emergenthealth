@@ -42,10 +42,11 @@ describe("the import's reported date range", () => {
 
 describe("Google's own visits become check-ins", () => {
   // The importer turns a visit into two points, arrival and departure. Two
-  // fixes further apart than MAX_GAP_MIN are two separate zero-length runs to
-  // the dwell detector, so a long stay produced nothing at all.
-  it("is needed: an evening at home is invisible to the dwell detector", () => {
-    const doc = phoneExport(HOME, "2025-03-04T18:00:00+01:00", "2025-03-04T23:30:00+01:00")
+  // fixes further apart than SAME_PLACE_GAP_MAX_MIN are two separate
+  // zero-length runs to the dwell detector, so a stay longer than that
+  // silence produced nothing at all.
+  it("is needed: a stay longer than the same-place silence cap is invisible to the dwell detector", () => {
+    const doc = phoneExport(HOME, "2025-03-04T18:00:00+01:00", "2025-03-05T08:30:00+01:00")
     const points = extractPoints(doc).map(p => ({ ...p, accuracyM: null, trackedAt: new Date(p.trackedAt) }))
     expect(points).toHaveLength(2)
     expect(detectDwells(points, PLACES)).toHaveLength(0)

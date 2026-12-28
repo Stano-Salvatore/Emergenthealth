@@ -11,7 +11,7 @@
 // A visit is a *dwell*: consecutive points inside one saved place, spanning at
 // least MIN_DWELL_MIN. Passing the café on the tram makes one or two points
 // and no dwell, so it logs nothing. Leaving and coming back later is two
-// visits, because the gap between them breaks the run.
+// visits, because accurate fixes outside the place break the run.
 
 import { prisma } from "@/lib/prisma"
 import { matchSavedPlace, type PlaceLike } from "@/lib/places"
@@ -20,11 +20,35 @@ import { matchSavedPlace, type PlaceLike } from "@/lib/places"
 export const MIN_DWELL_MIN = 20
 
 /**
- * A gap this long ends the current dwell even inside the same place: tracking
- * is sparse, and without it a morning and an evening at home would merge into
- * one 12-hour "visit" that lands at neither time.
+ * A gap this long used to end the current dwell even inside the same place.
+ * Indoor GPS often goes quiet for longer than this while the phone sits on a
+ * table, so a same-place silence is now bridged up to SAME_PLACE_GAP_MAX_MIN
+ * instead. The constant stays exported because older tests and comments still
+ * name the 90-minute figure.
  */
 export const MAX_GAP_MIN = 90
+
+/**
+ * How long a silence inside one saved place may last before the stay is
+ * treated as over. A night indoors, a workday with the phone in a drawer, and
+ * a two-hour tracking gap all stay one visit; a silence longer than this is
+ * long enough that "still there" is no longer the safer reading.
+ */
+export const SAME_PLACE_GAP_MAX_MIN = 12 * 60
+
+/**
+ * Fixes claiming worse accuracy than this are treated as noise when they land
+ * outside the saved place the user is already in. A single 500 m jump 566 m
+ * down the street used to end the dwell and start a second stay on the next
+ * good fix.
+ */
+export const LOW_ACCURACY_M = 100
+
+/**
+ * How many consecutive accurate fixes outside the current saved place it
+ * takes to end a dwell. One noisy jump is not a departure.
+ */
+export const LEAVE_CONFIRM_FIXES = 2
 
 /**
  * Padding around a dwell when looking for a check-in that already covers it.
@@ -52,10 +76,23 @@ export const DEDUPE_MIN = 90
  * Measured at four check-ins for a ten-hour night with a 90-minute window, and
  * a 12-hour window still splits anything over about 13h40m.
  *
- * A day covers any ordinary stay. Longer than that eventually earns a second
- * check-in, which for a stay spanning more than a day is arguably right.
+ * A day covers any ordinary stay. Longer stays are recovered by walking back
+ * from the look-back boundary (`stitchLookback`) and by treating a later view
+ * of a stay the user never left as already recorded.
  */
 export const DETECTION_LOOKBACK_MIN = 24 * 60
+
+/**
+ * How far before a detection window we will walk to recover a stay that began
+ * earlier. A 69-hour stay at home is still one visit; a week is enough to see
+ * its start without scanning a lifetime of points on every cron tick.
+ */
+export const STAY_WALKBACK_MIN = 7 * 24 * 60
+
+/** Location-page tagging looks this far before local midnight so an overnight stay is seen whole. */
+export const DAY_TAG_PAD_BEFORE_MIN = 24 * 60
+/** And this far past the day's end, so a stay that runs a little after midnight is not cut off. */
+export const DAY_TAG_PAD_AFTER_MIN = 2 * 60
 
 /**
  * When to treat a stay as already recorded.
@@ -69,6 +106,14 @@ export function dedupeWindow(v: { start: Date; end: Date }): { gte: Date; lte: D
   return {
     gte: new Date(v.start.getTime() - DEDUPE_MIN * 60_000),
     lte: new Date(v.end.getTime() + DEDUPE_MIN * 60_000),
+  }
+}
+
+/** The padded window a single calendar day should use when tagging stays. */
+export function dayDetectionRange(dayStart: Date, dayEnd: Date): { from: Date; to: Date } {
+  return {
+    from: new Date(dayStart.getTime() - DAY_TAG_PAD_BEFORE_MIN * 60_000),
+    to: new Date(dayEnd.getTime() + DAY_TAG_PAD_AFTER_MIN * 60_000),
   }
 }
 
@@ -91,16 +136,88 @@ export interface DetectedVisit {
   points: number
 }
 
-interface Point { lat: number; lng: number; accuracyM: number | null; trackedAt: Date }
+export interface TrackPoint { lat: number; lng: number; accuracyM: number | null; trackedAt: Date }
 type SavedPlace = PlaceLike & { id: string; name: string; emoji: string }
+
+function isLowAccuracy(p: TrackPoint): boolean {
+  return p.accuracyM != null && p.accuracyM > LOW_ACCURACY_M
+}
+
+function matchPoint(p: TrackPoint, places: SavedPlace[]) {
+  return matchSavedPlace(p.lat, p.lng, places, p.accuracyM ?? 0)
+}
+
+/**
+ * True when this fix is too inaccurate to be trusted as a departure from
+ * `place`. A 500 m-accuracy point 566 m away is noise; a 20 m-accuracy point
+ * outside the radius is a real move.
+ */
+export function isLowAccuracyOutlier(p: TrackPoint, place: SavedPlace, places: SavedPlace[]): boolean {
+  if (!isLowAccuracy(p)) return false
+  const match = matchPoint(p, places)
+  return !match || match.place.id !== place.id
+}
+
+/**
+ * Whether every trustworthy fix between `after` and `before` stayed inside
+ * `place`. No points at all counts as never having left: indoor silence is
+ * not a departure.
+ */
+export function neverLeftSavedPlace(
+  place: SavedPlace,
+  places: SavedPlace[],
+  points: TrackPoint[],
+  after: Date,
+  before: Date,
+): boolean {
+  for (const p of points) {
+    if (p.trackedAt.getTime() <= after.getTime() || p.trackedAt.getTime() >= before.getTime()) continue
+    if (isLowAccuracyOutlier(p, place, places)) continue
+    const match = matchPoint(p, places)
+    if (!match || match.place.id !== place.id) return false
+  }
+  return true
+}
+
+/**
+ * Recover a stay that began before the detection window.
+ *
+ * A 24-hour look-back that starts mid-stay truncates the visit's start, the
+ * earlier check-in falls outside `dedupeWindow`, and the same night is written
+ * again. Walking backward through earlier points while they stay inside the
+ * same saved place restores the real start.
+ */
+export function stitchLookback(earlier: TrackPoint[], window: TrackPoint[], places: SavedPlace[]): TrackPoint[] {
+  if (window.length === 0 || earlier.length === 0 || places.length === 0) return window
+
+  const first = window[0]
+  const firstMatch = matchPoint(first, places)
+  if (!firstMatch) return window
+
+  let startIdx = earlier.length
+  let lastAt = first.trackedAt
+  for (let i = earlier.length - 1; i >= 0; i--) {
+    const p = earlier[i]
+    if (isLowAccuracyOutlier(p, firstMatch.place, places)) continue
+    const gapMin = (lastAt.getTime() - p.trackedAt.getTime()) / 60_000
+    if (gapMin > SAME_PLACE_GAP_MAX_MIN) break
+    const match = matchPoint(p, places)
+    if (!match || match.place.id !== firstMatch.place.id) break
+    startIdx = i
+    lastAt = p.trackedAt
+  }
+  if (startIdx === earlier.length) return window
+  return [...earlier.slice(startIdx), ...window]
+}
 
 /**
  * Group a time-ordered run of points into per-place dwells. Pure, so the
  * thresholds above can be tested without a database.
  */
-export function detectDwells(points: Point[], places: SavedPlace[]): DetectedVisit[] {
+export function detectDwells(points: TrackPoint[], places: SavedPlace[]): DetectedVisit[] {
   const visits: DetectedVisit[] = []
   let current: (DetectedVisit & { lastAt: Date }) | null = null
+  let pendingLeave: TrackPoint[] = []
 
   const flush = () => {
     if (!current) return
@@ -114,28 +231,78 @@ export function detectDwells(points: Point[], places: SavedPlace[]): DetectedVis
     current = null
   }
 
-  for (const p of points) {
-    const match = matchSavedPlace(p.lat, p.lng, places, p.accuracyM ?? 0)
-    if (!match) { flush(); continue }
-
-    if (current && current.placeId === match.place.id) {
-      const gapMin = (p.trackedAt.getTime() - current.lastAt.getTime()) / 60_000
-      if (gapMin <= MAX_GAP_MIN) {
-        current.end = p.trackedAt
-        current.lastAt = p.trackedAt
-        current.points += 1
-        continue
-      }
-      flush()
-    } else if (current) {
-      flush()
-    }
-
+  const startAt = (p: TrackPoint, match: NonNullable<ReturnType<typeof matchPoint>>) => {
     current = {
       placeId: match.place.id, name: match.place.name, emoji: match.place.emoji,
       start: p.trackedAt, end: p.trackedAt, lastAt: p.trackedAt, points: 1,
     }
+    return current
   }
+
+  const extend = (p: TrackPoint) => {
+    if (!current) return
+    current.end = p.trackedAt
+    current.lastAt = p.trackedAt
+    current.points += 1
+  }
+
+  const confirmLeave = () => {
+    const departed = pendingLeave
+    pendingLeave = []
+    flush()
+    for (const q of departed) {
+      const match = matchPoint(q, places)
+      if (!match) continue
+      if (current && current.placeId === match.place.id) {
+        const gapMin = (q.trackedAt.getTime() - current.lastAt.getTime()) / 60_000
+        if (gapMin <= SAME_PLACE_GAP_MAX_MIN) {
+          extend(q)
+          continue
+        }
+        flush()
+      } else if (current) {
+        flush()
+      }
+      startAt(q, match)
+    }
+  }
+
+  for (const p of points) {
+    const match = matchPoint(p, places)
+
+    // Nested helpers assign `current`, which TypeScript's control-flow analysis
+    // does not see, so the binding is read into a local the checker can narrow.
+    const active = current as (DetectedVisit & { lastAt: Date }) | null
+    if (active) {
+      const place = places.find(pl => pl.id === active.placeId)
+      if (place && isLowAccuracyOutlier(p, place, places)) continue
+
+      if (match && match.place.id === active.placeId) {
+        pendingLeave = []
+        const gapMin = (p.trackedAt.getTime() - active.lastAt.getTime()) / 60_000
+        if (gapMin <= SAME_PLACE_GAP_MAX_MIN) {
+          extend(p)
+          continue
+        }
+        flush()
+        startAt(p, match)
+        continue
+      }
+
+      // Accurate fix outside this place, or inside a different one.
+      pendingLeave.push(p)
+      if (pendingLeave.length < LEAVE_CONFIRM_FIXES) continue
+      confirmLeave()
+      continue
+    }
+
+    pendingLeave = []
+    if (!match) continue
+    startAt(p, match)
+  }
+
+  // A single unconfirmed outside fix at the end of the track is not a departure.
+  pendingLeave = []
   flush()
   return visits
 }
@@ -145,9 +312,10 @@ export function detectDwells(points: Point[], places: SavedPlace[]): DetectedVis
  *
  * A visit is already a dwell, so it goes straight to recordVisits rather than
  * through detectDwells: the importer can only render one as two points, arrival
- * and departure, and anything longer than MAX_GAP_MIN between them is two
- * zero-length runs to the detector. Every evening at home, every Sunday at the
- * parents', vanished while a forty-minute coffee came through.
+ * and departure, and anything longer than SAME_PLACE_GAP_MAX_MIN between them
+ * is two zero-length runs to the detector. A stay spanning more than twelve
+ * hours of silence would otherwise vanish while a forty-minute coffee came
+ * through.
  */
 export function visitsAtPlaces(
   visits: { lat: number; lng: number; start: string; end: string }[],
@@ -230,6 +398,40 @@ export async function backfillPlaceVisits(userId: string, placeId: string, now: 
   return { created }
 }
 
+const POINT_SELECT = { lat: true, lng: true, accuracyM: true, trackedAt: true } as const
+
+/**
+ * Points for a detection window, with any stay that crosses `from` walked
+ * back to its real start.
+ */
+export async function loadDetectionPoints(
+  userId: string,
+  from: Date,
+  to: Date,
+  places: SavedPlace[],
+): Promise<TrackPoint[]> {
+  const walkFrom = new Date(from.getTime() - STAY_WALKBACK_MIN * 60_000)
+  const [windowPoints, earlier] = await Promise.all([
+    prisma.locationPoint.findMany({
+      where: { userId, trackedAt: { gte: from, lte: to } },
+      select: POINT_SELECT,
+      orderBy: { trackedAt: "asc" },
+    }),
+    prisma.locationPoint.findMany({
+      where: { userId, trackedAt: { gte: walkFrom, lt: from } },
+      select: POINT_SELECT,
+      orderBy: { trackedAt: "asc" },
+    }),
+  ])
+  return stitchLookback(earlier, windowPoints, places)
+}
+
+export interface RecordedPlaces {
+  created: number
+  detected: number
+  places: { id: string; name: string; emoji: string; isNew: boolean }[]
+}
+
 /**
  * Detect and record visits in a window. Returns how many check-ins were
  * created; re-running over the same window creates nothing new, so this is
@@ -243,23 +445,61 @@ export async function recordPlaceVisits(
   from: Date,
   to: Date,
   placeId?: string,
-): Promise<{ created: number; detected: number }> {
+): Promise<RecordedPlaces> {
   const places = await prisma.savedPlace.findMany({
     where: placeId ? { userId, id: placeId } : { userId },
     select: { id: true, name: true, emoji: true, lat: true, lng: true, radiusM: true },
   })
-  if (places.length === 0) return { created: 0, detected: 0 }
+  if (places.length === 0) return { created: 0, detected: 0, places: [] }
 
-  const points = await prisma.locationPoint.findMany({
-    where: { userId, trackedAt: { gte: from, lte: to } },
-    select: { lat: true, lng: true, accuracyM: true, trackedAt: true },
-    orderBy: { trackedAt: "asc" },
-  })
-  if (points.length === 0) return { created: 0, detected: 0 }
+  const points = await loadDetectionPoints(userId, from, to, places)
+  if (points.length === 0) return { created: 0, detected: 0, places: [] }
 
   const visits = detectDwells(points, places)
-  const { created } = await recordVisits(userId, visits)
-  return { created, detected: visits.length }
+  const { created, places: touched } = await recordVisits(userId, visits, { points, places })
+  return { created, detected: visits.length, places: touched }
+}
+
+async function coveringCheckIn(
+  userId: string,
+  v: DetectedVisit,
+  ctx?: { points?: TrackPoint[]; places?: SavedPlace[] },
+): Promise<{ id: string; note: string | null; checkedAt: Date } | null> {
+  const window = dedupeWindow(v)
+  const inWindow = await prisma.checkIn.findFirst({
+    where: { userId, savedPlaceId: v.placeId, checkedAt: window },
+    select: { id: true, note: true, checkedAt: true },
+  })
+  if (inWindow) return inWindow
+
+  // A stay that began before the look-back window has its start truncated, so
+  // the original check-in can sit earlier than `start - DEDUPE_MIN`. If the
+  // user never left this saved place since that check-in, it is the same stay.
+  const prior = await prisma.checkIn.findFirst({
+    where: {
+      userId,
+      savedPlaceId: v.placeId,
+      checkedAt: { lte: new Date(v.end.getTime() + DEDUPE_MIN * 60_000) },
+    },
+    orderBy: { checkedAt: "desc" },
+    select: { id: true, note: true, checkedAt: true },
+  })
+  if (!prior) return null
+
+  const places = ctx?.places ?? await prisma.savedPlace.findMany({
+    where: { userId },
+    select: { id: true, name: true, emoji: true, lat: true, lng: true, radiusM: true },
+  })
+  const place = places.find(p => p.id === v.placeId)
+  if (!place) return null
+
+  const points = ctx?.points ?? await prisma.locationPoint.findMany({
+    where: { userId, trackedAt: { gt: prior.checkedAt, lt: v.start } },
+    select: POINT_SELECT,
+    orderBy: { trackedAt: "asc" },
+  })
+  if (!neverLeftSavedPlace(place, places, points, prior.checkedAt, v.start)) return null
+  return prior
 }
 
 /**
@@ -278,6 +518,7 @@ export async function recordPlaceVisits(
 export async function recordVisits(
   userId: string,
   visits: DetectedVisit[],
+  ctx?: { points?: TrackPoint[]; places?: SavedPlace[] },
 ): Promise<{ created: number; places: { id: string; name: string; emoji: string; isNew: boolean }[] }> {
   let created = 0
   const touched = new Map<string, { id: string; name: string; emoji: string; isNew: boolean }>()
@@ -287,11 +528,9 @@ export async function recordVisits(
     const minutes = Math.round((v.end.getTime() - v.start.getTime()) / 60_000)
 
     // Anywhere inside this stay, not just near its middle — see DEDUPE_MIN.
-    const window = dedupeWindow(v)
-    const existing = await prisma.checkIn.findFirst({
-      where: { userId, savedPlaceId: v.placeId, checkedAt: window },
-      select: { id: true, note: true },
-    })
+    // Also: the same continuous stay, even when a sliding look-back truncated
+    // its start so the original check-in sits outside that window.
+    const existing = await coveringCheckIn(userId, v, ctx)
     if (existing) {
       touched.set(v.placeId, touched.get(v.placeId) ?? { id: v.placeId, name: v.name, emoji: v.emoji, isNew: false })
       // The check-in is right; its DURATION was frozen at whatever the stay

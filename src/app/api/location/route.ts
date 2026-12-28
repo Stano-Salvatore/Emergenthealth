@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { getUserTimezone } from "@/lib/user-timezone"
 import { localDateStr, zonedDayRange } from "@/lib/local-date"
 import { detectStops, summariseTrack } from "@/lib/day-stops"
-import { detectDwells, recordVisits } from "@/lib/place-visits"
+import { dayDetectionRange, recordPlaceVisits } from "@/lib/place-visits"
 import { applyKnownModes, buildJourney, modeFixKey, MODE_FIX_PREFIX } from "@/lib/day-journeys"
 import { loadKnownModes } from "@/lib/journey-known"
 import { matchSavedPlace, type PlaceLike } from "@/lib/places"
@@ -28,13 +28,16 @@ import { matchSavedPlace, type PlaceLike } from "@/lib/places"
  */
 async function tagPlacesFromTrack(
   userId: string,
-  points: { lat: number; lng: number; accuracyM: number | null; trackedAt: Date }[],
+  dayStart: Date,
+  dayEnd: Date,
   places: SavedPlaceRow[],
 ): Promise<{ id: string; name: string; emoji: string; isNew: boolean }[]> {
-  if (points.length === 0) return []
   if (places.length === 0) return []
-
-  const { places: touched } = await recordVisits(userId, detectDwells(points, places))
+  // Pad across midnight so an overnight stay is seen whole. Restricting
+  // detection to 00:00–23:59 cut those stays in half and wrote a second
+  // check-in for the morning half.
+  const { from, to } = dayDetectionRange(dayStart, dayEnd)
+  const { places: touched } = await recordPlaceVisits(userId, from, to)
   return touched
 }
 
@@ -168,6 +171,18 @@ export async function GET(req: Request) {
   // after midnight landed on the wrong date and the first two hours of every
   // date belonged to the day before.
   const { start: dayStart, end: dayEnd } = zonedDayRange(timezone, date)
+  // Fetched once and shared: the auto check-ins and the journey's stay names
+  // are asking the same question of the same handful of rows.
+  const savedPlaces = await prisma.savedPlace.findMany({
+    where: { userId: session.user.id },
+    select: { id: true, name: true, emoji: true, lat: true, lng: true, radiusM: true },
+  }).catch(() => [] as SavedPlaceRow[])
+
+  // Tag before the day's own point count is checked: an overnight stay can
+  // leave this calendar day with a single fix after midnight, and that stay
+  // still has to be recorded whole.
+  const autoTagged = await tagPlacesFromTrack(session.user.id, dayStart, dayEnd, savedPlaces).catch(() => [])
+
   const ownTracksRows = await prisma.locationPoint.findMany({
     where: { userId: session.user.id, trackedAt: { gte: dayStart, lte: dayEnd } },
     orderBy: { trackedAt: "asc" },
@@ -180,21 +195,6 @@ export async function GET(req: Request) {
     ownTracksPoints.map(p => ({ lat: p.lat, lon: p.lon, time: p.time, ele: null })),
     400,
   ).map(p => ({ lat: p.lat, lon: p.lon }))
-
-  // The merged track WITH its times kept. A dwell is a duration, so points
-  // stripped of when they happened cannot be judged at all — which is why the
-  // rule this replaces could only ever ask "was I ever within the radius".
-  const allForTagging = ownTracksRows
-    .map(r => ({ lat: r.lat, lng: r.lng, accuracyM: r.accuracyM, trackedAt: r.trackedAt }))
-    .sort((a, b) => a.trackedAt.getTime() - b.trackedAt.getTime())
-  // Fetched once and shared: the auto check-ins and the journey's stay names
-  // are asking the same question of the same handful of rows.
-  const savedPlaces = await prisma.savedPlace.findMany({
-    where: { userId: session.user.id },
-    select: { id: true, name: true, emoji: true, lat: true, lng: true, radiusM: true },
-  }).catch(() => [] as SavedPlaceRow[])
-
-  const autoTagged = await tagPlacesFromTrack(session.user.id, allForTagging, savedPlaces).catch(() => [])
 
   // Where the day was actually spent. Computed on the FULL timestamped series,
   // never the downsampled one: dropping every second fix leaves the shape
