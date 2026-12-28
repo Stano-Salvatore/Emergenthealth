@@ -57,7 +57,7 @@ export function DayAgendaList({
                   className="w-full text-left flex items-stretch gap-2.5 px-3 py-2.5 hover:bg-secondary/40 transition-colors"
                 >
                   <span className={`w-1 rounded-full shrink-0 ${v.className ?? ""}`} style={v.style} />
-                  <span className="w-14 shrink-0 pt-0.5 text-[11px] tabular-nums text-muted-foreground">
+                  <span className="w-16 shrink-0 whitespace-nowrap pt-0.5 text-[11px] tabular-nums text-muted-foreground">
                     {evt.isAllDay ? "All day" : start ? format(start, "HH:mm") : ""}
                     {!evt.isAllDay && end && (
                       <span className="block text-[10px] opacity-70">{format(end, "HH:mm")}</span>

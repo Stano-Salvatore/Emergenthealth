@@ -16,7 +16,7 @@ import { CalendarFab } from "@/components/calendar/CalendarFab"
 import { CraftedCalendarHeader } from "@/components/calendar/CraftedCalendarHeader"
 import { EventDetail } from "@/components/calendar/EventDetail"
 import { MiniMonthPicker } from "@/components/calendar/MiniMonthPicker"
-import { MonthSplitView } from "@/components/calendar/MonthSplitView"
+import { CraftedMonthGrid } from "@/components/calendar/CraftedMonthGrid"
 import { NewEventSheet } from "@/components/calendar/NewEventSheet"
 import { OriginalMonthView } from "@/components/calendar/OriginalMonthView"
 import { TimelineView } from "@/components/calendar/TimelineView"
@@ -228,11 +228,10 @@ export default function CalendarPage() {
     chooseView("day")
   }
 
+  // The month grid already shows the neighbouring days, so a tap only moves
+  // the outline (and the quick-add date). Paging the month is the arrows.
   function selectMonthDay(day: Date) {
     setSelectedDay(day)
-    if (day.getMonth() !== currentMonth.getMonth() || day.getFullYear() !== currentMonth.getFullYear()) {
-      setCurrentMonth(day)
-    }
   }
 
   // Jump the current view to contain a date picked in the mini month-picker,
@@ -367,7 +366,15 @@ export default function CalendarPage() {
 
       {/* Swipe left/right anywhere on the grid to page — a vertical scroll
           through the day never counts (see swipeAction). */}
-      <div className={`flex-1 flex flex-col min-h-0 overflow-y-auto scrollbar-thin ${crafted ? "pb-16" : ""}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div
+        className={`flex min-h-0 flex-1 flex-col scrollbar-thin ${
+          crafted && view === "month"
+            ? "overflow-hidden"
+            : "overflow-y-auto overscroll-y-contain"
+        } ${crafted && view === "agenda" ? "touch-pan-y pb-28" : crafted && view !== "month" ? "pb-16" : ""}`}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+      >
         {view === "agenda" ? (
           <AgendaView from={weekStart} days={AGENDA_DAYS} events={visibleEvents} now={now} onEventClick={setSelectedEvent} crafted={crafted} />
         ) : view !== "month" ? (
@@ -379,11 +386,10 @@ export default function CalendarPage() {
             onSlotClick={(day, hour) => setComposeAt({ day, hour })}
           />
         ) : crafted ? (
-          <MonthSplitView
+          <CraftedMonthGrid
             currentMonth={currentMonth}
             selectedDay={selectedDay}
             events={visibleEvents}
-            crafted
             onSelectDay={selectMonthDay}
             onEventClick={setSelectedEvent}
             onAdd={() => setComposeAt({ day: selectedDay })}
@@ -393,7 +399,7 @@ export default function CalendarPage() {
         )}
       </div>
 
-      {crafted && (
+      {crafted && view !== "month" && (
         <CalendarFab onClick={() => setComposeAt({ day: composeDay() })} />
       )}
 

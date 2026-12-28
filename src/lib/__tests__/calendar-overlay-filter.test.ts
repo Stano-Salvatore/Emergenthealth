@@ -4,25 +4,36 @@ import {
 } from "@/lib/calendar-overlay-filter"
 
 describe("calendar overlay filter", () => {
-  it("keeps check-ins, reminders and daily summaries visible by default", () => {
-    expect(DEFAULT_OVERLAY_FILTER).toEqual({ checkins: true, reminders: true, summaries: true })
+  it("hides location check-ins by default and keeps reminders and daily summaries", () => {
+    expect(DEFAULT_OVERLAY_FILTER).toEqual({ checkins: false, reminders: true, summaries: true })
     expect(overlayFilterActive(DEFAULT_OVERLAY_FILTER)).toBe(false)
+    expect(eventPassesOverlayFilter({ kind: "checkin", title: "Home" }, DEFAULT_OVERLAY_FILTER)).toBe(false)
+    expect(eventPassesOverlayFilter({ kind: "reminder", title: "Bins" }, DEFAULT_OVERLAY_FILTER)).toBe(true)
+    expect(eventPassesOverlayFilter({ title: "Calendar Summary You have 50m" }, DEFAULT_OVERLAY_FILTER)).toBe(true)
   })
 
-  it("treats missing keys as on, and unknown JSON as the defaults", () => {
+  it("fills missing keys from the defaults, and unknown JSON as the defaults", () => {
     expect(parseOverlayFilter(null)).toEqual(DEFAULT_OVERLAY_FILTER)
     expect(parseOverlayFilter("{")).toEqual(DEFAULT_OVERLAY_FILTER)
     expect(parseOverlayFilter(JSON.stringify({ reminders: false }))).toEqual({
-      checkins: true, reminders: false, summaries: true,
+      checkins: false, reminders: false, summaries: true,
+    })
+    expect(parseOverlayFilter(JSON.stringify({ checkins: true }))).toEqual({
+      checkins: true, reminders: true, summaries: true,
     })
   })
 
   it("hides a kind only when its toggle is off", () => {
     const filter = { checkins: false, reminders: true, summaries: false }
     expect(overlayFilterActive(filter)).toBe(true)
+    expect(overlayFilterActive({ checkins: true, reminders: true, summaries: true })).toBe(true)
     expect(eventPassesOverlayFilter({ kind: "checkin", title: "Home" }, filter)).toBe(false)
     expect(eventPassesOverlayFilter({ kind: "reminder", title: "Bins" }, filter)).toBe(true)
     expect(eventPassesOverlayFilter({ title: "Calendar Summary You have no meetings" }, filter)).toBe(false)
+    expect(eventPassesOverlayFilter({
+      title: "📅 0:50",
+      description: "Calendar Summary You have 50m of meetings",
+    }, filter)).toBe(false)
     expect(eventPassesOverlayFilter({ title: "Standup" }, filter)).toBe(true)
   })
 })

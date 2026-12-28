@@ -14,6 +14,14 @@ const EMOJI_RE = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictograp
 
 const META_ONLY = /^[\d:.\s·–—-]+$/
 
+const TAG_RE = /<[^>]+>/g
+
+// RescueTime and some phone calendars split "Calendar Summary" with a
+// zero-width space, a soft hyphen, or a <br>, so a plain includes() misses it.
+const INVISIBLE_RE = /[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g
+
+const DIGEST_RE = /calendar\s*summary|rescuetime\s*summary/i
+
 const NAMED_ENTITIES: Record<string, string> = {
   nbsp: "\u00a0",
   amp: "&",
@@ -51,6 +59,20 @@ export function stripEventEmoji(title: string): string {
   return cleanEventText(title).replace(EMOJI_RE, " ").replace(/\s+/g, " ").trim()
 }
 
+/**
+ * Decode entities, drop tags, emoji, and invisible characters, then collapse
+ * whitespace. Digests are detected on this form so "🗓️ Calendar Summary You
+ * have 50m …" and "&nbsp;Calendar&nbsp;Summary" are the same phrase.
+ */
+export function normalizeEventTitle(input: string | null | undefined): string {
+  if (!input) return ""
+  return cleanEventText(input.replace(TAG_RE, " "))
+    .replace(EMOJI_RE, " ")
+    .replace(INVISIBLE_RE, "")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
 export function leadingEventEmoji(title: string): string | null {
   const m = cleanEventText(title).match(/^\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/u)
   return m ? m[0] : null
@@ -62,29 +84,63 @@ export function titleLooksLikeMeta(title: string): boolean {
   return stripped.length === 0 || META_ONLY.test(stripped)
 }
 
-/** RescueTime / phone-calendar digest rows, after entities are decoded. */
+/** RescueTime / phone-calendar digest rows, after entities, tags, and emoji. */
 export function isDailySummaryTitle(title: string): boolean {
-  const t = cleanEventText(title).toLowerCase()
-  return t.includes("calendar summary") || t.includes("rescuetime summary")
+  return DIGEST_RE.test(normalizeEventTitle(title))
 }
 
 /**
- * The words a chip should show. Prefer the stored title once emoji are gone;
- * if that leaves only a time or a duration, fall back to the first line of
- * the description, then the location, then the stripped title itself.
+ * True when the title or the notes are a Calendar Summary / RescueTime
+ * Summary digest. The phone sometimes stores "You have 50m…" in the
+ * description and leaves a clock (or a bare calendar emoji) as the title.
  */
-export function readableEventTitle(event: {
+export function isDailySummaryEvent(event: {
+  title: string
+  description?: string | null
+}): boolean {
+  return isDailySummaryTitle(event.title) || isDailySummaryTitle(event.description ?? "")
+}
+
+function firstPlainLine(input: string | null | undefined): string {
+  if (!input) return ""
+  const text = cleanEventText(input.replace(TAG_RE, " "))
+  return text.split(/(?<=\.)\s|\n/)[0]?.trim() ?? ""
+}
+
+/**
+ * Full words for a row, with emoji and entities removed. A title that is only
+ * a clock falls through to the description, then the location. Digests are
+ * NOT shortened here — the detail panel uses this so "You have 50m…" stays
+ * readable. Chips go through `readableEventTitle`.
+ */
+export function expandedEventTitle(event: {
   title: string
   description?: string | null
   location?: string | null
 }): string {
   const stripped = stripEventEmoji(event.title)
   if (!titleLooksLikeMeta(event.title)) return stripped || cleanEventText(event.title) || "(No title)"
-  const desc = cleanEventText(event.description?.replace(/<[^>]+>/g, " ")).split(/(?<=\.)\s|\n/)[0]
+  const desc = stripEventEmoji(firstPlainLine(event.description))
   if (desc) return desc
   const location = cleanEventText(event.location)
   if (location) return location
   return stripped || cleanEventText(event.title) || "(No title)"
+}
+
+/**
+ * The words a chip should show. Any Calendar Summary or RescueTime Summary
+ * digest — "You have no meetings", "You have 50m", or anything else after
+ * that phrase — becomes "Daily summary". Otherwise prefer the stored title
+ * once emoji are gone; if that leaves only a time or a duration, fall back
+ * to the first line of the description, then the location.
+ */
+export function readableEventTitle(event: {
+  title: string
+  description?: string | null
+  location?: string | null
+}): string {
+  if (isDailySummaryEvent(event)) return "Daily summary"
+  return expandedEventTitle(event)
 }
 
 /**
@@ -95,18 +151,18 @@ export function displayEventTitle(
   event: { title: string; description?: string | null; location?: string | null },
   crafted: boolean,
 ): string {
-  if (crafted && isDailySummaryTitle(event.title)) return "Daily summary"
+  if (crafted && isDailySummaryEvent(event)) return "Daily summary"
   if (!crafted) return cleanEventText(event.title) || event.title.trim() || "(No title)"
   return readableEventTitle(event)
 }
 
-/** Full title for the detail panel — never shortened. */
+/** Full title for the detail panel — never shortened to "Daily summary". */
 export function detailEventTitle(
   event: { title: string; description?: string | null; location?: string | null },
   crafted: boolean,
 ): string {
   if (!crafted) return cleanEventText(event.title) || event.title.trim() || "(No title)"
-  return readableEventTitle(event)
+  return expandedEventTitle(event)
 }
 
 export function cleanEventDescription(description: string | null | undefined): string {
@@ -119,7 +175,7 @@ export type EventGlyphKind =
   | string
   | undefined
 
-export function eventGlyphName(kind: EventGlyphKind, title: string): "MapPin" | "Bell" | "Pill" | "Check" | "Dumbbell" | "Timer" | "Sparkles" | "Moon" | "Calendar" | "Clock" {
+export function eventGlyphName(kind: EventGlyphKind, title: string, description?: string | null): "MapPin" | "Bell" | "Pill" | "Check" | "Dumbbell" | "Timer" | "Sparkles" | "Moon" | "Calendar" | "Clock" {
   if (kind === "checkin") return "MapPin"
   if (kind === "reminder") return "Bell"
   if (kind === "med") return "Pill"
@@ -127,7 +183,7 @@ export function eventGlyphName(kind: EventGlyphKind, title: string): "MapPin" | 
   if (kind === "workout") return "Dumbbell"
   if (kind === "focus") return "Timer"
   if (kind === "moment") return "Sparkles"
-  if (isDailySummaryTitle(title)) return "Calendar"
+  if (isDailySummaryEvent({ title, description })) return "Calendar"
   const emoji = leadingEventEmoji(title)
   if (emoji === "📍" || emoji === "🏠" || emoji === "🏢") return "MapPin"
   if (emoji === "🔔") return "Bell"

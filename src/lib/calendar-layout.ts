@@ -3,7 +3,8 @@
 // slivers. Cap the columns, keep a readable minimum width, and park the rest
 // in a +N overflow chip.
 
-import { parseISO } from "date-fns"
+import { addDays, differenceInCalendarDays, parseISO, startOfDay } from "date-fns"
+import { parseEventDate } from "@/lib/calendar-event-model"
 
 export const HOUR_HEIGHT = 56
 export const MIN_EVENT_MS = 15 * 60 * 1000
@@ -150,4 +151,153 @@ export function layoutDayEvents<T extends TimedEventLike>(
   flush()
 
   return { placed, overflow }
+}
+
+// --- Month grid: Samsung-style week rows ------------------------------------
+// Multi-day events (Adrianka, Častá, Stay at Erika) are one bar per week row,
+// not a copy in every cell. Single-day events stay in their column, under
+// those lanes, and wrap to two lines while the cell has the room.
+
+export const MONTH_DAY_NUM_PX = 20
+export const MONTH_LANE_PX = 16
+export const MONTH_LANE_GAP_PX = 2
+export const MONTH_CELL_PAD_PX = 4
+export const MONTH_PILL_LINE_PX = 15
+export const MONTH_PILL_WRAP_PX = 28
+export const MONTH_MORE_PX = 12
+
+export interface WeekSpanEvent {
+  id: string
+  start: string | null
+  end: string | null
+  isAllDay: boolean
+}
+
+export interface WeekSpanSegment<T> {
+  event: T
+  /** 0 = Monday … 6 = Sunday, matching the month grid. */
+  startCol: number
+  spanCols: number
+  lane: number
+  /** Round the left end — the event actually starts on this segment. */
+  starts: boolean
+  /** Round the right end — the event actually finishes on this segment. */
+  ends: boolean
+}
+
+export interface WeekRowLayout<T> {
+  spans: WeekSpanSegment<T>[]
+  /** Single-day events per column, all-day first, then by start. */
+  singles: T[][]
+}
+
+export interface PillBudget {
+  shown: number
+  extra: number
+  /** 2 when every visible pill can wrap; 1 when the cell is crowded. */
+  lines: 1 | 2
+}
+
+export function monthLaneBlockPx(laneCount: number): number {
+  if (laneCount <= 0) return 0
+  return laneCount * MONTH_LANE_PX + (laneCount - 1) * MONTH_LANE_GAP_PX
+}
+
+/** Pixels left under the day number and the multi-day lanes. */
+export function monthCellRoom(rowHeight: number, laneCount: number): number {
+  return rowHeight - MONTH_DAY_NUM_PX - monthLaneBlockPx(laneCount) - MONTH_CELL_PAD_PX
+}
+
+/**
+ * How many single-day titles fit in a week-row cell. Wrapped (2-line) pills
+ * when the whole day fits that way; otherwise one line each, and a +N when
+ * something still doesn't fit. +N keeps a short line of its own.
+ */
+export function pillBudget(rowHeight: number, laneCount: number, eventCount: number): PillBudget {
+  if (eventCount <= 0) return { shown: 0, extra: 0, lines: 1 }
+  const room = monthCellRoom(rowHeight, laneCount)
+  if (room < MONTH_PILL_LINE_PX) return { shown: 0, extra: eventCount, lines: 1 }
+
+  const twoFit = Math.floor(room / MONTH_PILL_WRAP_PX)
+  if (twoFit >= eventCount) return { shown: eventCount, extra: 0, lines: 2 }
+
+  const oneFit = Math.floor(room / MONTH_PILL_LINE_PX)
+  if (oneFit >= eventCount) return { shown: eventCount, extra: 0, lines: 1 }
+
+  const withMore = Math.floor((room - MONTH_MORE_PX) / MONTH_PILL_LINE_PX)
+  if (withMore >= 1) return { shown: withMore, extra: eventCount - withMore, lines: 1 }
+  return { shown: 1, extra: eventCount - 1, lines: 1 }
+}
+
+function inclusiveRange(event: WeekSpanEvent): { start: Date; end: Date } | null {
+  if (!event.start) return null
+  const start = startOfDay(parseEventDate(event.start, event.isAllDay))
+  if (Number.isNaN(start.getTime())) return null
+  if (!event.end) return { start, end: start }
+  let end = startOfDay(parseEventDate(event.end, event.isAllDay))
+  if (Number.isNaN(end.getTime())) return { start, end: start }
+  // All-day end is exclusive (midnight after the last day), same as eventCoversDay.
+  if (event.isAllDay) end = addDays(end, -1)
+  if (end.getTime() < start.getTime()) end = start
+  return { start, end }
+}
+
+/**
+ * Lay out one Monday–Sunday row. An event that covers two or more calendar
+ * days becomes a single segment (`startCol` / `spanCols` / `lane`); `starts`
+ * and `ends` say which caps are rounded. Everything else stays in `singles`.
+ */
+export function layoutWeekRow<T extends WeekSpanEvent>(events: T[], weekStart: Date): WeekRowLayout<T> {
+  const week = startOfDay(weekStart)
+  const weekEnd = addDays(week, 6)
+  const pending: Omit<WeekSpanSegment<T>, "lane">[] = []
+  const singles: T[][] = Array.from({ length: 7 }, () => [])
+
+  for (const event of events) {
+    const range = inclusiveRange(event)
+    if (!range) continue
+    const multi = differenceInCalendarDays(range.end, range.start) >= 1
+    if (!multi) {
+      const col = differenceInCalendarDays(range.start, week)
+      if (col >= 0 && col <= 6) singles[col].push(event)
+      continue
+    }
+    if (range.end < week || range.start > weekEnd) continue
+    const first = range.start > week ? range.start : week
+    const last = range.end < weekEnd ? range.end : weekEnd
+    const startCol = differenceInCalendarDays(first, week)
+    const spanCols = differenceInCalendarDays(last, first) + 1
+    if (startCol < 0 || spanCols < 1 || startCol > 6) continue
+    pending.push({
+      event,
+      startCol,
+      spanCols: Math.min(spanCols, 7 - startCol),
+      starts: differenceInCalendarDays(range.start, week) >= 0,
+      ends: differenceInCalendarDays(range.end, weekEnd) <= 0,
+    })
+  }
+
+  pending.sort((a, b) => a.startCol - b.startCol || b.spanCols - a.spanCols || a.event.id.localeCompare(b.event.id))
+  const laneEnds: number[] = []
+  const spans: WeekSpanSegment<T>[] = []
+  for (const span of pending) {
+    const endCol = span.startCol + span.spanCols
+    let lane = laneEnds.findIndex(end => end <= span.startCol)
+    if (lane === -1) {
+      lane = laneEnds.length
+      laneEnds.push(endCol)
+    } else {
+      laneEnds[lane] = endCol
+    }
+    spans.push({ ...span, lane })
+  }
+
+  for (const col of singles) {
+    col.sort((a, b) => {
+      if (a.isAllDay !== b.isAllDay) return a.isAllDay ? -1 : 1
+      return (a.start ?? "").localeCompare(b.start ?? "")
+    })
+  }
+
+  return { spans, singles }
 }

@@ -18,7 +18,11 @@ export function AgendaView({ from, days, events, now, onEventClick, crafted }: {
   const nowMs = now.getTime()
 
   return (
-    <div className="rounded-xl border border-border overflow-hidden divide-y divide-border/60">
+    // shrink-0: this card used to be a column-flex child with overflow-hidden,
+    // which let it shrink to the viewport and clip the rest of the fortnight
+    // (the parent then had nothing left to scroll). Keep the radius clip, but
+    // hold the content height so the page scroller can move through every day.
+    <div className="w-full shrink-0 divide-y divide-border/60 overflow-hidden rounded-xl border border-border">
       {dayList.map(day => {
         const items = events
           .filter(e => eventCoversDay(e, day))
@@ -51,7 +55,7 @@ export function AgendaView({ from, days, events, now, onEventClick, crafted }: {
                       const v = eventVisual(e, "accent", crafted)
                       return <span className={`w-1 self-stretch rounded-full shrink-0 ${v.className ?? ""}`} style={v.style} />
                     })()}
-                    <span className="text-[11px] font-mono text-muted-foreground w-11 shrink-0">
+                    <span className="w-16 shrink-0 whitespace-nowrap text-[11px] font-mono text-muted-foreground">
                       {e.isAllDay ? "all day" : start ? format(start, "HH:mm") : ""}
                     </span>
                     <span className="text-sm min-w-0 flex-1 truncate">
