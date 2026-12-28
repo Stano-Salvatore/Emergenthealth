@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest"
+import { readFileSync } from "node:fs"
 import {
-  layoutDayEvents, layoutWeekRow, maxOverlapColumns, pillBudget,
+  columnLaneCount, dedupeIdenticalMonthEvents, layoutDayEvents, layoutWeekRow,
+  maxOverlapColumns, pillBudget,
 } from "@/lib/calendar-layout"
 
 const day = new Date(2026, 11, 27)
@@ -119,6 +121,60 @@ describe("layoutWeekRow multi-day bars", () => {
   })
 })
 
+describe("per-day month slot packing", () => {
+  // Monday 30 Nov 2026 through Sunday 6 Dec 2026 — the row in the bug report.
+  const week = new Date(2026, 10, 30)
+
+  it("lets a day with no spanning bars keep its own pills under the date", () => {
+    const { spans, singles } = layoutWeekRow([
+      allday("stay-a", "2026-12-03", "2026-12-05"),
+      allday("adrianka", "2026-12-03", "2026-12-05"),
+      allday("stay-b", "2026-12-03", "2026-12-05"),
+      allday("casta", "2026-12-04", "2026-12-07"),
+      { id: "fio", title: "Fio's birthday", start: "2026-12-01", end: "2026-12-02", isAllDay: true },
+      { id: "lamac", title: "Doučovanie - Lamač", start: "2026-12-01T16:00:00", end: "2026-12-01T17:00:00", isAllDay: false },
+    ], week)
+    // Tue 1 Dec is column 1; Thu 3 Dec is column 3.
+    expect(columnLaneCount(spans, 1)).toBe(0)
+    expect(columnLaneCount(spans, 2)).toBe(0)
+    expect(columnLaneCount(spans, 3)).toBeGreaterThanOrEqual(3)
+    expect(singles[1].map(e => e.id)).toEqual(["fio", "lamac"])
+    // A short row that used to hide Dec 1 behind the week's four lanes still
+    // has room for those two titles once the day packs on its own.
+    expect(pillBudget(72, columnLaneCount(spans, 1), singles[1].length).shown).toBe(2)
+    expect(pillBudget(72, 4, singles[1].length)).toEqual({ shown: 0, extra: 2, lines: 1 })
+  })
+
+  it("starts singles under the lowest bar that actually covers that column", () => {
+    const { spans } = layoutWeekRow([
+      allday("adrianka", "2026-12-03", "2026-12-05"),
+      allday("casta", "2026-12-05", "2026-12-07"),
+    ], week)
+    expect(columnLaneCount(spans, 3)).toBe(1) // Thu 3 Dec: Adrianka only
+    expect(columnLaneCount(spans, 5)).toBe(1) // Sat 5 Dec: Častá shares the free lane
+    expect(columnLaneCount(spans, 0)).toBe(0)
+  })
+})
+
+describe("dedupeIdenticalMonthEvents", () => {
+  it("keeps one copy when the same title and exact start/end arrive twice", () => {
+    const kept = dedupeIdenticalMonthEvents([
+      { id: "g", title: "Stay at Erika", start: "2026-12-03", end: "2026-12-05", isAllDay: true },
+      { id: "d", title: "Stay at Erika", start: "2026-12-03", end: "2026-12-05", isAllDay: true },
+      { id: "other", title: "Adrianka", start: "2026-12-03", end: "2026-12-05", isAllDay: true },
+    ])
+    expect(kept.map(e => e.id)).toEqual(["g", "other"])
+  })
+
+  it("does not collapse two stays that share a title but not the dates", () => {
+    const kept = dedupeIdenticalMonthEvents([
+      { id: "a", title: "Stay at Erika", start: "2026-12-03", end: "2026-12-05", isAllDay: true },
+      { id: "b", title: "Stay at Erika", start: "2026-12-10", end: "2026-12-12", isAllDay: true },
+    ])
+    expect(kept).toHaveLength(2)
+  })
+})
+
 describe("pillBudget", () => {
   it("wraps pills to two lines when the cell can hold every event that way", () => {
     expect(pillBudget(100, 0, 2)).toEqual({ shown: 2, extra: 0, lines: 2 })
@@ -131,5 +187,14 @@ describe("pillBudget", () => {
 
   it("shows nothing but +N when the lanes already fill the row", () => {
     expect(pillBudget(48, 1, 3)).toEqual({ shown: 0, extra: 3, lines: 1 })
+  })
+})
+
+describe("Crafted month grid overflow chip", () => {
+  it("never draws +N beside the date number", () => {
+    const src = readFileSync("src/components/calendar/CraftedMonthGrid.tsx", "utf8")
+    expect(src).not.toMatch(/budget\.shown === 0/)
+    expect(src).toMatch(/columnLaneCount/)
+    expect(src).toMatch(/\+\{budget\.extra\}/)
   })
 })

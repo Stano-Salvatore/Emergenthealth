@@ -10,7 +10,6 @@ import {
   ChevronLeft, ChevronRight, RefreshCw, Plus,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { AgendaView } from "@/components/calendar/AgendaView"
 import { CalendarFab } from "@/components/calendar/CalendarFab"
 import { CraftedCalendarHeader } from "@/components/calendar/CraftedCalendarHeader"
@@ -281,11 +280,11 @@ export default function CalendarPage() {
     // 100dvh follows the visible viewport on phones, and the subtraction
     // matches the padding the dashboard shell actually reserves — with 100vh
     // the bottom of the grid ended up under the tab bar.
-    <div className="flex flex-col h-[calc(100dvh_-_8.25rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] lg:h-[calc(100dvh_-_5.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))]">
-      <div className="crafted-only mb-3 shrink-0">
-        <CraftedHeader />
-      </div>
-
+    <div className={`flex flex-col ${
+      crafted && view === "month"
+        ? "max-lg:-mx-3 max-lg:-mt-3 h-[calc(100dvh_-_8.25rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom)_+_0.75rem)] lg:h-[calc(100dvh_-_5.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))]"
+        : "h-[calc(100dvh_-_8.25rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] lg:h-[calc(100dvh_-_5.5rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))]"
+    }`}>
       {crafted ? (
         <CraftedCalendarHeader
           periodLabel={periodLabel}
@@ -304,6 +303,7 @@ export default function CalendarPage() {
           onSync={() => load(visibleFrom, visibleTo, true)}
           onFilterChange={saveOverlayFilter}
           pickerRef={pickerRef}
+          flush={view === "month"}
         />
       ) : (
         <div className="flex items-center justify-between mb-3 flex-shrink-0 gap-2 flex-wrap">
@@ -359,7 +359,9 @@ export default function CalendarPage() {
       )}
 
       {error && (
-        <p className="text-sm text-red-400 mb-3 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20">
+        <p className={`text-sm text-red-400 mb-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20 ${
+          crafted && view === "month" ? "mx-3 px-3" : "px-3"
+        }`}>
           {error} Check that Google Calendar is still connected in Settings, then try Sync.
         </p>
       )}

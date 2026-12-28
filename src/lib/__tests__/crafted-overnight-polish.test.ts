@@ -61,7 +61,9 @@ describe("Crafted overnight polish", () => {
     expect(strip("src/app/dashboard/focus/page.tsx")).toMatch(/lucide=\{Timer\}/)
     expect(strip("src/app/dashboard/chat/page.tsx")).toMatch(/<CraftedHeader\s*\/>/)
     expect(strip("src/app/dashboard/chat/page.tsx")).not.toMatch(/🎤/)
-    expect(strip("src/app/dashboard/calendar/page.tsx")).toMatch(/<CraftedHeader\s*\/>/)
+    expect(strip("src/app/dashboard/calendar/page.tsx")).not.toMatch(/<CraftedHeader\s*\/>/)
+    expect(strip("src/components/calendar/CraftedCalendarHeader.tsx")).toMatch(/Open menu/)
+    expect(strip("src/components/calendar/CraftedCalendarHeader.tsx")).toMatch(/aria-label="Settings"/)
   })
 
   it("lets Overview follow strain when the five-vital band is still quiet", () => {

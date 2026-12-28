@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval,
   format, isToday, isSameDay, isSameMonth,
@@ -11,9 +11,10 @@ import { eventVisual } from "@/lib/calendar-colors"
 import type { CalendarEvent } from "@/lib/calendar-event-model"
 import {
   MONTH_DAY_NUM_PX, MONTH_LANE_GAP_PX, MONTH_LANE_PX,
-  layoutWeekRow, monthLaneBlockPx, pillBudget,
+  columnLaneCount, dedupeIdenticalMonthEvents, layoutWeekRow, monthLaneBlockPx, pillBudget,
   type WeekSpanSegment,
 } from "@/lib/calendar-layout"
+import { eventsForMonthGridCells } from "@/lib/calendar-overlay-filter"
 import { DaySheet } from "./DaySheet"
 
 const WEEKDAYS = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"] as const
@@ -50,6 +51,12 @@ export function CraftedMonthGrid({
   const weeks: Date[][] = []
   for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7))
 
+  // Digests stay in `events` so the tap-a-day sheet can still list them.
+  const gridEvents = useMemo(
+    () => dedupeIdenticalMonthEvents(eventsForMonthGridCells(events)),
+    [events],
+  )
+
   function showDay(day: Date) {
     setSheetMonth(monthKey)
     setSheetDay(day)
@@ -67,12 +74,12 @@ export function CraftedMonthGrid({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card lg:rounded-xl lg:border lg:border-border">
         <div className="grid shrink-0 grid-cols-7 border-b border-border/60">
           {WEEKDAYS.map((label, i) => (
             <div
               key={label}
-              className={`py-1.5 text-center text-[10px] font-semibold tracking-wide ${
+              className={`py-1 text-center text-[10px] font-semibold tracking-wide ${
                 i === 6 ? "text-primary" : "text-muted-foreground"
               }`}
             >
@@ -90,7 +97,7 @@ export function CraftedMonthGrid({
               week={week}
               currentMonth={currentMonth}
               selectedDay={selectedDay}
-              events={events}
+              events={gridEvents}
               onTapDay={tapDay}
               onOpenDay={openDay}
               onEventClick={onEventClick}
@@ -104,7 +111,7 @@ export function CraftedMonthGrid({
         type="button"
         onClick={onAdd}
         aria-label={`Add event on ${format(selectedDay, "MMMM d")}`}
-        className="mx-3 mt-2 mb-1 flex shrink-0 items-center justify-between gap-6 rounded-full border border-border bg-background px-5 py-2.5 shadow-lg shadow-black/10"
+        className="mx-3 mt-1.5 mb-0.5 flex shrink-0 items-center justify-between gap-6 rounded-full border border-border bg-background px-5 py-2 shadow-lg shadow-black/10"
       >
         <span className="text-sm text-muted-foreground">Add on {format(selectedDay, "MMM d")}</span>
         <Plus className="h-5 w-5 text-foreground" />
@@ -146,7 +153,6 @@ function WeekRow({
   const ref = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(0)
   const layout = layoutWeekRow(events, week[0])
-  const laneCount = layout.spans.reduce((max, span) => Math.max(max, span.lane + 1), 0)
 
   useEffect(() => {
     const el = ref.current
@@ -160,7 +166,8 @@ function WeekRow({
     <div ref={ref} className="relative grid h-full min-h-0 grid-cols-7 overflow-hidden border-b border-border/50 last:border-b-0">
       {week.map((day, index) => {
         const singles = layout.singles[index] ?? []
-        const budget = pillBudget(height || 110, laneCount, singles.length)
+        const colLanes = columnLaneCount(layout.spans, index)
+        const budget = pillBudget(height || 120, colLanes, singles.length)
         const shown = singles.slice(0, budget.shown)
         const inMonth = isSameMonth(day, currentMonth)
         const today = isToday(day)
@@ -192,15 +199,12 @@ function WeekRow({
               sunday && inMonth ? "bg-primary/[0.045]" : ""
             } ${selected ? "z-[1] shadow-[inset_0_0_0_1.5px_var(--foreground)]" : ""}`}
           >
-            <div className="flex h-5 shrink-0 items-center justify-center gap-0.5">
+            <div className="flex h-5 shrink-0 items-center justify-center">
               <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-semibold tabular-nums ${numberClass}`}>
                 {format(day, "d")}
               </span>
-              {budget.extra > 0 && budget.shown === 0 && (
-                <span className="text-[9px] font-semibold text-muted-foreground">+{budget.extra}</span>
-              )}
             </div>
-            <div className="shrink-0" style={{ height: monthLaneBlockPx(laneCount) }} />
+            <div className="shrink-0" style={{ height: monthLaneBlockPx(colLanes) }} />
             <div className="flex min-h-0 flex-1 flex-col gap-px overflow-hidden px-0.5 pb-0.5">
               {shown.map(evt => {
                 const visual = eventVisual(evt, "pill", true)
@@ -225,14 +229,14 @@ function WeekRow({
                   </button>
                 )
               })}
-              {budget.extra > 0 && budget.shown > 0 && (
+              {budget.extra > 0 && (
                 <button
                   type="button"
                   onClick={e => {
                     e.stopPropagation()
                     onOpenDay(day)
                   }}
-                  className="text-left text-[10px] font-semibold leading-3 text-muted-foreground"
+                  className="mt-auto text-left text-[10px] font-semibold leading-3 text-muted-foreground"
                 >
                   +{budget.extra}
                 </button>

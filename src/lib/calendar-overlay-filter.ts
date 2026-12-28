@@ -51,3 +51,14 @@ export function eventPassesOverlayFilter(
   if (!filter.summaries && isDailySummaryEvent(event)) return false
   return true
 }
+
+/**
+ * Month cells stay readable by leaving RescueTime / Calendar Summary
+ * digests out of the grid. Day, 3-day, Week, Agenda, and the tap-a-day
+ * sheet still show them unless the overlay toggle is off.
+ */
+export function eventsForMonthGridCells<T extends { title: string; description?: string | null }>(
+  events: T[],
+): T[] {
+  return events.filter(event => !isDailySummaryEvent(event))
+}
