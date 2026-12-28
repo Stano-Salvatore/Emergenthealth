@@ -74,7 +74,7 @@ export function CraftedMonthGrid({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card lg:rounded-xl lg:border lg:border-border">
+      <div className="mx-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card lg:mx-0">
         <div className="grid shrink-0 grid-cols-7 border-b border-border/60">
           {WEEKDAYS.map((label, i) => (
             <div
@@ -111,7 +111,7 @@ export function CraftedMonthGrid({
         type="button"
         onClick={onAdd}
         aria-label={`Add event on ${format(selectedDay, "MMMM d")}`}
-        className="mx-3 mt-1.5 mb-0.5 flex shrink-0 items-center justify-between gap-6 rounded-full border border-border bg-background px-5 py-2 shadow-lg shadow-black/10"
+        className="mx-2 mt-1.5 mb-0.5 flex shrink-0 items-center justify-between gap-6 rounded-full border border-border bg-background px-5 py-2 shadow-lg shadow-black/10 lg:mx-3"
       >
         <span className="text-sm text-muted-foreground">Add on {format(selectedDay, "MMM d")}</span>
         <Plus className="h-5 w-5 text-foreground" />

@@ -198,3 +198,19 @@ describe("Crafted month grid overflow chip", () => {
     expect(src).toMatch(/\+\{budget\.extra\}/)
   })
 })
+
+describe("Crafted calendar mobile chrome", () => {
+  it("insets the month grid and draws left and right borders on a phone", () => {
+    const src = readFileSync("src/components/calendar/CraftedMonthGrid.tsx", "utf8")
+    expect(src).toMatch(/mx-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/)
+    expect(src).not.toMatch(/lg:rounded-xl lg:border lg:border-border/)
+  })
+
+  it("keeps calendar sheets above the Android system bar", () => {
+    const pad = /max\(1\.75rem,\s*calc\(env\(safe-area-inset-bottom\)\s*\+\s*1\.25rem\)\)/
+    expect(readFileSync("src/components/calendar/EventDetail.tsx", "utf8")).toMatch(pad)
+    expect(readFileSync("src/components/calendar/DaySheet.tsx", "utf8")).toMatch(pad)
+    expect(readFileSync("src/components/calendar/NewEventSheet.tsx", "utf8")).toMatch(pad)
+    expect(readFileSync("src/components/calendar/OverflowSheet.tsx", "utf8")).toMatch(pad)
+  })
+})

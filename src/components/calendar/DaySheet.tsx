@@ -26,7 +26,7 @@ export function DaySheet({
         role="dialog"
         aria-label="Day agenda"
         className="relative flex max-h-[78dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-border bg-background shadow-2xl"
-        style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+        style={{ paddingBottom: "max(1.75rem, calc(env(safe-area-inset-bottom) + 1.25rem))" }}
         onClick={e => e.stopPropagation()}
       >
         <div className="flex justify-center pt-2 pb-1">
