@@ -20,13 +20,13 @@ export function DaySheet({
   onAdd: () => void
 }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={onClose}>
       <div className="absolute inset-0 bg-black/40" />
       <div
         role="dialog"
         aria-label="Day agenda"
         className="relative flex max-h-[78dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-border bg-background shadow-2xl"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
         onClick={e => e.stopPropagation()}
       >
         <div className="flex justify-center pt-2 pb-1">

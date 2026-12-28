@@ -171,6 +171,7 @@ export interface WeekSpanEvent {
   start: string | null
   end: string | null
   isAllDay: boolean
+  title?: string
 }
 
 export interface WeekSpanSegment<T> {
@@ -203,7 +204,24 @@ export function monthLaneBlockPx(laneCount: number): number {
   return laneCount * MONTH_LANE_PX + (laneCount - 1) * MONTH_LANE_GAP_PX
 }
 
-/** Pixels left under the day number and the multi-day lanes. */
+/**
+ * How many spanning-bar lanes actually cover this column. A day with no
+ * multi-day events (Dec 1 while Dec 3–6 are packed) returns 0, so its
+ * single-day pills start right under the date instead of waiting for the
+ * week's tallest stack. Empty lanes in the middle still count: bars stay
+ * on the week-wide lane so a stay remains one continuous strip.
+ */
+export function columnLaneCount<T>(spans: WeekSpanSegment<T>[], col: number): number {
+  let max = 0
+  for (const span of spans) {
+    if (col >= span.startCol && col < span.startCol + span.spanCols) {
+      max = Math.max(max, span.lane + 1)
+    }
+  }
+  return max
+}
+
+/** Pixels left under the day number and the multi-day lanes on this column. */
 export function monthCellRoom(rowHeight: number, laneCount: number): number {
   return rowHeight - MONTH_DAY_NUM_PX - monthLaneBlockPx(laneCount) - MONTH_CELL_PAD_PX
 }
@@ -227,6 +245,35 @@ export function pillBudget(rowHeight: number, laneCount: number, eventCount: num
   const withMore = Math.floor((room - MONTH_MORE_PX) / MONTH_PILL_LINE_PX)
   if (withMore >= 1) return { shown: withMore, extra: eventCount - withMore, lines: 1 }
   return { shown: 1, extra: eventCount - 1, lines: 1 }
+}
+
+function boundKey(value: string | null, isAllDay: boolean): string {
+  if (!value) return ""
+  if (isAllDay || !value.includes("T")) return value.slice(0, 10)
+  return value
+}
+
+/**
+ * Drop copies that share a title and the same start/end. Google and the
+ * phone sometimes both keep "Stay at Erika" for the same nights; drawing
+ * both wastes a spanning lane and pushes every other bar down.
+ */
+export function dedupeIdenticalMonthEvents<T extends {
+  title: string
+  start: string | null
+  end: string | null
+  isAllDay?: boolean
+}>(events: T[]): T[] {
+  const seen = new Set<string>()
+  const out: T[] = []
+  for (const event of events) {
+    const allDay = Boolean(event.isAllDay)
+    const key = `${event.title.trim().toLowerCase()}|${boundKey(event.start, allDay)}|${boundKey(event.end, allDay)}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(event)
+  }
+  return out
 }
 
 function inclusiveRange(event: WeekSpanEvent): { start: Date; end: Date } | null {

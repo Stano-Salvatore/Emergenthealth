@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import {
   DEFAULT_OVERLAY_FILTER, parseOverlayFilter, overlayFilterActive, eventPassesOverlayFilter,
+  eventsForMonthGridCells,
 } from "@/lib/calendar-overlay-filter"
 
 describe("calendar overlay filter", () => {
@@ -35,5 +36,25 @@ describe("calendar overlay filter", () => {
       description: "Calendar Summary You have 50m of meetings",
     }, filter)).toBe(false)
     expect(eventPassesOverlayFilter({ title: "Standup" }, filter)).toBe(true)
+  })
+})
+
+describe("month grid digest filtering", () => {
+  it("hides Daily summary rows from month cells and keeps the real events", () => {
+    const kept = eventsForMonthGridCells([
+      { title: "Calendar Summary You have 50m of meetings" },
+      { title: "🗓️ Calendar Summary You have no meetings", description: null },
+      { title: "Doučovanie - Lamač" },
+      { title: "REX 1877" },
+    ])
+    expect(kept.map(e => e.title)).toEqual(["Doučovanie - Lamač", "REX 1877"])
+  })
+
+  it("still hides a digest whose title is only a clock and the notes carry the summary", () => {
+    const kept = eventsForMonthGridCells([
+      { title: "📅 0:50", description: "Calendar Summary You have 50m of meetings" },
+      { title: "Pohovor Best Nanny" },
+    ])
+    expect(kept.map(e => e.title)).toEqual(["Pohovor Best Nanny"])
   })
 })
