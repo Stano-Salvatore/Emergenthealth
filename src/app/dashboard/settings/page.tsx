@@ -51,6 +51,7 @@ import { HelpCard } from "@/components/settings/HelpCard"
 import { AppUpdateCard } from "@/components/settings/AppUpdateCard"
 import { InviteCard } from "@/components/settings/InviteCard"
 import { SettingsSection } from "@/components/settings/SettingsSection"
+import { IosInstallLink } from "@/components/install/IosInstallLink"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { CraftedSettingsLinks } from "@/components/crafted/CraftedSettingsLinks"
 import { SignOutCard } from "@/components/settings/SignOutCard"
@@ -311,6 +312,7 @@ export default async function SettingsPage({
       <InviteCard />
       <PasskeyManager />
       <SessionsCard />
+      <IosInstallLink />
       <HelpCard />
       <SignOutCard email={session.user.email} />
       </SettingsSection>

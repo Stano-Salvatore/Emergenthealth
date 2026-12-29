@@ -99,6 +99,9 @@ export function WidgetSetupCapacitor() {
     setTimeout(() => setCopied(false), 2000)
   }
 
+  // Android home screen widgets exist only in the Android app.
+  if (!onAndroid) return null
+
   return (
     <Card>
       <CardContent className="pt-4 pb-4 space-y-4">

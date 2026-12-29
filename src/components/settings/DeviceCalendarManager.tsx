@@ -9,6 +9,7 @@ import {
   requestPermission,
   syncToServer,
 } from "@/lib/native/device-calendar"
+import { isNativeShell } from "@/lib/native/shell"
 
 type Status = "checking" | "unavailable" | "ready" | "syncing" | "done" | "error"
 
@@ -69,7 +70,9 @@ export function DeviceCalendarManager({ lastSync }: { lastSync?: string | null }
   const fmtTime = (iso: string) =>
     new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 
-  // Not running in the Android app (or an APK without the calendar plugin)
+  // Not running in the Android app (or an APK without the calendar plugin).
+  // Outside the Android app the card only explained that, so it stays out.
+  if (status === "unavailable" && !isNativeShell()) return null
   if (status === "unavailable") {
     return (
       <Card className="border-border/50">

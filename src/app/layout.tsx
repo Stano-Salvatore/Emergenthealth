@@ -45,7 +45,20 @@ const nunito = Nunito({
   weight: ["400", "600", "700", "800"],
 })
 
+function appOrigin(): URL | undefined {
+  const raw = (process.env.NEXT_PUBLIC_APP_URL || process.env.AUTH_URL || "").trim()
+  if (!raw) return undefined
+  try {
+    return new URL(raw)
+  } catch {
+    return undefined
+  }
+}
+
 export const metadata: Metadata = {
+  // Absolute URLs for link previews and icons. Unset, Next falls back to
+  // localhost and warns on every build.
+  metadataBase: appOrigin(),
   title: {
     default: "Emergenthealth — Your health, finally in one place",
     template: "%s | Emergenthealth",
@@ -74,6 +87,9 @@ export const metadata: Metadata = {
   keywords: ["health dashboard", "oura ring", "habit tracking", "health analytics", "health connect", "strava", "sleep tracking"],
   other: {
     "mobile-web-app-capable": "yes",
+    // iOS before 16.4 opens a Home Screen app full screen only with this tag;
+    // newer iOS reads the manifest's display instead. Harmless elsewhere.
+    "apple-mobile-web-app-capable": "yes",
   },
 }
 
