@@ -4,16 +4,14 @@ import {
   Activity, Bell, BookOpen, Calendar, CalendarDays, Clock,
   Dumbbell, FileText, Flame, Flower2, Heart, HeartPulse, Home,
   LayoutGrid, Leaf, Lightbulb, LineChart, Mail, MapPin, Music, Newspaper,
-  NotebookPen, Pill, Search, Settings, Sprout, Sunrise, Target,
+  NotebookPen, Pill, Search, Settings, MessageCircle, Sunrise, Target,
   Ruler, Timer, Utensils, Watch, type LucideIcon,
 } from "lucide-react"
-import { EmergyAvatar } from "@/components/emergy/EmergyAvatar"
-import { useEmergyState } from "@/lib/emergy-store"
 
 const ICONS: Record<string, LucideIcon> = {
   "/dashboard": Home,
   "/dashboard/health": Heart,
-  "/dashboard/chat": Sprout,
+  "/dashboard/chat": MessageCircle,
   "/dashboard/intake": LayoutGrid,
   "/dashboard/insights": LineChart,
   "/dashboard/habits": Activity,
@@ -54,21 +52,11 @@ const ICONS: Record<string, LucideIcon> = {
 export function NavIcon({
   href,
   className,
-  emergy,
 }: {
   href: string
   className?: string
-  emergy?: boolean
 }) {
-  const mood = useEmergyState()
   const path = href.split("?")[0]
-  if (emergy || path === "/dashboard/chat") {
-    return (
-      <span className={className} aria-hidden>
-        <EmergyAvatar mood={mood} fit="icon" size={18} />
-      </span>
-    )
-  }
   const Icon = ICONS[href] ?? ICONS[path] ?? LayoutGrid
   return <Icon className={className} aria-hidden />
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import { rewordEmergyMessage } from "@/lib/emergy-reword"
 import { streamChatEvents } from "@/lib/claude"
 import { runQuickLog } from "@/lib/quick-log-run"
 import { runQuickAnswer } from "@/lib/quick-answer-run"
@@ -273,5 +274,5 @@ export async function GET(req: NextRequest) {
     take: conversationId ? 200 : 100,
   })
 
-  return NextResponse.json(messages.reverse())
+  return NextResponse.json(messages.reverse().map(m => ({ ...m, content: rewordEmergyMessage(m.role, m.content) })))
 }

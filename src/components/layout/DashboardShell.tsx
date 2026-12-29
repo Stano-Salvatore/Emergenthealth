@@ -208,7 +208,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           // phone.
           webMode ? "p-6" : cn(
             "p-3 lg:p-6 lg:pb-6",
-            crafted ? "pb-[calc(6.75rem+env(safe-area-inset-bottom))]" : "pb-[calc(7.25rem+env(safe-area-inset-bottom))]",
+            crafted ? "pb-[calc(7.25rem+env(safe-area-inset-bottom))]" : "pb-[calc(7.25rem+env(safe-area-inset-bottom))]",
             !open && "lg:pt-6 lg:pl-6",
           )
         )}>

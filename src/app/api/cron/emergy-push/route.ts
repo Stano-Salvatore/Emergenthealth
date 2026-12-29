@@ -12,29 +12,29 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 export const maxDuration = 60 // an all-user loop
 
-// The drama stays; the abstraction goes. These used to be fixed strings, so
-// the 3pm nag read exactly the same whether you had drunk nothing at all or
-// were two hundred millilitres short — and a nag that cannot tell those apart
-// is one you learn to swipe away. Every line now carries the figure that
-// triggered it, which is the one thing this app has that a generic wellness
-// reminder does not.
-// The clock is the user's real local time: the scream can land any time in
-// the window below, and "IT IS 3PM" at 19:40 is the app lying in capitals.
+// Calm, friendly, sentence case: no capitals, no emoji, no guilt. Every line
+// still carries the figure that triggered it, so a nudge can tell "nothing
+// yet" apart from "a little behind".
 const SCREAM_WATER = [
-  (ml: number, time: string) => `${ml}ml TODAY. IT IS ${time}. I AM BEGGING YOU 💧💧💧`,
-  (ml: number) => `I HAVE SEEN ${ml}ml GO IN TODAY AND I AM WILTING`,
-  (ml: number) => `WATER. NOW. ${ml}ml IS NOT ENOUGH AND YOUR PLANT IS DYING 🌵`,
+  (ml: number, time: string) => ml <= 0
+    ? `No water logged yet today, and it's ${time}. A glass now would help.`
+    : `Only ${ml}ml logged so far today, and it's ${time}. A glass now would help.`,
+  (ml: number) => ml <= 0
+    ? "No water logged yet today. A glass now would be a good start."
+    : `Only ${ml}ml logged so far today. A glass now would be a good start.`,
+  (ml: number) => ml <= 0
+    ? "No water logged yet today. A glass now would help."
+    : `Only ${ml}ml logged so far today. A glass now would help.`,
 ]
-// Behind, but drinking: a word, not a scream. The capitals are kept for a day
-// that has barely started, so they still mean something when they arrive.
+// Behind, but drinking: a gentle word.
 const NUDGE_WATER = [
-  (ml: number, behind: number) => `${ml}ml so far — about ${behind}ml behind where I'd like us by now. A glass? 💧`,
-  (ml: number, behind: number, time: string) => `${time} and ${ml}ml in. We're ${behind}ml off pace — one glass closes most of it 🌱`,
+  (ml: number, behind: number) => `${ml}ml so far, about ${behind}ml behind your usual pace by now. A glass would help.`,
+  (ml: number, behind: number, time: string) => `It's ${time} and you've logged ${ml}ml. You're about ${behind}ml behind pace, and one glass would close most of that.`,
 ]
 const SCREAM_HABITS = [
-  (done: number, total: number, time: string) => `${done} OF ${total} HABITS. IT IS ${time}. WE ARE BOTH SUFFERING 😭`,
-  (done: number, total: number) => `${total - done} HABITS STILL UNDONE... IT IS ALMOST TOO LATE`,
-  (done: number, total: number) => `${done}/${total} DONE. FINISH THEM OR I DROP ALL MY LEAVES`,
+  (done: number, total: number, time: string) => `You've done ${done} of ${total} habits due today, and it's ${time}. There's still time for the rest.`,
+  (done: number, total: number) => `${total - done} of today's ${total} habits ${total - done === 1 ? "is" : "are"} still open, whenever you have a moment.`,
+  (done: number, total: number) => `You've done ${done} of ${total} habits due today. One now would be a nice start on the rest.`,
 ]
 
 // Emergy's afternoon nudge, from 15:00 in each user's OWN afternoon.
@@ -178,7 +178,7 @@ export async function GET(req: NextRequest) {
 
     if (!message) return
     const delivered = await sendToUser(subs, {
-      title: "Emergy 🌱",
+      title: "Emergy",
       body: message,
       url,
       tag,

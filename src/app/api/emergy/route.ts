@@ -9,35 +9,35 @@ import { DAY_TURNS_AT_HOUR } from "@/lib/checkin-mode"
 
 export type EmergyState = "thriving" | "happy" | "okay" | "tired" | "wilting" | "screaming"
 
-// Screaming messages
+// Emergy's short status lines: calm, friendly, sentence case, no emoji.
 const SCREAM_WATER = [
-  "I'M SO THIRSTY PLEASE DRINK SOMETHING 💧",
-  "HELLO?? WATER?? ANYONE HOME??",
-  "it's been hours and zero water bestie 🥲",
+  "No water logged yet today. A glass now would help.",
+  "Nothing to drink logged yet today. Want to add a glass?",
+  "It's been a while with no water logged. A glass now would help.",
 ]
 const SCREAM_HABITS = [
-  "THE HABITS AREN'T GOING TO COMPLETE THEMSELVES 🚨",
-  "EXCUSE ME YOU FORGOT YOUR HABITS??",
-  "we're running out of day!! complete your habits!! 😤",
+  "Some of today's habits are still open, whenever you have a moment.",
+  "A few habits are still open today. There's still time for them.",
+  "Today's habits aren't finished yet. One now would be a nice start.",
 ]
 const HAPPY_MSG = [
-  "you're doing amazing!! i'm so proud 🌸",
-  "look how healthy we both are!! 💪",
-  "your streaks are making me BLOOM 🌺",
-  "great sleep last night hehe 😌",
-  "hydration check: absolutely stellar ✅",
+  "You're doing well today.",
+  "Things look good today, for both of us.",
+  "Your streaks are going nicely.",
+  "Good sleep last night.",
+  "Your water intake looks great today.",
 ]
 const TIRED_MSG = [
-  "maybe go to bed a little earlier tonight? 🥺",
-  "i noticed your sleep was rough... 😴",
-  "we both could use some rest, hm?",
+  "Maybe go to bed a little earlier tonight?",
+  "Your sleep looked a bit rough. An easier evening might help.",
+  "We could both use some rest.",
 ]
 const OKAY_MSG = [
-  "hey!! how are you doing today? 👀",
-  "don't forget to drink some water~",
-  "your habits are waiting for you!",
-  "i believe in you today 🌱",
-  "small steps still count, you know 🍃",
+  "Hey, how are you doing today?",
+  "Don't forget to drink some water.",
+  "Your habits are waiting for you.",
+  "I believe in you today.",
+  "Small steps still count.",
 ]
 
 function pick<T>(arr: T[]): T {

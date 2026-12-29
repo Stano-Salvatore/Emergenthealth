@@ -128,11 +128,16 @@ export function detectAnomaly(spec: MetricSpec, history: DayValue[]): Anomaly | 
   const direction: "above" | "below" = z > 0 ? "above" : "below"
   const concerning = spec.direction === "higher-is-worse" ? direction === "above" : direction === "below"
 
+  const summary = describeDeviation({
+    metric: spec.key,
+    label: spec.label,
+    unit: spec.unit,
+    value: today.value,
+    baseline,
+    direction,
+    runDays: isDrift && !isSpike ? runLength : null,
+  })
   const r = (n: number) => Math.round(n * 10) / 10
-  const word = direction === "above" ? "above" : "below"
-  const summary = isDrift && !isSpike
-    ? `${spec.label} has been ${word} your usual ${r(baseline)}${spec.unit} for ${runLength} days (now ${r(today.value)}${spec.unit})`
-    : `${spec.label} is ${r(shift)}${spec.unit} ${word} your usual ${r(baseline)}${spec.unit} (${r(today.value)}${spec.unit})`
 
   return {
     metric: spec.key,
@@ -148,6 +153,48 @@ export function detectAnomaly(spec: MetricSpec, history: DayValue[]): Anomaly | 
     date: today.date,
     summary,
   }
+}
+
+/**
+ * One sentence for "today vs your usual", with the three numbers kept apart:
+ * what was measured, how far that is from usual, and what usual is.
+ *
+ * The old shape — "Sleep duration is 3.9h below your usual 6.9h (3h)" — put
+ * the gap first and the actual value in brackets, so it read as if 3.9h was
+ * the night's sleep (or as if the bracket was the gap). Now the measured
+ * value leads and the gap is named as a gap:
+ *   "You slept 3h, about 3.9h less than your usual 6.9h."
+ */
+export function describeDeviation(d: {
+  metric: string
+  label: string
+  unit: string
+  value: number
+  baseline: number
+  direction: "above" | "below"
+  /** Set for a multi-day drift; null for a one-day spike. */
+  runDays?: number | null
+}): string {
+  const r = (n: number) => Math.round(n * 10) / 10
+  const u = d.unit
+  const value = `${r(d.value)}${u}`
+  const usual = `${r(d.baseline)}${u}`
+  const gap = `${r(Math.abs(d.value - d.baseline))}${u}`
+  const above = d.direction === "above"
+  const sleep = d.metric === "sleepDuration"
+
+  if (d.runDays != null) {
+    const subject = sleep ? "Your sleep" : d.label
+    return `${subject} has stayed ${above ? "above" : "below"} your usual ${usual} for ${d.runDays} days, most recently at ${value}`
+  }
+
+  const lead = sleep ? `You slept ${value}` : `${d.label} ${d.metric === "steps" ? "were" : "was"} ${value}`
+  const cmp = sleep
+    ? (above ? "more" : "less")
+    : d.metric === "steps"
+      ? (above ? "more" : "fewer")
+      : (above ? "higher" : "lower")
+  return `${lead}, about ${gap} ${cmp} than your usual ${usual}`
 }
 
 // ── The night question ────────────────────────────────────────────────────────

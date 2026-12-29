@@ -89,22 +89,27 @@ export function BottomNav() {
           {craftedTabs.map(t => {
             if (t.href === "/dashboard/chat") {
               return (
+                // Raised above the bar like a centre hero item: the 44px circle
+                // is 12px taller than the other tabs' 32px pill, and -mt-3 lifts
+                // exactly that, so the "Emergy" label stays on the same line.
                 <Link
                   key={t.href}
                   href={t.href}
-                  className="flex flex-col items-center gap-0.5 flex-1 min-w-0 relative"
+                  className="flex flex-col items-center gap-0.5 flex-1 min-w-0 relative -mt-3"
                   aria-label="Emergy"
                 >
                   <div className={cn(
-                    "flex items-center justify-center w-12 h-8 rounded-full",
-                    chatActive ? "bg-primary/15" : "bg-transparent"
-                  )}>
-                    <EmergyAvatar mood={emergyState} fit="icon" size={28} />
+                    "relative flex items-center justify-center w-11 h-11 rounded-full border shadow-md transition-all duration-200",
+                    chatActive ? "bg-primary/15 border-primary/40" : "border-border"
+                  )}
+                  style={{ background: chatActive ? undefined : "var(--crafted-nav, var(--background))" }}
+                  >
+                    <EmergyAvatar mood={emergyState} fit="icon" size={40} />
                     {needsAttention && !chatActive && (
                       <span
                         data-pulse="attention"
                         aria-label="Emergy has something for you"
-                        className="absolute top-0.5 right-2.5 w-2.5 h-2.5 rounded-full bg-status-off animate-pulse"
+                        className="absolute top-0 right-0.5 w-2.5 h-2.5 rounded-full bg-status-off animate-pulse"
                       />
                     )}
                   </div>

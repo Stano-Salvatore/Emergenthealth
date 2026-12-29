@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
       : `Short night (${(sleepMin! / 60).toFixed(1)}h) and readiness at ${readiness} today — an earlier night would repay some of that.`
 
     const delivered = await sendToUser(subs, {
-      title: "Emergy 🌱",
+      title: "Emergy",
       body,
       url: "/dashboard",
       tag: "wind-down",

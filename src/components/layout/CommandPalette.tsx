@@ -154,7 +154,7 @@ export function CommandPalette() {
                   i === selected ? "bg-primary/10 text-primary" : "text-foreground hover:bg-secondary/50"
                 )}
               >
-                <NavIcon href={item.href} className="h-4 w-4 shrink-0" emergy={item.href === "/dashboard/chat"} />
+                <NavIcon href={item.href} className="h-4 w-4 shrink-0" />
                 <span className="text-sm font-medium">{item.label}</span>
                 <span className="ml-auto text-xs text-muted-foreground">{item.section}</span>
               </button>

@@ -125,8 +125,8 @@ class EmergyAvatarElement extends HTMLElement {
       this._ctx2d.drawImage(img, i * POSTER_PX, 0, POSTER_PX, POSTER_PX, (c.width - d) / 2, (c.height - d) / 2, d, d)
       return
     }
-    // slots of 30 CSS px or less (nav icons) get a tighter framing
-    const tiny = !!felt && this._fit === "icon" && this._canvas.width <= 60
+    // slots of 44 CSS px or less (nav icons, incl. the raised 40px centre tab) get a tighter framing
+    const tiny = !!felt && this._fit === "icon" && this._canvas.width <= 88
     const fit = tiny ? "tiny" : this._fit
     const f = felt ? felt.FELT_FITS[fit] : FITS[fit]
     if (ctx.lastFit !== fit) {
