@@ -13,6 +13,7 @@ import { useEffect } from "react"
 import { drainActionOutbox, registerNotificationActionHandler, resyncNotifications } from "@/lib/native/notifications"
 import { syncScreenTime } from "@/lib/native/screen-time"
 import { registerNativePush, reviveHead, takePendingSay } from "@/lib/native/bubble"
+import { chatBubbleStatus } from "@/lib/native/chat-bubbles"
 import { takePendingWake } from "@/lib/native/wake-word"
 import { drainPhone as drainPhoneBuffers } from "@/lib/native/phone-uploads"
 
@@ -24,6 +25,11 @@ export function NativeBridge() {
     async function sync() {
       if (document.visibilityState !== "visible") return
 
+      // The first open after updating to chat bubbles moves the nudges over now.
+      if (!localStorage.getItem("chat_nudges_moved") && await chatBubbleStatus()) {
+        localStorage.setItem("chat_nudges_moved", "1")
+        localStorage.removeItem(LS_KEY)
+      }
       const last = localStorage.getItem(LS_KEY)
       if (last && Date.now() - parseInt(last) < THROTTLE_MS) return
 

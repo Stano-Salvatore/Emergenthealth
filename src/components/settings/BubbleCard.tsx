@@ -24,6 +24,7 @@ import {
   type HeadStatus,
 } from "@/lib/native/bubble"
 import { resyncNotifications } from "@/lib/native/notifications"
+import { chatBubbleStatus } from "@/lib/native/chat-bubbles"
 import { InfoNote } from "@/components/ui/info-note"
 
 /**
@@ -68,13 +69,15 @@ export function BubbleCard() {
    */
   const [channels, setChannels] = useState<{ nativeDevices: number; webSubscriptions: number } | null>(null)
   const [clearing, setClearing] = useState(false)
+  const [hasChats, setHasChats] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       // Everything the CARD needs is on-device and answers immediately.
-      const [a, h] = await Promise.all([bubbleAvailability(), headStatus()])
+      const [a, h, c] = await Promise.all([bubbleAvailability(), headStatus(), chatBubbleStatus()])
       if (cancelled) return
+      setHasChats(c !== null)
       setState(a)
       setHead(h)
       setPops(headPopsEnabled())
@@ -182,8 +185,10 @@ export function BubbleCard() {
         ) : head ? (
           <div className="space-y-2">
             <p className="text-xs text-muted-foreground">
-              <span className="text-foreground font-medium">Chat head.</span> Emergy sits on
-              top of whatever you&apos;re doing, like a Messenger bubble.
+              <span className="text-foreground font-medium">Chat head.</span>{" "}
+              {hasChats
+                ? "Keeps Emergy floating over other apps all the time. Tap him to open the small chat."
+                : "Emergy sits on top of whatever you're doing, like a Messenger bubble."}
             </p>
             <InfoNote label="How the chat head works">
               <p>
@@ -285,7 +290,7 @@ export function BubbleCard() {
               <span className="text-foreground font-medium">Reaching him when the app is closed.</span>{" "}
               {reach === "registered" && (
                 <span className="text-status-on">
-                  Registered. Messages sent while the app is shut arrive here directly, and can pop him out.
+                  {hasChats ? "Connected. Emergy can reach this phone while the app is closed." : "Registered. Messages sent while the app is shut arrive here directly, and can pop him out."}
                 </span>
               )}
               {reach === "not-configured" && (
@@ -353,7 +358,7 @@ export function BubbleCard() {
           </div>
         )}
 
-        <div className="border-t border-border pt-3 space-y-2">
+        {!hasChats && <div className="border-t border-border pt-3 space-y-2">
           {/* The bubble — kept, but no longer described as the pop-out. */}
           <p className="text-xs text-muted-foreground">
             <span className="text-foreground font-medium">Bubble.</span>{" "}
@@ -391,7 +396,7 @@ export function BubbleCard() {
               Sent. This app build can&apos;t tell whether it floated — check your screen.
             </p>
           )}
-        </div>
+        </div>}
 
         {error && <p className="text-xs text-status-off">{error}</p>}
       </CardContent>

@@ -28,6 +28,8 @@ import { NOTIF_CHOICE_LS, notificationPromptHeld } from "@/lib/onboarding-prefs"
 
 import { activeOn, packOf } from "@/lib/med-schedule"
 import { scheduleHeadPops } from "@/lib/native/bubble"
+import { chatBubbleStatus, scheduleChatNudges, type ChatNudge } from "@/lib/native/chat-bubbles"
+import { chatLine } from "@/lib/emergy-chat-push"
 import { isScheduledOn } from "@/lib/habit-schedule"
 import { normalizeRepeat, occurrencesBetween } from "@/lib/recurrence"
 
@@ -429,6 +431,15 @@ export function buildPops(
 }
 
 /** The one-shot "how did today go?" — outside the repeating nudges' ids. */
+/** The daily nudges, in the shape the native chat schedules them. */
+export function buildChatNudges(scheduled: { id: number; title: string; body?: string; schedule?: any; extra?: any }[]): ChatNudge[] {
+  return scheduled.filter(s => s.extra?.kind === "nudge").map(s => {
+    const base = { id: s.id, message: chatLine(s.title, s.body ?? "", false), link: s.extra.url as string }
+    const on = s.schedule?.on
+    return on ? { ...base, daily: true, hour: on.hour, minute: on.minute } : { ...base, at: new Date(s.schedule?.at).getTime() }
+  })
+}
+
 const INTENTION_NUDGE_ID = 910004
 const INTENTION_NUDGE_HOUR = 20
 
@@ -627,7 +638,10 @@ export async function syncNotifications(
       }
     }
 
-    if (toSchedule.length === 0) return 0
+    if (toSchedule.length === 0) {
+      await bridge(() => scheduleChatNudges([]), null)
+      return 0
+    }
     const capped = toSchedule.slice(0, MAX_SCHEDULED)
 
     // The same list, again, as alarms that make Emergy pop out and say it —
@@ -638,11 +652,17 @@ export async function syncNotifications(
     // Awaited, not fired and forgotten: the settings toggle reads the count
     // straight after this returns, and a race there would have the card
     // reporting the previous sync's number as if it were this one's.
-    await scheduleHeadPops(buildPops(capped, nudgePrefs, new Date(), nudgesEnabled()))
+    // With chats on, nudges arrive as messages from Emergy. Reminders keep
+    // their own notifications, because those carry Done and Took it.
+    const asChat = await bridge(() => scheduleChatNudges(buildChatNudges(capped)), null)
+    const plain = asChat === null ? capped : capped.filter(s => s.extra?.kind !== "nudge")
+
+    await scheduleHeadPops(buildPops(plain, nudgePrefs, new Date(), asChat === null && nudgesEnabled()))
+    if (plain.length === 0) return capped.length
 
     // A schedule call that never answers means nothing was laid down, so it
     // must not be reported as success.
-    const ok = await bridge(async () => { await ln.schedule({ notifications: fromEmergy(capped) }); return true }, false)
+    const ok = await bridge(async () => { await ln.schedule({ notifications: fromEmergy(plain) }); return true }, false)
     return ok ? capped.length : 0
   } catch {
     return 0
@@ -928,7 +948,8 @@ export async function getScheduledStatus(): Promise<ScheduledStatus> {
       const at = n?.schedule?.at ? new Date(n.schedule.at).getTime() : NaN
       if (Number.isFinite(at) && (next === null || at < next)) next = at
     }
-    return { available: true, pending: list.length, nextAt: next !== null ? new Date(next).toISOString() : null }
+    const chats = (await bridge(() => chatBubbleStatus(), null))?.scheduled ?? 0
+    return { available: true, pending: list.length + chats, nextAt: next !== null ? new Date(next).toISOString() : null }
   } catch {
     return { available: false, pending: 0, nextAt: null }
   }
@@ -1177,6 +1198,7 @@ export async function resyncNotifications(): Promise<number | null> {
         const ln = getPlugin()
         const ids = [...buildNudges({ morningHour: 0, noon: true, evening: true }).map(n => n.id), INTENTION_NUDGE_ID]
         await bridge<unknown>(() => ln.cancel({ notifications: ids.map(id => ({ id })) }), null)
+        await bridge(() => scheduleChatNudges([]), null)
       }
       return null
     }

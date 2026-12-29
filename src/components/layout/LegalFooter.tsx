@@ -20,6 +20,7 @@ export function LegalFooter() {
   // The same collision in the onboarding: its buttons sit at the bottom of a
   // phone screen. The steps that ask personal things link the policy themselves.
   if (pathname?.startsWith("/onboarding")) return null
+  if (pathname?.startsWith("/emergy-bubble")) return null
 
   return (
     <footer className="fixed bottom-0 right-0 z-50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex gap-3 pointer-events-none">

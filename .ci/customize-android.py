@@ -371,6 +371,10 @@ widget_copies = [
     (f"{widget_src}/EmergyPhoneEventReceiver.java", f"{pkg_java_dir}/EmergyPhoneEventReceiver.java"),
     (f"{widget_src}/EmergySleepReceiver.java", f"{pkg_java_dir}/EmergySleepReceiver.java"),
     (f"{widget_src}/BubbleActivity.java",       f"{pkg_java_dir}/BubbleActivity.java"),
+    (f"{widget_src}/EmergyChat.java",           f"{pkg_java_dir}/EmergyChat.java"),
+    (f"{widget_src}/EmergyChatView.java",       f"{pkg_java_dir}/EmergyChatView.java"),
+    (f"{widget_src}/EmergyChatReceiver.java",   f"{pkg_java_dir}/EmergyChatReceiver.java"),
+    (f"{widget_src}/EmergyReplyJob.java",       f"{pkg_java_dir}/EmergyReplyJob.java"),
     # Chat head — the Messenger kind: an overlay window this app draws itself,
     # which is the only version that can work on a build with no Bubbles.
     (f"{widget_src}/EmergyHeadService.java",    f"{pkg_java_dir}/EmergyHeadService.java"),
@@ -484,7 +488,15 @@ if widget_ok:
             android:label="Emergy"
             android:documentLaunchMode="always"
             android:resizeableActivity="true"
-            android:allowEmbedded="true" />
+            android:allowEmbedded="true"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard"
+            android:windowSoftInputMode="adjustResize" />
+        <receiver android:name=".EmergyChatReceiver" android:exported="false" />
+        <service
+            android:name=".EmergyReplyJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 """
         m = m.replace("</application>", bubble + "    </application>", 1)
         with open(manifest_path, "w") as f:
