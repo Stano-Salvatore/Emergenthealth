@@ -124,7 +124,7 @@ export function SectionNav({ group }: { group: NonNullable<ReturnType<typeof sec
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <NavIcon href={link.href} className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" emergy={link.href === "/dashboard/chat"} />
+              <NavIcon href={link.href} className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" />
               {link.label}
             </Link>
           )

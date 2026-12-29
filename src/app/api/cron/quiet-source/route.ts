@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
     if (!nudge) continue
 
     const delivered = await sendToUser(delivery, {
-      title: "Emergy 🌱",
+      title: "Emergy",
       body: nudge.body,
       url: "/dashboard/settings",
       tag: "quiet-source",
