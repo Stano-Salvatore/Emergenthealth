@@ -45,7 +45,7 @@ function writeCachedBrief(briefing: string, generatedAt: string) {
  */
 async function loadBriefing(force: boolean): Promise<BriefingState> {
   try {
-    const res = await fetch(force ? "/api/briefing?force=1" : "/api/briefing")
+    const res = await fetch(force ? "/api/briefing?force=1" : "/api/briefing", { cache: "no-store" })
     if (!res.ok) {
       const cached = typeof window !== "undefined" ? readCachedBrief() : null
       if (cached) return { status: "loaded", briefing: cached.briefing, generatedAt: cached.generatedAt, staleFrom: "saved" }

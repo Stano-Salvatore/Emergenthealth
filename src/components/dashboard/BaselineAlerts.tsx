@@ -52,7 +52,9 @@ function Row({ a }: { a: Anomaly }) {
       <div className="min-w-0 flex-1">
         <p className="text-sm leading-snug">{a.summary}</p>
         <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
-          usual {a.baseline}{a.unit} · now {a.value}{a.unit}
+          {a.metric === "illness"
+            ? `${a.value} of ${a.baseline} signs`
+            : <>usual {a.baseline}{a.unit} · now {a.value}{a.unit}</>}
           {a.runLength >= 3 && ` · ${a.runLength} days running`}
         </p>
       </div>

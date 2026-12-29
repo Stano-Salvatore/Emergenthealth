@@ -105,7 +105,7 @@ describe("fetchRecentTracks", () => {
     expect(out.tracks).toHaveLength(200)
 
     globalThis.fetch = vi.fn(async () => ({ ok: false, status: 403 })) as unknown as typeof fetch
-    await expect(fetchRecentTracks("k", "u", 0)).rejects.toThrow("403")
+    await expect(fetchRecentTracks("k", "u", 0)).rejects.toThrow("no longer accepts your API key")
   })
 
   it("handles the single-scrobble shape, which is an object not an array", async () => {

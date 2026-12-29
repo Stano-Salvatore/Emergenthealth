@@ -160,6 +160,14 @@ self.addEventListener("fetch", (e) => {
     return
   }
 
+  // Page data (RSC payloads) is live health data. Serving a cached payload
+  // first left Today's rings on an earlier sleep while Insights, which
+  // fetches the API, already showed the newer night.
+  if (url.searchParams.has("_rsc") || e.request.headers.get("RSC") === "1" || e.request.headers.get("Next-Router-Prefetch") === "1") {
+    e.respondWith(networkFirst(e))
+    return
+  }
+
   e.respondWith(staleWhileRevalidate(e))
 })
 
