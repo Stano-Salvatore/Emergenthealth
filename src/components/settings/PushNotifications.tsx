@@ -259,7 +259,7 @@ export function PushNotifications() {
               </Button>
             </div>
             {testStatus === "error" && testError && (
-              <p className="text-xs text-red-400 bg-red-500/10 rounded-md px-3 py-2">{testError}</p>
+              <p className="text-xs text-status-off bg-status-off/10 rounded-md px-3 py-2">{testError}</p>
             )}
           </div>
         )}

@@ -20,11 +20,11 @@ type Feedback = {
 }
 
 const TYPE_ICON: Record<string, React.ReactNode> = {
-  suggestion: <Lightbulb className="h-3.5 w-3.5 text-yellow-400" />,
-  bug: <Bug className="h-3.5 w-3.5 text-red-400" />,
-  praise: <Heart className="h-3.5 w-3.5 text-pink-400" />,
+  suggestion: <Lightbulb className="h-3.5 w-3.5 text-status-watch" />,
+  bug: <Bug className="h-3.5 w-3.5 text-status-off" />,
+  praise: <Heart className="h-3.5 w-3.5 text-primary" />,
   // Not typed by a person: what the page itself reported (lib/client-error.ts).
-  error: <AlertTriangle className="h-3.5 w-3.5 text-orange-400" />,
+  error: <AlertTriangle className="h-3.5 w-3.5 text-status-watch" />,
 }
 
 export function FeedbackInbox() {
@@ -93,7 +93,7 @@ export function FeedbackInbox() {
                 </div>
                 <button
                   onClick={() => remove(f.id)}
-                  className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-red-400 p-1 shrink-0 self-start"
+                  className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-status-off p-1 shrink-0 self-start"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>

@@ -45,7 +45,7 @@ export function DigestButton() {
           className="gap-1.5 shrink-0"
         >
           {state === "sending" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          {state === "sent" && <CheckCircle className="h-3.5 w-3.5 text-green-400" />}
+          {state === "sent" && <CheckCircle className="h-3.5 w-3.5 text-status-on" />}
           {(state === "idle" || state === "error") && <Mail className="h-3.5 w-3.5" />}
           {state === "idle" && "Send digest"}
           {state === "sending" && "Sending…"}
@@ -54,13 +54,13 @@ export function DigestButton() {
         </Button>
       </div>
       {state === "error" && errorMsg && (
-        <div className="flex items-start gap-1.5 rounded-md bg-red-500/10 px-3 py-2">
-          <AlertCircle className="h-3.5 w-3.5 text-red-400 shrink-0 mt-0.5" />
-          <p className="text-xs text-red-400">{errorMsg}</p>
+        <div className="flex items-start gap-1.5 rounded-md bg-status-off/10 px-3 py-2">
+          <AlertCircle className="h-3.5 w-3.5 text-status-off shrink-0 mt-0.5" />
+          <p className="text-xs text-status-off">{errorMsg}</p>
         </div>
       )}
       {state === "sent" && (
-        <p className="text-xs text-green-400 bg-green-500/10 rounded-md px-3 py-2">
+        <p className="text-xs text-status-on bg-status-on/10 rounded-md px-3 py-2">
           Digest sent! Check your inbox in a few seconds.
         </p>
       )}

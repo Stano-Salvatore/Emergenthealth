@@ -10,6 +10,7 @@ import {
   wakeStatus, startWake, stopWake, setWakeChargingOnly, testWakeFire,
 } from "@/lib/native/wake-word"
 import { requestBatteryUnrestricted } from "@/lib/native/bubble"
+import { InfoNote } from "@/components/ui/info-note"
 
 /**
  * The wake word, and what it can honestly claim.
@@ -101,19 +102,23 @@ export function WakeWordCard() {
         </p>
 
         {!status.hasDetector && (
-          <p className="text-xs text-amber-400">
+          <p className="text-xs text-status-watch">
             This install predates the recogniser: the listening service is here, but the
-            part that knows his name isn&apos;t in this build. Grab the latest APK and it
+            part that knows his name isn&apos;t in this build. Check Google Play for updates and it
             will be. Until then, turning it on proves the plumbing — it will not actually
             hear you — and &ldquo;Try it&rdquo; stands in for the real thing.
           </p>
         )}
 
         <p className="text-xs text-muted-foreground">
-          Say <b>&ldquo;hey Emergy&rdquo;</b> and the chat opens already listening; what
-          you say next sends itself after six seconds of quiet. Recognition happens
-          entirely on the phone — audio never leaves it.
+          Say <b>&ldquo;hey Emergy&rdquo;</b> and the chat opens already listening.
         </p>
+        <InfoNote label="How the wake word works">
+          <p>
+            What you say next sends itself after six seconds of quiet. Recognition happens
+            entirely on the phone — audio never leaves it.
+          </p>
+        </InfoNote>
 
         <Button
           onClick={toggle}
@@ -127,7 +132,7 @@ export function WakeWordCard() {
         </Button>
 
         {refused && (
-          <p className="text-xs text-amber-400">
+          <p className="text-xs text-status-watch">
             Android didn&apos;t grant the microphone, so there is nothing to listen with.
           </p>
         )}
@@ -137,9 +142,9 @@ export function WakeWordCard() {
             <div className="flex items-center gap-2 text-xs">
               <span className={cn(
                 "h-2 w-2 rounded-full",
-                status.listening ? "bg-emerald-400" : "bg-amber-400",
+                status.listening ? "bg-status-on" : "bg-status-watch",
               )} />
-              <span className={status.listening ? "text-muted-foreground" : "text-amber-400"}>
+              <span className={status.listening ? "text-muted-foreground" : "text-status-watch"}>
                 {status.listening
                   ? status.hasDetector
                     ? status.engine === "stub"
@@ -170,7 +175,7 @@ export function WakeWordCard() {
             */}
             {!status.microphone && (
               <div className="space-y-1">
-                <p className="text-xs text-amber-400">
+                <p className="text-xs text-status-watch">
                   Android hasn&apos;t granted the microphone, so there is nothing to listen
                   with.
                 </p>
@@ -219,7 +224,7 @@ export function WakeWordCard() {
 
             {!status.batteryUnrestricted && (
               <div className="space-y-1">
-                <p className="text-xs text-amber-400">
+                <p className="text-xs text-status-watch">
                   Battery optimisation still applies, which is how Samsung phones quietly
                   kill a listening service.
                 </p>

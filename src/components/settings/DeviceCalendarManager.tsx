@@ -32,7 +32,7 @@ export function DeviceCalendarManager({ lastSync }: { lastSync?: string | null }
     if (outcome === "unavailable") {
       setStatus("error")
       setError(
-        "Couldn't reach the phone calendar. Make sure you're on the latest app build (reinstall from the release link), then try again." +
+        "Couldn't reach the phone calendar. Check Google Play for updates, then try again." +
           (reason ? `\n\nDetails: ${reason}` : ""),
       )
       return
@@ -75,7 +75,7 @@ export function DeviceCalendarManager({ lastSync }: { lastSync?: string | null }
       <Card className="border-border/50">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
-            <CalendarDays className="h-4 w-4 text-sky-400" />
+            <CalendarDays className="h-4 w-4 text-primary" />
             Phone calendar (Samsung, local)
           </CardTitle>
         </CardHeader>
@@ -89,13 +89,13 @@ export function DeviceCalendarManager({ lastSync }: { lastSync?: string | null }
   }
 
   return (
-    <Card className={status === "done" ? "border-green-500/20 bg-green-500/5" : "border-border/50"}>
+    <Card className={status === "done" ? "border-status-on/20 bg-status-on/5" : "border-border/50"}>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium flex items-center gap-2">
-          <CalendarDays className="h-4 w-4 text-sky-400" />
+          <CalendarDays className="h-4 w-4 text-primary" />
           Phone calendar (Samsung, local)
-          {status === "done" && <CheckCircle2 className="h-3.5 w-3.5 text-green-400 ml-auto" />}
-          {status === "error" && <XCircle className="h-3.5 w-3.5 text-red-400 ml-auto" />}
+          {status === "done" && <CheckCircle2 className="h-3.5 w-3.5 text-status-on ml-auto" />}
+          {status === "error" && <XCircle className="h-3.5 w-3.5 text-status-off ml-auto" />}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -104,11 +104,11 @@ export function DeviceCalendarManager({ lastSync }: { lastSync?: string | null }
         </p>
 
         {error && (
-          <p className="text-xs text-red-400 bg-red-500/10 rounded-md px-3 py-2 whitespace-pre-line break-words">{error}</p>
+          <p className="text-xs text-status-off bg-status-off/10 rounded-md px-3 py-2 whitespace-pre-line break-words">{error}</p>
         )}
 
         {status === "done" && syncedCount != null && (
-          <p className="text-xs text-green-400">
+          <p className="text-xs text-status-on">
             Synced {syncedCount} event{syncedCount === 1 ? "" : "s"}
             {lastSyncAt ? ` · last synced at ${fmtTime(lastSyncAt)}` : ""}
           </p>
@@ -116,7 +116,7 @@ export function DeviceCalendarManager({ lastSync }: { lastSync?: string | null }
 
         {status === "done" && diag && (
           <p className="text-[11px] text-muted-foreground/80 bg-muted/40 rounded-md px-3 py-1.5 break-words">
-            Diagnostics — {diag}
+            Couldn&apos;t read any events from this phone.
           </p>
         )}
 

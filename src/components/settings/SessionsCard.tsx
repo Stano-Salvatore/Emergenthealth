@@ -67,7 +67,7 @@ export function SessionsCard() {
                 <button
                   onClick={() => end(s.id)}
                   disabled={!!busy}
-                  className="text-xs text-muted-foreground hover:text-red-400 transition-colors px-2 py-1 shrink-0 disabled:opacity-50"
+                  className="text-xs text-muted-foreground hover:text-status-off transition-colors px-2 py-1 shrink-0 disabled:opacity-50"
                 >
                   {busy === s.id ? "…" : "Sign out"}
                 </button>
@@ -81,7 +81,7 @@ export function SessionsCard() {
         <button
           onClick={() => end()}
           disabled={!!busy}
-          className="flex items-center gap-1.5 rounded-lg bg-red-500/10 text-red-400 px-3 py-2 text-sm font-medium hover:bg-red-500/20 transition-colors disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-lg bg-status-off/10 text-status-off px-3 py-2 text-sm font-medium hover:bg-red-500/20 transition-colors disabled:opacity-50"
         >
           <LogOut className="h-3.5 w-3.5" />
           {busy === "all" ? "Signing out…" : `Sign out all ${others.length} other devices`}
@@ -91,7 +91,7 @@ export function SessionsCard() {
         <p className="text-xs text-muted-foreground">Only this device is signed in.</p>
       )}
 
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-status-off">{error}</p>}
     </div>
   )
 }

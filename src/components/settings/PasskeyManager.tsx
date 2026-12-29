@@ -71,12 +71,24 @@ export function PasskeyManager() {
   }
 
   async function deletePasskey(id: string) {
-    await fetch("/api/passkey/list", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id }),
-    })
+    if (!confirm("Remove this passkey?")) return
+    const previous = passkeys
     setPasskeys(prev => prev.filter(p => p.id !== id))
+    setError(null)
+    try {
+      const res = await fetch("/api/passkey/list", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      })
+      if (!res.ok) {
+        setPasskeys(previous)
+        setError("Couldn't remove that passkey. Try again.")
+      }
+    } catch {
+      setPasskeys(previous)
+      setError("Couldn't remove that passkey. Try again.")
+    }
   }
 
   return (
@@ -105,7 +117,7 @@ export function PasskeyManager() {
               </div>
               <button
                 onClick={() => deletePasskey(pk.id)}
-                className="text-muted-foreground hover:text-red-400 transition-colors p-1 shrink-0"
+                className="text-muted-foreground hover:text-status-off transition-colors p-2 min-h-11 min-w-11 shrink-0"
                 aria-label="Delete passkey"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -135,12 +147,12 @@ export function PasskeyManager() {
         </div>
       ) : (
         <p className="text-xs text-muted-foreground rounded-lg bg-secondary/60 px-3 py-2">
-          The app&apos;s built-in browser can&apos;t create passkeys. Open Emergent Health in Chrome
+          The app&apos;s built-in browser can&apos;t create passkeys. Open Emergenthealth in Chrome
           on this phone to add one — it then works for your whole account.
         </p>
       )}
 
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-status-off">{error}</p>}
     </div>
   )
 }

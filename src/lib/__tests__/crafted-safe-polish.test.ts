@@ -29,10 +29,12 @@ describe("Crafted safe UI polish", () => {
   it("states permission counts in plain language", () => {
     const setup = strip("src/components/settings/PermissionSetup.tsx")
     expect(setup).toMatch(/not granted/)
-    expect(setup).toMatch(/can be asked here/)
-    expect(setup).toMatch(/Open button/)
+    expect(setup).toMatch(/Allow/)
+    expect(setup).toMatch(/Open/)
     expect(setup).not.toMatch(/hasn't granted yet/)
     expect(setup).not.toMatch(/Ask for all/)
+    expect(setup).not.toMatch(/Ask for \$\{/)
+    expect(setup).not.toMatch(/one dialog after another/)
   })
 
   it("leaves Crafted page headings to the section tabs", () => {

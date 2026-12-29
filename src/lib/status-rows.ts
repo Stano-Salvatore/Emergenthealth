@@ -73,7 +73,7 @@ export function freshnessTone(day: string | null, today: string, warnAfterDays: 
   return daysBetween(day, today) > warnAfterDays ? "warn" : "ok"
 }
 
-/** Settings hash for a status row, so At a glance can jump to the card that owns it. */
+/** Settings hash or path for a status row, so At a glance can jump to the card that owns it. */
 const SETTINGS_ANCHOR: Record<string, string> = {
   oura: "oura",
   lastfm: "lastfm",
@@ -84,18 +84,18 @@ const SETTINGS_ANCHOR: Record<string, string> = {
   github: "github",
   screentime: "screentime",
   weather: "weather",
-  location: "location-weather",
-  fcm: "notifications",
-  webpush: "notifications",
-  local: "notifications",
+  location: "background-location",
+  fcm: "phone-notifications",
+  webpush: "push",
+  local: "phone-notifications",
   delivery: "notifications",
   telegram: "telegram",
-  email: "goals",
+  email: "email-summaries",
   widget: "widget",
   emergy: "emergy-phone",
   said: "emergy-phone",
-  meds: "goals",
-  "d-notif": "notifications",
+  meds: "/dashboard/medications",
+  "d-notif": "phone-notifications",
   "d-head": "bubble",
   "d-batt": "bubble",
   "d-loc": "background-location",
@@ -107,26 +107,48 @@ const SETTINGS_ANCHOR: Record<string, string> = {
 
 export function settingsAnchorFor(id: string): string | null {
   const anchor = SETTINGS_ANCHOR[id]
-  return anchor ? `#${anchor}` : null
+  if (!anchor) return null
+  return anchor.startsWith("/") ? anchor : `#${anchor}`
 }
 
 /** Which Settings section owns a hash, including cards nested inside it. */
 const HASH_SECTION: Record<string, string> = {
-  oura: "data-connections",
-  lastfm: "data-connections",
-  rescuetime: "data-connections",
-  "health-connect": "data-connections",
-  "device-calendar": "data-connections",
-  strava: "data-connections",
-  github: "data-connections",
-  telegram: "data-connections",
+  oura: "health",
+  "health-connect": "health",
+  "apple-health": "health",
+  goals: "health",
+  samsung: "health",
+  lastfm: "connected",
+  rescuetime: "connected",
+  "device-calendar": "connected",
+  strava: "connected",
+  github: "connected",
+  telegram: "connected",
+  "more-connections": "connected",
   screentime: "emergy-phone",
   bubble: "emergy-phone",
   voice: "emergy-phone",
   "background-location": "emergy-phone",
   motion: "emergy-phone",
   widget: "emergy-phone",
-  weather: "location-weather",
+  weather: "emergy-phone",
+  "location-weather": "emergy-phone",
+  push: "notifications",
+  "phone-notifications": "notifications",
+  "email-summaries": "notifications",
+  notifications: "notifications",
+  "data-connections": "health",
+  "import-export": "privacy",
+  "danger-zone": "privacy",
+  danger: "privacy",
+  "delete-account": "privacy",
+  privacy: "privacy",
+  account: "account",
+  appearance: "appearance",
+  health: "health",
+  connected: "connected",
+  "emergy-phone": "emergy-phone",
+  developer: "developer",
 }
 
 export function settingsSectionForHash(hash: string): string | null {

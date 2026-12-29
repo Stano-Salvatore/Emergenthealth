@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 const FAQS = [
   {
     q: "How do I sync my Oura Ring data?",
-    a: "Go to Settings → Oura Ring and tap 'Connect'. You'll be redirected to Oura's authorization page. Once connected, data syncs automatically every morning via a scheduled cron job. You can also trigger a manual sync by tapping 'Sync now'.",
+    a: "Go to Settings → Health & Wearables → Oura Ring and tap 'Connect'. You'll be redirected to Oura's authorization page. Once connected, data syncs automatically every morning. You can also trigger a manual sync by tapping 'Sync now'.",
   },
   {
     q: "How does the habit streak work?",
@@ -21,11 +21,11 @@ const FAQS = [
   },
   {
     q: "How do I install the app on my phone?",
-    a: "On Android there's a signed APK — install that and you also get home-screen widgets, notifications and voice. Otherwise, or on iOS (Safari): tap the Share icon, then 'Add to Home Screen'. Either way the app needs a connection for anything live; only a placeholder page is cached for offline.",
+    a: "On Android, install Emergenthealth from Google Play to get home-screen widgets, notifications and voice. Otherwise, or on iOS (Safari): tap the Share icon, then 'Add to Home Screen'. Either way the app needs a connection for anything live; only a placeholder page is cached for offline.",
   },
   {
     q: "How do I cancel my Pro subscription?",
-    a: "In the web app, go to Settings → Account & Plan → Manage Billing. This opens Stripe's billing portal where you can cancel, update payment methods, or download invoices. Billing isn't available inside the Android app (Play policy), so open the site in a browser. Your Pro access continues until the end of your billing period.",
+    a: "If you subscribed on the web, go to Settings → Account & Permissions → Manage Billing. This opens the billing portal where you can cancel, update payment methods, or download invoices. If you subscribed in the Android app, manage or cancel the subscription in Google Play. Your Pro access continues until the end of your billing period.",
   },
   {
     q: "My morning reminder isn't arriving — why?",
@@ -33,7 +33,7 @@ const FAQS = [
   },
   {
     q: "Can I export my data?",
-    a: "Yes, all of it. Settings → Import & export → Export gives you CSVs per area and a Full Backup (JSON) covering every table your account has — nothing is held back or capped at 90 days. Prefer it in your inbox? 'Email me the backup' in the same menu, and one goes out automatically on the 1st of every month.",
+    a: "Yes, all of it. Settings → Privacy & Data → Export gives you CSVs per area and a Full Backup (JSON) covering every table your account has — nothing is held back or capped at 90 days. Prefer it in your inbox? 'Email me the backup' in the same menu, and one goes out automatically on the 1st of every month.",
   },
 ]
 

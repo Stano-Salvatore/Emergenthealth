@@ -48,7 +48,7 @@ const STALE_AFTER_MIN = 15
 
 function TrackingHealth({ lastPointAt, lastDayCount, asOf }: { lastPointAt: string | null; lastDayCount: number; asOf: number }) {
   if (!lastPointAt) {
-    return <p className="text-xs text-amber-400">Nothing has reached the server yet.</p>
+    return <p className="text-xs text-status-watch">Nothing has reached the server yet.</p>
   }
   const agoMin = Math.max(0, Math.round((asOf - Date.parse(lastPointAt)) / 60_000))
   const stale = agoMin >= STALE_AFTER_MIN
@@ -56,8 +56,8 @@ function TrackingHealth({ lastPointAt, lastDayCount, asOf }: { lastPointAt: stri
     : agoMin < 60 ? `${agoMin} min ago`
     : `${Math.floor(agoMin / 60)}h ${agoMin % 60}m ago`
   return (
-    <p className={stale ? "text-xs text-amber-400" : "text-xs text-muted-foreground"}>
-      Last fix {ago} · {lastDayCount} in the past day
+    <p className={stale ? "text-xs text-status-watch" : "text-xs text-muted-foreground"}>
+      Last updated {ago} · {lastDayCount} in the past day
       {stale && " — that is longer than tracking should ever go quiet."}
     </p>
   )
@@ -229,7 +229,7 @@ export function BackgroundLocationCard() {
         </p>
 
         {problem && (
-          <p className="text-xs text-amber-400">
+          <p className="text-xs text-status-watch">
             Couldn&apos;t tell whether this device can track — {problem}
           </p>
         )}
@@ -265,7 +265,7 @@ export function BackgroundLocationCard() {
               any time.
             </p>
             {places === 0 && (
-              <p className="text-xs text-amber-400">
+              <p className="text-xs text-status-watch">
                 You haven&apos;t saved a place yet, and a visit is only ever noticed inside
                 one — so this would track all day and log nothing.{" "}
                 <Link href="/dashboard/location" className="underline">
@@ -282,10 +282,10 @@ export function BackgroundLocationCard() {
               className="gap-2"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
-              {enabled ? "Stop following along" : "Let Emergy follow along"}
+              {enabled ? "Stop automatic check-ins" : "Turn on automatic check-ins"}
             </Button>
             {refused && (
-              <p className="text-xs text-amber-400">
+              <p className="text-xs text-status-watch">
                 Android didn&apos;t grant location. Allow it in settings and try again.{" "}
                 <button onClick={() => void openLocationSettings()} className="underline">
                   Open settings
@@ -295,7 +295,7 @@ export function BackgroundLocationCard() {
             {enabled && health && <TrackingHealth {...health} />}
             {nativeOn && !native.running && (
               <div className="space-y-1">
-                <p className="text-xs text-amber-400">
+                <p className="text-xs text-status-watch">
                   Tracking is switched on but the service isn&apos;t running
                   {hasRemedy ? " — and the settings below are usually why." : "."}
                 </p>
@@ -305,7 +305,7 @@ export function BackgroundLocationCard() {
               </div>
             )}
             {needsAllTheTime && (
-              <p className="text-xs text-amber-400">
+              <p className="text-xs text-status-watch">
                 Location is only allowed while the app is open, so Android stops the fixes
                 the moment you leave. Set it to <b>Allow all the time</b>.{" "}
                 <button onClick={() => void openAppSettings()} className="underline">
@@ -316,7 +316,7 @@ export function BackgroundLocationCard() {
             )}
             {needsBattery && (
               <div className="space-y-1">
-                <p className="text-xs text-amber-400">
+                <p className="text-xs text-status-watch">
                   Battery optimisation still applies to Emergy, which is how Samsung phones
                   quietly put tracking to sleep.
                 </p>
@@ -344,16 +344,16 @@ export function BackgroundLocationCard() {
               <p className="text-[10px] text-muted-foreground/60">
                 A visit needs about 20 minutes in one place, so passing by logs nothing.
                 This app build stops tracking when the app is closed or the phone restarts —
-                a newer APK has a version that keeps going. Until then, reopen the app to
+                a newer version from Google Play keeps going. Until then, reopen the app to
                 start it again.
               </p>
             )}
           </>
         ) : support === "plugin-missing" ? (
-          <p className="text-xs text-amber-400">
+          <p className="text-xs text-status-watch">
             This app build doesn&apos;t contain the location plugin — the web half updates
-            itself from the server, but the native half only arrives with an install. Grab
-            the latest APK and tracking will appear here.
+            itself from the server, but the native half only arrives with an install. Check
+            Google Play for updates and tracking will appear here.
           </p>
         ) : problem ? (
           // Deliberately NOT the web explanation below: telling someone

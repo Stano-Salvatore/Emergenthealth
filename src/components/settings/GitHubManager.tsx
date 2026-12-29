@@ -57,7 +57,7 @@ export function GitHubManager({ username: initialUsername }: { username: string 
       <CardContent className="space-y-3">
         <div className="flex items-center gap-2">
           {isConnected
-            ? <Badge variant="default" className="bg-green-600">Connected · @{initialUsername}</Badge>
+            ? <Badge variant="default" className="bg-status-on">Connected · @{initialUsername}</Badge>
             : <Badge variant="secondary">Not connected</Badge>}
         </div>
 
@@ -78,7 +78,7 @@ export function GitHubManager({ username: initialUsername }: { username: string 
           </p>
         </div>
 
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {error && <p className="text-xs text-status-off">{error}</p>}
 
         <div className="flex gap-2">
           <Button size="sm" onClick={handleSave} disabled={!username.trim() || saving} className="flex-1">

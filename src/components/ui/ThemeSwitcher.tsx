@@ -66,7 +66,7 @@ export function ThemeSwitcher() {
   const mounted = useClientValue(() => true, false)
   const [baseTheme, setBaseTheme] = useLocalSetting(() => readLocalString("base_theme", "midnight"), "midnight")
   const [accent, setAccent] = useLocalSetting(() => readLocalString("accent", "indigo"), "indigo")
-  const [uiStyle, setUiStyle] = useLocalSetting(() => readLocalString("ui_style", "original"), "original")
+  const [uiStyle, setUiStyle] = useLocalSetting(() => readLocalString("ui_style", "crafted"), "crafted")
 
   function applyBaseTheme(id: string) {
     setBaseTheme(id)

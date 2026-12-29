@@ -328,7 +328,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                 <span className="text-primary mt-0.5 shrink-0">•</span>
                 <span>
                   Connect Oura Ring in{" "}
-                  <a href="/dashboard/settings#data-connections" className="text-primary underline underline-offset-2 hover:text-primary/80 transition-colors">
+                  <a href="/dashboard/settings#health" className="text-primary underline underline-offset-2 hover:text-primary/80 transition-colors">
                     Settings → Data connections
                   </a>
                 </span>

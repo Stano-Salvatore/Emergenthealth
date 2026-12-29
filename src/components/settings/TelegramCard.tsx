@@ -68,10 +68,8 @@ export function TelegramCard() {
         </div>
 
         {!state.configured ? (
-          // Says what is missing instead of offering a button that cannot work.
           <p className="text-xs text-muted-foreground">
-            Not set up on this server yet — it needs a bot token from Telegram&apos;s
-            BotFather in <code className="text-[11px]">TELEGRAM_BOT_TOKEN</code>.
+            Telegram isn&apos;t available yet. Please check back later.
           </p>
         ) : state.linked ? (
           <>
@@ -106,7 +104,7 @@ export function TelegramCard() {
           </>
         )}
 
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {error && <p className="text-xs text-status-off">{error}</p>}
       </CardContent>
     </Card>
   )

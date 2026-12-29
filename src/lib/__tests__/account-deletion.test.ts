@@ -75,6 +75,7 @@ describe("DELETE /api/account", () => {
     .replace(/^\s*\/\/.*$/gm, " ")
 
   it("goes through deleteAccount and says so when it fails", () => {
+    expect(src).toContain("cancelStripeSubscriptionForUser(prisma, userId)")
     expect(src).toContain("deleteAccount(prisma, userId)")
     expect(src).toMatch(/status:\s*500/)
     expect(src).not.toMatch(/\.catch\(\(\)\s*=>\s*\{\s*\}\)/)

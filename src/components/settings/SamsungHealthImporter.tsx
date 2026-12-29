@@ -4,6 +4,7 @@ import { useState, useRef } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Upload, CheckCircle2, XCircle, Smartphone } from "lucide-react"
+import { InfoNote } from "@/components/ui/info-note"
 
 type ImportState = "idle" | "uploading" | "done" | "error"
 
@@ -31,19 +32,19 @@ function FileImportRow({
         <p className="text-sm font-medium">{label}</p>
         <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>
         {state === "done" && result != null && (
-          <p className={`text-xs mt-1 flex items-center gap-1 ${result.imported > 0 ? "text-green-400" : "text-muted-foreground"}`}>
+          <p className={`text-xs mt-1 flex items-center gap-1 ${result.imported > 0 ? "text-status-on" : "text-muted-foreground"}`}>
             {result.imported > 0 && <CheckCircle2 className="h-3 w-3" />}
             {result.imported} {result.imported === 1 ? "day" : "days"} imported
             {result.unchanged > 0 && ` · ${result.unchanged} already stored, left as they were`}
           </p>
         )}
         {state === "done" && result != null && result.failed > 0 && (
-          <p className="text-xs text-red-400 mt-1 flex items-center gap-1">
+          <p className="text-xs text-status-off mt-1 flex items-center gap-1">
             <XCircle className="h-3 w-3" /> {result.failed} {result.failed === 1 ? "day" : "days"} failed to save — importing again retries them
           </p>
         )}
         {state === "error" && error && (
-          <p className="text-xs text-red-400 mt-1 flex items-center gap-1">
+          <p className="text-xs text-status-off mt-1 flex items-center gap-1">
             <XCircle className="h-3 w-3" /> {error}
           </p>
         )}
@@ -73,7 +74,7 @@ function FileImportRow({
           </>
         ) : state === "done" ? (
           <>
-            <CheckCircle2 className="h-3.5 w-3.5 text-green-400" />
+            <CheckCircle2 className="h-3.5 w-3.5 text-status-on" />
             Re-import
           </>
         ) : (
@@ -127,14 +128,19 @@ export function SamsungHealthImporter() {
     <Card className="border-border/50">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium flex items-center gap-2">
-          <Smartphone className="h-4 w-4 text-blue-400" />
+          <Smartphone className="h-4 w-4 text-primary" />
           Samsung Health History
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-1">
         <p className="text-xs text-muted-foreground mb-3">
-          Import older history from CSV files with the columns below. Samsung Health&apos;s own &ldquo;Download personal data&rdquo; export is a folder of per-type files in a different layout and will not import here; convert it first. Recent Samsung data arrives through Health Connect. Days that already hold a value — from the ring, Health Connect or a weight you typed — keep it.
+          Import older history from CSV files. Recent Samsung data arrives through Health Connect.
         </p>
+        <InfoNote label="Which Samsung files work">
+          <p>
+            Use CSV files with the columns below. Samsung Health&apos;s own &ldquo;Download personal data&rdquo; export is a folder of per-type files in a different layout and will not import here; convert it first. Days that already hold a value — from the ring, Health Connect or a weight you typed — keep it.
+          </p>
+        </InfoNote>
 
         <FileImportRow
           label="Health data (combined CSV)"

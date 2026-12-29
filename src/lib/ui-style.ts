@@ -23,7 +23,7 @@ export const ORIGINAL_NAV = [
 
 function readUiStyle(): string {
   try {
-    return localStorage.getItem("ui_style") ?? "original"
+    return localStorage.getItem("ui_style") ?? "crafted"
   } catch {
     return "original"
   }
@@ -39,7 +39,7 @@ function subscribe(onStoreChange: () => void) {
 }
 
 export function useUiStyle(): string {
-  return useSyncExternalStore(subscribe, readUiStyle, () => "original")
+  return useSyncExternalStore(subscribe, readUiStyle, () => "crafted")
 }
 
 export function useIsCrafted(): boolean {

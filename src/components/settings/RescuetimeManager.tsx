@@ -97,7 +97,7 @@ export function RescuetimeManager({ hasKey: initialHasKey }: { hasKey: boolean }
       <CardContent className="space-y-3">
         <div className="flex items-center gap-2">
           {initialHasKey
-            ? <Badge variant="default" className="bg-green-600">Connected</Badge>
+            ? <Badge variant="default" className="bg-status-on">Connected</Badge>
             : <Badge variant="secondary">Not connected</Badge>}
         </div>
 
@@ -115,8 +115,8 @@ export function RescuetimeManager({ hasKey: initialHasKey }: { hasKey: boolean }
           </div>
         )}
 
-        {error && <p className="text-xs text-red-400">{error}</p>}
-        {success && <p className="text-xs text-green-400">{success}</p>}
+        {error && <p className="text-xs text-status-off">{error}</p>}
+        {success && <p className="text-xs text-status-on">{success}</p>}
 
         <div className="flex gap-2">
           {!initialHasKey && (

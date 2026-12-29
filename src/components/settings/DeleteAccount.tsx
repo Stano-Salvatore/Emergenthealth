@@ -35,16 +35,16 @@ export function DeleteAccount() {
     <>
       <Card className="border-destructive/20 bg-destructive/5">
         <CardContent className="pt-4 pb-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium">Delete Account</p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">Delete account & data</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Permanently deletes all your data. This cannot be undone.
+                Permanently deletes your health data, location history, and account. Cancel any active subscription first — deleting the account does not by itself stop a store charge. This cannot be undone.
               </p>
             </div>
             <Button
               variant="destructive"
-              size="sm"
+              className="min-h-11 shrink-0"
               onClick={() => {
                 setConfirmText("")
                 setError(null)
@@ -58,12 +58,15 @@ export function DeleteAccount() {
       </Card>
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-background border border-border rounded-xl shadow-xl p-6 w-full max-w-sm space-y-4">
             <div>
               <p className="text-base font-semibold">Are you sure?</p>
               <p className="text-sm text-muted-foreground mt-1">
-                Type <span className="font-mono font-bold text-foreground">DELETE</span> to confirm. This will permanently remove all your data.
+                Type <span className="font-mono font-bold text-foreground">DELETE</span> to confirm. This permanently removes your health logs, location history, habits, journal, connected integrations, and account.
+              </p>
+              <p className="text-sm text-muted-foreground mt-2">
+                If you have an active Pro subscription, cancel it in Google Play or the billing portal so you are not charged after the account is gone.
               </p>
             </div>
 
@@ -82,7 +85,7 @@ export function DeleteAccount() {
             <div className="flex gap-2 justify-end">
               <Button
                 variant="outline"
-                size="sm"
+                className="min-h-11"
                 onClick={() => {
                   setShowModal(false)
                   setConfirmText("")
@@ -94,7 +97,7 @@ export function DeleteAccount() {
               </Button>
               <Button
                 variant="destructive"
-                size="sm"
+                className="min-h-11"
                 onClick={handleDelete}
                 disabled={confirmText !== "DELETE" || loading}
               >

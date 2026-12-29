@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react"
 import {
-  Bell, ChevronDown, Download, FlaskConical, Link2, MapPin, Palette,
-  Smartphone, Target, TriangleAlert, User, type LucideIcon,
+  Bell, ChevronDown, Download, FlaskConical, HeartPulse, Link2, MapPin, Palette,
+  Shield, Smartphone, Target, TriangleAlert, User, type LucideIcon,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { settingsSectionForHash } from "@/lib/status-rows"
+import { SETTINGS_JUMP_EVENT } from "@/lib/settings-jump"
 
 const ICONS = {
   user: User,
@@ -19,11 +20,13 @@ const ICONS = {
   download: Download,
   flask: FlaskConical,
   alert: TriangleAlert,
+  heart: HeartPulse,
+  shield: Shield,
 } as const satisfies Record<string, LucideIcon>
 
 export type SettingsSectionIcon = keyof typeof ICONS
 
-// Collapsible group heading for the settings page, so the ~25 setting cards
+// Collapsible group heading for the settings page, so the setting cards
 // aren't one endless flat scroll on a phone. Sections start closed: open, the
 // page ran to several screens of scrolling and the headings — the actual way
 // you find anything — were buried. Server-rendered cards are passed through as
@@ -31,6 +34,7 @@ export type SettingsSectionIcon = keyof typeof ICONS
 export function SettingsSection({
   id,
   title,
+  summary,
   icon,
   defaultOpen = false,
   children,
@@ -38,22 +42,23 @@ export function SettingsSection({
   /** Anchor: `/dashboard/settings#<id>` opens this section and scrolls to it. */
   id?: string
   title: string
+  summary?: string
   icon: SettingsSectionIcon
   defaultOpen?: boolean
   children: React.ReactNode
 }) {
   const [open, setOpen] = useState(defaultOpen)
   const Icon = ICONS[icon]
-  // Sections start closed, so a link that says "Settings → Data connections"
+  // Sections start closed, so a link that says "Settings → Health & Wearables"
   // used to land on a page where that heading was folded shut and nothing
-  // named "Data connections" was visible. The hash makes the link true.
+  // named was visible. The hash makes the link true.
   // Opened in a frame callback rather than in the effect body: the server
   // renders every section closed, and flipping one open before hydration
   // settles is a mismatch, not a state change.
   useEffect(() => {
     if (!id || typeof window === "undefined") return
-    const apply = () => {
-      const hash = window.location.hash.slice(1)
+    const apply = (hashOverride?: string) => {
+      const hash = hashOverride ?? window.location.hash.slice(1)
       if (!hash) return
       const section = document.getElementById(id)
       // Nested cards are not in the tree while the section is closed, so the
@@ -69,23 +74,40 @@ export function SettingsSection({
         })
       })
     }
+    const onHash = () => apply()
+    const onJump = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail
+      apply(typeof detail === "string" ? detail : undefined)
+    }
     apply()
-    window.addEventListener("hashchange", apply)
-    return () => window.removeEventListener("hashchange", apply)
+    window.addEventListener("hashchange", onHash)
+    window.addEventListener(SETTINGS_JUMP_EVENT, onJump)
+    return () => {
+      window.removeEventListener("hashchange", onHash)
+      window.removeEventListener(SETTINGS_JUMP_EVENT, onJump)
+    }
   }, [id])
   return (
-    <section id={id} className="space-y-4 scroll-mt-4">
+    <section id={id} className="scroll-mt-4 rounded-2xl border border-border bg-card overflow-hidden">
       <button
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        className="flex items-center justify-between w-full pt-1 group"
+        className="flex items-center justify-between w-full gap-3 px-4 py-3.5 text-left group min-h-11"
       >
-        <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground/80 flex items-center gap-2 group-hover:text-foreground transition-colors">
-          <Icon className="h-3.5 w-3.5" aria-hidden /> {title}
-        </h2>
-        <ChevronDown className={cn("h-4 w-4 text-muted-foreground/50 transition-transform", !open && "-rotate-90")} />
+        <span className="flex items-start gap-3 min-w-0">
+          <Icon className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" aria-hidden />
+          <span className="min-w-0">
+            <h2 className="text-[15px] font-semibold leading-snug text-foreground group-hover:text-foreground">
+              {title}
+            </h2>
+            {summary && (
+              <span className="block text-xs text-muted-foreground mt-0.5 leading-snug">{summary}</span>
+            )}
+          </span>
+        </span>
+        <ChevronDown className={cn("h-4 w-4 text-muted-foreground/50 transition-transform shrink-0", !open && "-rotate-90")} />
       </button>
-      {open && <div className="space-y-4">{children}</div>}
+      {open && <div className="space-y-4 px-4 pb-4">{children}</div>}
     </section>
   )
 }

@@ -2,11 +2,17 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { randomBytes } from "crypto"
+import { isOwnerEmail } from "@/lib/daily-cap"
+
+function ownerOnly(email: string | null | undefined) {
+  return isOwnerEmail(email)
+}
 
 // GET /api/mcp/key — list all API keys for the signed-in user
 export async function GET() {
   const session = await auth()
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  if (!ownerOnly(session.user.email)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
   const keys = await prisma.mcpApiKey.findMany({
     where: { userId: session.user.id },
@@ -28,6 +34,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const session = await auth()
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  if (!ownerOnly(session.user.email)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
   const body = await req.json().catch(() => ({}))
   const name = (body.name as string) || "Default"
@@ -46,6 +53,7 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const session = await auth()
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  if (!ownerOnly(session.user.email)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
   const id = new URL(req.url).searchParams.get("id")
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 })

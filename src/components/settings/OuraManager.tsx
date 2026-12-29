@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Loader2, LogOut, LogIn, Key, RefreshCw } from "lucide-react"
 import { describeFetchFailure } from "@/lib/fetch-error"
+import { MoreConnections } from "@/components/settings/MoreConnections"
 
 export function OuraManager({ isConnected, hasOauthConfig = false }: { isConnected: boolean; hasOauthConfig?: boolean }) {
   const [connecting, setConnecting] = useState(false)
@@ -90,7 +91,7 @@ export function OuraManager({ isConnected, hasOauthConfig = false }: { isConnect
       <CardContent className="space-y-4">
         <div className="flex items-center gap-2">
           {isConnected ? (
-            <Badge variant="default" className="bg-green-600">Connected</Badge>
+            <Badge variant="default" className="bg-status-on">Connected</Badge>
           ) : (
             <Badge variant="secondary">Not Connected</Badge>
           )}
@@ -114,12 +115,12 @@ export function OuraManager({ isConnected, hasOauthConfig = false }: { isConnect
                 // advice below — reconnecting cannot fix a server error, and
                 // "never point at a remedy that isn't one" applies hardest
                 // when someone is already stuck.
-                <p className="text-xs text-red-400">
+                <p className="text-xs text-status-off">
                   Sync didn&apos;t run: {syncResult.error}
                 </p>
               ) : syncResult.tagsError ? (
-                <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 space-y-1.5">
-                  <p className="text-xs text-amber-400">
+                <div className="rounded-lg border border-status-watch/30 bg-status-watch/10 px-3 py-2 space-y-1.5">
+                  <p className="text-xs text-status-watch">
                     Health data synced ({syncResult.synced} days) but <span className="font-semibold">tags failed</span>: {syncResult.tagsError}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
@@ -127,7 +128,7 @@ export function OuraManager({ isConnected, hasOauthConfig = false }: { isConnect
                   </p>
                 </div>
               ) : (
-                <p className="text-xs text-green-400">
+                <p className="text-xs text-status-on">
                   ✓ Synced {syncResult.synced} days · {syncResult.tagsSynced} tags
                   {syncResult.tagsSynced === 0 && <span className="text-muted-foreground"> (no tags in the last 30 days — log coffee/meds in the Oura app and they&apos;ll appear here)</span>}
                 </p>
@@ -172,19 +173,16 @@ export function OuraManager({ isConnected, hasOauthConfig = false }: { isConnect
                 so is the honest thing; presenting the box below as the way in
                 would be pointing at a remedy that no longer exists. */}
             {!hasOauthConfig && (
-              <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2">
-                <p className="text-xs text-amber-400">Oura isn&apos;t set up on this deployment.</p>
+              <div className="rounded-lg border border-status-watch/30 bg-status-watch/10 px-3 py-2">
+                <p className="text-xs text-status-watch">Oura isn&apos;t set up on this deployment.</p>
                 <p className="text-[11px] text-muted-foreground mt-1">
-                  Connecting a new ring needs OAuth, which an administrator has to configure.
-                  The box below only works if you already hold a token.
+                  Connecting a new ring needs Oura sign-in, which isn&apos;t available here yet.
+                  An existing token still works if you already have one.
                 </p>
               </div>
             )}
 
-            {/* Personal Access Token — kept for tokens that already exist.
-                Oura stopped issuing new ones in December 2025, so the old
-                "get yours at…" hint sent new users to a page where they
-                cannot create one: a dead end that looked like a setup step. */}
+            <MoreConnections>
             <div className="space-y-2">
               <p className="text-xs text-muted-foreground flex items-center gap-1">
                 <Key className="h-3 w-3" />
@@ -208,13 +206,14 @@ export function OuraManager({ isConnected, hasOauthConfig = false }: { isConnect
                   variant="outline"
                   onClick={handlePat}
                   disabled={patStatus === "loading" || !pat.trim()}
-                  className="shrink-0 h-8"
+                  className="shrink-0 min-h-11"
                 >
                   {patStatus === "loading" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Save"}
                 </Button>
               </div>
-              {patError && <p className="text-xs text-red-400">{patError}</p>}
+              {patError && <p className="text-xs text-status-off">{patError}</p>}
             </div>
+            </MoreConnections>
           </div>
         )}
 

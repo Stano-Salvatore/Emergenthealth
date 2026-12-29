@@ -1,6 +1,6 @@
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
-import { deleteAccount } from "@/lib/account-deletion"
+import { cancelStripeSubscriptionForUser, deleteAccount } from "@/lib/account-deletion"
 import { NextResponse } from "next/server"
 
 export async function DELETE() {
@@ -11,6 +11,7 @@ export async function DELETE() {
   // All or nothing, and never reported as done when it wasn't: the person is
   // signed out on success and cannot come back to check what was left behind.
   try {
+    await cancelStripeSubscriptionForUser(prisma, userId)
     await deleteAccount(prisma, userId)
   } catch (e) {
     console.error("[account] delete failed:", e)

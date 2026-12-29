@@ -14,25 +14,12 @@ import { nativeLocationStatus, openAppSettings } from "@/lib/native/location-ser
 import { InfoNote } from "@/components/ui/info-note"
 
 /**
- * Everything the app needs from Android, in one pass.
+ * Optional Android permissions, each asked for on its own.
  *
- * Granting these one card at a time meant reading twenty-five cards to find
- * the four that were asking for something, and three of the four are the same
- * fight — Samsung would rather the app slept. This gathers them.
- *
- * It is deliberately NOT sold as one tap, because Android will not allow that.
- * Permissions here come in two kinds and they behave differently:
- *
- *  - A **prompt** is a dialog inside the app. Those can be fired one after
- *    another, so the button does exactly that.
- *  - A **settings trip** has no prompt at all. "Allow all the time" has had no
- *    runtime dialog since Android 11; battery and overlay open a system screen.
- *    Each of those leaves the app, so chaining them would fling the user
- *    through three screens with no idea which one they were on. They get their
- *    own buttons and re-check themselves when you come back.
- *
- * And one thing nothing here can do or even verify: Samsung's own sleeping-apps
- * list. It has no API. Saying so is better than a tick that means nothing.
+ * A combined "Ask for N here" chain used to fire every prompt in a row,
+ * including background location, before the disclosure Play requires. Each
+ * feature now has its own Allow button, and location shows the collection
+ * disclosure before the prompt.
  */
 
 type Item = {
@@ -44,20 +31,10 @@ type Item = {
   run: () => Promise<unknown>
 }
 
-function permissionSummary(missing: number, askable: number, trips: number): string {
-  const head = `${missing} not granted`
-  if (askable > 0 && trips > 0) {
-    return `${head}: ${askable} can be asked here, ${trips} need${trips === 1 ? "s" : ""} the Open button${trips === 1 ? "" : "s"} below.`
-  }
-  if (askable > 0) {
-    return `${head}: ${askable === 1 ? "it can be asked here" : `${askable} can be asked here`}.`
-  }
-  return `${head}: ${trips === 1 ? "it needs" : `${trips} need`} the Open button${trips === 1 ? "" : "s"} below.`
-}
-
 export function PermissionSetup() {
   const [items, setItems] = useState<Item[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [showLocationDisclosure, setShowLocationDisclosure] = useState(false)
 
   const load = useCallback(async () => {
     if (!Capacitor.isNativePlatform()) return
@@ -72,7 +49,7 @@ export function PermissionSetup() {
 
     next.push({
       id: "notif", label: "Notifications", kind: "prompt",
-      why: "reminders, nudges and anything Emergy wants to tell you",
+      why: "Reminders, nudges and anything Emergy wants to tell you.",
       done: notif === "granted",
       run: ensureNotificationPermission,
     })
@@ -80,7 +57,7 @@ export function PermissionSetup() {
     if (motion.available) {
       next.push({
         id: "motion", label: "Motion", kind: "prompt",
-        why: "recognises walking, so a day with no walk differs from a day not tracked",
+        why: "Recognises walking, so a day with no walk differs from a day not tracked.",
         done: motion.permitted,
         run: requestActivityPermission,
       })
@@ -89,28 +66,21 @@ export function PermissionSetup() {
     if (svc) {
       next.push({
         id: "loc", label: "Location", kind: "prompt",
-        // This row is the disclosure for the prompt it fires, so it names the
-        // collection and not only what the collection buys. The settings card
-        // says it at length; a list that leads straight to the Android dialog
-        // cannot leave it to another screen the person may never open.
-        why: "the places you spend time at, and where the night was spent — collected even when the app is closed",
+        why: "The places you spend time at, and where the night was spent — collected even when the app is closed or not in use.",
         done: svc.fine,
         run: startBackgroundLocation,
       })
-      // Separate from the prompt above on purpose: Android 11 removed the
-      // runtime dialog for this level, so the only thing an app may do is
-      // point at the screen where it lives.
       if (svc.fine) {
         next.push({
           id: "loc-bg", label: "Location: Allow all the time", kind: "settings",
-          why: "anything less and Android stops the fixes the moment you leave the app",
+          why: "Anything less and Android stops the updates the moment you leave the app.",
           done: svc.background,
           run: openAppSettings,
         })
       }
       next.push({
-        id: "batt", label: "Ignore battery optimisation", kind: "settings",
-        why: "without it Android kills the location service and the chat head — quietly, and only sometimes",
+        id: "batt", label: "Allow background activity", kind: "settings",
+        why: "Helps reminders and automatic check-ins work reliably.",
         done: svc.batteryUnrestricted,
         run: requestBatteryUnrestricted,
       })
@@ -119,7 +89,7 @@ export function PermissionSetup() {
     if (head) {
       next.push({
         id: "overlay", label: "Draw over other apps", kind: "settings",
-        why: "the chat head that survives closing the app",
+        why: "The chat head that survives closing the app.",
         done: head.granted,
         run: requestOverlayPermission,
       })
@@ -128,8 +98,6 @@ export function PermissionSetup() {
     setItems(next)
   }, [])
 
-  // Half of these are decided on Android's own screens, and coming back is the
-  // only moment the app can learn what happened there.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     void load()
@@ -141,45 +109,86 @@ export function PermissionSetup() {
   if (!items || items.length === 0) return null
 
   const missing = items.filter(i => !i.done)
+  if (missing.length === 0) return null
+
   const prompts = missing.filter(i => i.kind === "prompt")
   const trips = missing.filter(i => i.kind === "settings")
 
-  // Nothing to ask for. The Samsung note below is the one thing that stays
-  // worth saying, but not on its own card — the status rows cover the rest.
-  if (missing.length === 0) return null
-
-  const askAll = async () => {
-    setBusy("all")
-    try {
-      // In sequence, not in parallel: Android shows one permission dialog at a
-      // time and drops the rest, so firing them together loses all but the first.
-      for (const i of prompts) {
-        try { await i.run() } catch { /* a refusal is an answer; the reload shows it */ }
-      }
-    } finally {
+  async function runItem(item: Item) {
+    if (item.id === "loc" && !showLocationDisclosure) {
+      setShowLocationDisclosure(true)
+      return
+    }
+    setBusy(item.id)
+    try { await item.run() } catch { /* a refusal is an answer; the reload shows it */ }
+    finally {
       await load()
       setBusy(null)
+      if (item.id === "loc") setShowLocationDisclosure(false)
     }
   }
 
   return (
-    <Card className="border-amber-500/30 bg-amber-500/5">
+    <Card className="border-status-watch/30 bg-status-watch/5">
       <CardContent className="pt-4 pb-4 space-y-3">
         <div>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Permissions</p>
+          <p className="text-sm font-medium">Optional permissions to unlock more features</p>
           <p className="text-xs text-muted-foreground mt-1">
-            {permissionSummary(missing.length, prompts.length, trips.length)}
+            {missing.length} not granted. Allow each one when you want that feature — nothing here is required to use Emergenthealth.
           </p>
         </div>
 
         {prompts.length > 0 && (
-          <div>
-            <Button size="sm" onClick={askAll} disabled={busy !== null}>
-              {busy === "all" ? "Asking…" : prompts.length === 1 ? "Ask here" : `Ask for ${prompts.length} here`}
-            </Button>
-            <p className="text-[11px] text-muted-foreground mt-1.5">
-              {prompts.map(p => p.label).join(", ")} — one dialog after another.
+          <div className="space-y-2">
+            {prompts.map(p => (
+              <div key={p.id} className="flex items-start justify-between gap-3 py-1.5 border-b border-border/40 last:border-0">
+                <div className="min-w-0">
+                  <p className="text-sm leading-snug">{p.label}</p>
+                  <p className="text-[11px] text-muted-foreground leading-snug">{p.why}</p>
+                </div>
+                <Button
+                  variant="outline"
+                  className="shrink-0 min-h-11"
+                  disabled={busy !== null}
+                  onClick={() => { void runItem(p) }}
+                >
+                  {busy === p.id ? "Asking…" : "Allow"}
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {showLocationDisclosure && (
+          <div className="rounded-xl border border-border bg-card px-3 py-3 space-y-2">
+            <p className="text-sm font-medium">Background location</p>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              To log visits to places you save, <b>Emergenthealth collects location data even when the app is closed
+              or not in use</b>, and keeps it in your account to build your places, journeys and
+              location insights. It is never sold and never shared for advertising. Android
+              shows a notification the whole time it&apos;s running, and you can stop it in Settings at
+              any time.
             </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className="min-h-11"
+                disabled={busy !== null}
+                onClick={() => {
+                  const loc = items.find(i => i.id === "loc")
+                  if (loc) void runItem(loc)
+                }}
+              >
+                Allow background activity
+              </Button>
+              <Button
+                variant="outline"
+                className="min-h-11"
+                disabled={busy !== null}
+                onClick={() => setShowLocationDisclosure(false)}
+              >
+                Not now
+              </Button>
+            </div>
           </div>
         )}
 
@@ -192,7 +201,7 @@ export function PermissionSetup() {
                   <p className="text-[11px] text-muted-foreground leading-snug">{t.why}</p>
                 </div>
                 <Button
-                  size="sm" variant="secondary" className="shrink-0"
+                  variant="outline" className="shrink-0 min-h-11"
                   disabled={busy !== null}
                   onClick={async () => {
                     setBusy(t.id)
@@ -209,7 +218,7 @@ export function PermissionSetup() {
 
         <p className="original-only text-[11px] text-muted-foreground/80 pt-1 leading-snug">
           <span className="text-foreground/80">One more, by hand:</span>{" "}Battery → Background usage limits →
-          Never sleeping apps → add Emergy. That is Samsung&apos;s own layer on top of the exemption above, it
+          Never sleeping apps → add Emergenthealth. That is Samsung&apos;s own layer on top of the exemption above, it
           has no API, and it is usually what explains a service that dies overnight — so nothing here can tick
           it off for you or even check it.
         </p>
@@ -217,7 +226,7 @@ export function PermissionSetup() {
           <InfoNote label="Samsung sleeping-apps step">
             <p>
               <span className="text-foreground/80">One more, by hand:</span>{" "}Battery → Background usage limits →
-              Never sleeping apps → add Emergy. That is Samsung&apos;s own layer on top of the exemption above, it
+              Never sleeping apps → add Emergenthealth. That is Samsung&apos;s own layer on top of the exemption above, it
               has no API, and it is usually what explains a service that dies overnight — so nothing here can tick
               it off for you or even check it.
             </p>
