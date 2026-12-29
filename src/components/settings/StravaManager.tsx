@@ -59,7 +59,7 @@ export function StravaManager({ isConnected }: { isConnected: boolean }) {
       <CardContent className="space-y-4">
         <div className="flex items-center gap-2">
           {isConnected ? (
-            <Badge variant="default" className="bg-green-600">Connected</Badge>
+            <Badge variant="default" className="bg-status-on">Connected</Badge>
           ) : (
             <Badge variant="secondary">Not Connected</Badge>
           )}
@@ -83,8 +83,8 @@ export function StravaManager({ isConnected }: { isConnected: boolean }) {
                 <><RefreshCw className="h-3.5 w-3.5 mr-2" />Sync now</>
               )}
             </Button>
-            {syncResult && <p className="text-xs text-green-400">{syncResult}</p>}
-            {syncError && <p className="text-xs text-red-400">{syncError}</p>}
+            {syncResult && <p className="text-xs text-status-on">{syncResult}</p>}
+            {syncError && <p className="text-xs text-status-off">{syncError}</p>}
             <Button
               variant="destructive"
               size="sm"

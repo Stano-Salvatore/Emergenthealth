@@ -8,6 +8,7 @@ import {
   sensorStatus, startSleepTracking, stopSleepTracking, type SensorStatus,
 } from "@/lib/native/bubble"
 import { uploadPhoneSensors } from "@/lib/native/phone-uploads"
+import { InfoNote } from "@/components/ui/info-note"
 
 // The phone as an instrument, rather than as a thing that carries the app.
 //
@@ -98,7 +99,7 @@ export function PhoneSensorsCard() {
         <dl className="mb-3 space-y-1.5 text-xs">
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-muted-foreground">Light</dt>
-            <dd className={status.light ? "text-emerald-400" : "text-muted-foreground"}>
+            <dd className={status.light ? "text-status-on" : "text-muted-foreground"}>
               {status.light
                 ? "Reading — how bright it is around you in the evening"
                 : "This phone has no light sensor"}
@@ -106,7 +107,7 @@ export function PhoneSensorsCard() {
           </div>
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-muted-foreground">Pressure</dt>
-            <dd className={status.pressure ? "text-emerald-400" : "text-muted-foreground"}>
+            <dd className={status.pressure ? "text-status-on" : "text-muted-foreground"}>
               {status.pressure
                 ? "Reading — air pressure where you actually are"
                 : "This phone has no barometer"}
@@ -114,7 +115,7 @@ export function PhoneSensorsCard() {
           </div>
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-muted-foreground">Screen &amp; charging</dt>
-            <dd className={status.phoneEventsHosted ? "text-emerald-400" : "text-amber-400"}>
+            <dd className={status.phoneEventsHosted ? "text-status-on" : "text-status-watch"}>
               {status.phoneEventsHosted
                 ? "Recording when you put the phone down and pick it up"
                 : "Paused — needs location or the wake word switched on"}
@@ -123,18 +124,20 @@ export function PhoneSensorsCard() {
         </dl>
 
         {hasAnySensor && (
-          <p className="mb-3 text-[11px] leading-relaxed text-muted-foreground">
-            Light is read when the phone is awake, so a pocket reads as darkness — it says
-            how much light was around when the phone could see, not how much reached you.
-          </p>
+          <InfoNote label="How phone sensors are read">
+            <p>
+              Light is read when the phone is awake, so a pocket reads as darkness — it says
+              how much light was around when the phone could see, not how much reached you.
+            </p>
+          </InfoNote>
         )}
 
         <div className="border-t border-border/60 pt-3">
           <p className="mb-1.5 text-xs font-medium">Sleep, when the ring is off</p>
           <p className="mb-2 text-xs text-muted-foreground">
-            The phone can guess when you slept. It is worse than the ring in every way and
-            never overwrites it — it is for the nights the ring was on the charger, which
-            currently read as though you did not sleep at all.
+            Estimates your sleep when you&apos;re not wearing a ring or watch. It never
+            overwrites a ring or watch night — it fills the nights those weren&apos;t worn,
+            which currently read as though you did not sleep at all.
           </p>
 
           {!status.sleepPermitted ? (
@@ -143,7 +146,7 @@ export function PhoneSensorsCard() {
             </p>
           ) : status.sleepTracking ? (
             <div className="flex items-center justify-between gap-3">
-              <span className="text-sm text-emerald-400">
+              <span className="text-sm text-status-on">
                 On — segments arrive each morning.
                 {status.queuedSleep > 0 && (
                   <span className="block text-xs text-muted-foreground">
@@ -162,7 +165,7 @@ export function PhoneSensorsCard() {
           )}
         </div>
 
-        {note && <p className="mt-2 text-xs text-amber-400">{note}</p>}
+        {note && <p className="mt-2 text-xs text-status-watch">{note}</p>}
       </CardContent>
     </Card>
   )

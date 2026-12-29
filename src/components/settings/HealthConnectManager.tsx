@@ -88,7 +88,7 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
       <Card className="border-border/50">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
-            <Smartphone className="h-4 w-4 text-green-400" />
+            <Smartphone className="h-4 w-4 text-status-on" />
             Health Connect
           </CardTitle>
         </CardHeader>
@@ -104,10 +104,10 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
   // Health Connect app not installed
   if (status === "not_installed") {
     return (
-      <Card className="border-amber-500/20 bg-amber-500/5">
+      <Card className="border-status-watch/20 bg-status-watch/5">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-medium flex items-center gap-2">
-            <Smartphone className="h-4 w-4 text-amber-400" />
+            <Smartphone className="h-4 w-4 text-status-watch" />
             Health Connect
           </CardTitle>
         </CardHeader>
@@ -118,7 +118,7 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
           <Button
             size="sm"
             variant="outline"
-            className="gap-2 border-amber-500/30 text-amber-400"
+            className="gap-2 border-status-watch/30 text-status-watch"
             onClick={() => window.open("market://details?id=com.google.android.apps.healthdata", "_blank")}
           >
             <Download className="h-3.5 w-3.5" />
@@ -130,13 +130,13 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
   }
 
   return (
-    <Card className={status === "done" ? "border-green-500/20 bg-green-500/5" : "border-border/50"}>
+    <Card className={status === "done" ? "border-status-on/20 bg-status-on/5" : "border-border/50"}>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium flex items-center gap-2">
-          <Smartphone className="h-4 w-4 text-green-400" />
+          <Smartphone className="h-4 w-4 text-status-on" />
           Health Connect
-          {status === "done" && <CheckCircle2 className="h-3.5 w-3.5 text-green-400 ml-auto" />}
-          {status === "error" && <XCircle className="h-3.5 w-3.5 text-red-400 ml-auto" />}
+          {status === "done" && <CheckCircle2 className="h-3.5 w-3.5 text-status-on ml-auto" />}
+          {status === "error" && <XCircle className="h-3.5 w-3.5 text-status-off ml-auto" />}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -145,11 +145,11 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
         </p>
 
         {error && (
-          <p className="text-xs text-red-400 bg-red-500/10 rounded-md px-3 py-2">{error}</p>
+          <p className="text-xs text-status-off bg-status-off/10 rounded-md px-3 py-2">{error}</p>
         )}
 
         {status === "done" && syncedCount != null && (
-          <p className="text-xs text-green-400">
+          <p className="text-xs text-status-on">
             Synced {syncedCount} days of data
             {lastSyncAt ? ` · last synced at ${fmtTime(lastSyncAt)}` : ""}
           </p>
@@ -162,13 +162,13 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
         {/* The run's own record — the background sync writes it too, so a
             broken sync no longer poses as a quiet week. */}
         {outcome && !outcome.ok && (
-          <p className="text-[11px] text-amber-400/90 leading-relaxed border-l-2 border-amber-500/40 pl-2">
+          <p className="text-[11px] text-status-watch/90 leading-relaxed border-l-2 border-amber-500/40 pl-2">
             The last sync attempt failed at {fmtTime(new Date(outcome.at).toISOString())}
             {outcome.error ? ` — ${outcome.error}` : ""}. Data here may be behind; Sync now retries it.
           </p>
         )}
         {outcome && outcome.ok && (outcome.failedTypes?.length ?? 0) > 0 && (
-          <p className="text-[11px] text-amber-400/90 leading-relaxed border-l-2 border-amber-500/40 pl-2">
+          <p className="text-[11px] text-status-watch/90 leading-relaxed border-l-2 border-amber-500/40 pl-2">
             Last sync worked, but the phone refused to read:{" "}
             <span className="font-medium">{outcome.failedTypes!.join(", ")}</span>. Those stay blank
             in the charts — blank, not zero.
@@ -179,7 +179,7 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
             no records — so it is said here, where it can be acted on, instead
             of going missing from the charts with no explanation. */}
         {missing != null && missing.length > 0 && (
-          <p className="text-[11px] text-amber-400/90 leading-relaxed border-l-2 border-amber-500/40 pl-2">
+          <p className="text-[11px] text-status-watch/90 leading-relaxed border-l-2 border-amber-500/40 pl-2">
             Not being read: <span className="font-medium">{missing.join(", ")}</span>. Everything else
             is syncing. If it stays refused after you allow it in Health Connect, this build is not
             asking for it — which is a fix in an update, not a setting.

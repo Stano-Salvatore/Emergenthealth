@@ -24,6 +24,7 @@ import {
   type HeadStatus,
 } from "@/lib/native/bubble"
 import { resyncNotifications } from "@/lib/native/notifications"
+import { InfoNote } from "@/components/ui/info-note"
 
 /**
  * Emergy floating over other apps.
@@ -148,7 +149,7 @@ export function BubbleCard() {
 
   async function tryBubble() {
     setBusy(true); setError(null); setResult(null)
-    const err = await showBubble("Hey 🌱 tap me and we can talk without leaving what you're doing.")
+    const err = await showBubble("Hey, tap me and we can talk without leaving what you're doing.")
     if (err) {
       setError(err)
       setBusy(false)
@@ -182,12 +183,16 @@ export function BubbleCard() {
           <div className="space-y-2">
             <p className="text-xs text-muted-foreground">
               <span className="text-foreground font-medium">Chat head.</span> Emergy sits on
-              top of whatever you&apos;re doing, like a Messenger bubble. Drag him anywhere,
-              tap to talk, and drag him onto the ✕ at the bottom to put him away. The
-              notification he leaves has a Stop button too.
+              top of whatever you&apos;re doing, like a Messenger bubble.
             </p>
+            <InfoNote label="How the chat head works">
+              <p>
+                Drag him anywhere, tap to talk, and drag him onto the close control at the
+                bottom to put him away. The notification he leaves has a Stop button too.
+              </p>
+            </InfoNote>
             {!head.granted && (
-              <p className="text-xs text-amber-400">
+              <p className="text-xs text-status-watch">
                 Needs permission to draw over other apps. Android only lets you switch that
                 on by hand — this opens the exact screen.
               </p>
@@ -209,8 +214,8 @@ export function BubbleCard() {
               </p>
             )}
             {head.granted && head.batteryUnrestricted === false && (
-              <div className="space-y-1.5 rounded-lg bg-amber-500/10 px-3 py-2">
-                <p className="text-xs text-amber-400">
+              <div className="space-y-1.5 rounded-lg bg-status-watch/10 px-3 py-2">
+                <p className="text-xs text-status-watch">
                   Battery optimisation still applies to this app. That is what quietly kills a floating head once the app is closed — especially on Samsung.
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -252,12 +257,12 @@ export function BubbleCard() {
                   the reminder, then clears himself after a few seconds.
                   {popsBusy && <span className="text-foreground"> Setting the alarms…</span>}
                   {!popsBusy && popsSet === "unavailable" && (
-                    <span className="text-amber-400">
-                      {" "}This app build can&apos;t arm them — install the latest APK.
+                    <span className="text-status-watch">
+                      {" "}This app build can&apos;t arm them — check Google Play for updates.
                     </span>
                   )}
                   {!popsBusy && typeof popsSet === "number" && (
-                    <span className={popsSet === 0 ? "text-amber-400" : "text-foreground"}>
+                    <span className={popsSet === 0 ? "text-status-watch" : "text-foreground"}>
                       {" "}{popsSet === 0
                         ? "Nothing armed — you have no reminders or nudges with a time on them."
                         : `${popsSet} armed.`}
@@ -279,24 +284,24 @@ export function BubbleCard() {
             <p className="text-xs text-muted-foreground">
               <span className="text-foreground font-medium">Reaching him when the app is closed.</span>{" "}
               {reach === "registered" && (
-                <span className="text-emerald-400">
+                <span className="text-status-on">
                   Registered. Messages sent while the app is shut arrive here directly, and can pop him out.
                 </span>
               )}
               {reach === "not-configured" && (
-                <span className="text-amber-400">
+                <span className="text-status-watch">
                   This phone is registered, but the server has no Firebase set up — so nothing is sent
                   this way yet, and Emergy&apos;s messages arrive through the browser instead.
                 </span>
               )}
               {reach === "unreachable" && (
-                <span className="text-amber-400">
+                <span className="text-status-watch">
                   This phone is ready, but registering it didn&apos;t reach the server just now.
                   Try again in a moment.
                 </span>
               )}
               {reach === "no-token" && (
-                <span className="text-amber-400">
+                <span className="text-status-watch">
                   This build has no Firebase in it, so the app can&apos;t be reached directly. Emergy&apos;s
                   messages still arrive — through the browser — but a browser notification can&apos;t
                   pop him out, however the settings above are set.
@@ -317,7 +322,7 @@ export function BubbleCard() {
 
             {channels && channels.webSubscriptions > 0 && channels.nativeDevices > 0 && (
               <div className="space-y-1.5">
-                <p className="text-xs text-amber-400">
+                <p className="text-xs text-status-watch">
                   A browser on this account is subscribed too
                   {channels.webSubscriptions > 1 ? ` (${channels.webSubscriptions} of them)` : ""}, and
                   Emergy is sent to every channel at once — so his messages arrive twice, once here and
@@ -373,10 +378,10 @@ export function BubbleCard() {
 
           {/* What happened, from the phone rather than from us. */}
           {result === "floated" && (
-            <p className="text-xs text-emerald-400">It floated.</p>
+            <p className="text-xs text-status-on">It floated.</p>
           )}
           {result === "notification" && (
-            <p className="text-xs text-amber-400">
+            <p className="text-xs text-status-watch">
               Android posted it as an ordinary notification rather than floating it. On a
               phone without bubble support that will not change — use the chat head above.
             </p>
@@ -388,7 +393,7 @@ export function BubbleCard() {
           )}
         </div>
 
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {error && <p className="text-xs text-status-off">{error}</p>}
       </CardContent>
     </Card>
   )

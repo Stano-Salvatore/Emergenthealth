@@ -14,10 +14,18 @@ interface InviteData {
 export function InviteCard() {
   const [data, setData] = useState<InviteData | null>(null)
   const [copied, setCopied] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    fetch("/api/invite").then(r => r.json()).then(setData).catch(() => {})
-  }, [])
+  function load() {
+    fetch("/api/invite")
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(d => { setData(d); setFailed(false) })
+      .catch(() => { setFailed(true); setData(null) })
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => { load() }, [])
 
   async function copyLink() {
     if (!data) return
@@ -52,16 +60,22 @@ export function InviteCard() {
           )}
         </div>
 
-        <div className="flex items-start gap-3">
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium mb-0.5">Share Emergenthealth</p>
-            <p className="text-xs text-muted-foreground">
-              Invite friends to track their health. Everyone who joins via your link gets Pro access during their trial.
-            </p>
-          </div>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          Invite friends to track their health. Everyone who joins via your link gets Pro access during their trial.
+        </p>
 
-        {data ? (
+        {failed ? (
+          <div className="space-y-2">
+            <p className="text-xs text-status-off">Couldn&apos;t load your invite link</p>
+            <button
+              type="button"
+              onClick={() => { setLoading(true); setFailed(false); load() }}
+              className="inline-flex items-center min-h-11 px-3 rounded-lg border border-border text-sm hover:bg-muted/40"
+            >
+              Retry
+            </button>
+          </div>
+        ) : data ? (
           <div className="flex items-center gap-2">
             <div className="flex-1 min-w-0 rounded-lg bg-secondary/50 border border-border px-3 py-2">
               <p className="text-xs text-muted-foreground truncate font-mono">{data.inviteUrl}</p>
@@ -71,7 +85,7 @@ export function InviteCard() {
               title="Copy link"
               className="shrink-0 h-9 w-9 rounded-lg border border-border bg-secondary/50 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
             >
-              {copied ? <Check className="h-3.5 w-3.5 text-green-400" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? <Check className="h-3.5 w-3.5 text-status-on" /> : <Copy className="h-3.5 w-3.5" />}
             </button>
             <button
               onClick={shareLink}
@@ -81,9 +95,9 @@ export function InviteCard() {
               <Share2 className="h-3.5 w-3.5" />
             </button>
           </div>
-        ) : (
+        ) : loading ? (
           <div className="h-9 rounded-lg bg-secondary/30 animate-pulse" />
-        )}
+        ) : null}
       </CardContent>
     </Card>
   )

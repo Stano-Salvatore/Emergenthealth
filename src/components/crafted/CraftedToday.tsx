@@ -68,7 +68,7 @@ export function CraftedToday({
             Your personal baseline appears after a few nights.
           </p>
           <div className="mt-3 flex gap-2">
-            <Link href="/dashboard/settings#data-connections" className="rounded-lg bg-foreground px-3 py-2 text-xs font-semibold text-background">
+            <Link href="/dashboard/settings#health" className="rounded-lg bg-foreground px-3 py-2 text-xs font-semibold text-background">
               Connect source
             </Link>
             <Link href="/dashboard/health" className="rounded-lg border border-border px-3 py-2 text-xs">

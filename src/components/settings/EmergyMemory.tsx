@@ -74,7 +74,7 @@ export function EmergyMemory() {
                   onClick={() => forget(fact)}
                   disabled={busy === fact}
                   aria-label={`Forget "${fact}"`}
-                  className="shrink-0 rounded-md p-1 text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
+                  className="shrink-0 rounded-md p-1 text-muted-foreground hover:text-status-off hover:bg-status-off/10 transition-colors disabled:opacity-50"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

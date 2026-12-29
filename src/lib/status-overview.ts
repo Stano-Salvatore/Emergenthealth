@@ -6,6 +6,7 @@ import { agoLabel, isOverdue, SYNC_OVERDUE_HOURS } from "@/lib/sync-status"
 import { CHAT_ID_KEY } from "@/lib/telegram"
 import { SAID_KEY, parseSaid } from "@/lib/emergy-say"
 import { agoShort, broughtBackLabel, dayLabel, freshnessTone, latestDayIn, type StatusRow } from "@/lib/status-rows"
+import { SCREEN_TIME_READABLE } from "@/lib/native/screen-time"
 
 // Everything the app is connected to, and when it last did its job — one
 // query batch, one screen. Every line is something that was recorded or an
@@ -18,6 +19,7 @@ const PREF_KEYS = [
 
 export async function loadStatusOverview(
   userId: string,
+  opts: { isOwner?: boolean } = {},
 ): Promise<{
   rows: StatusRow[]
   today: string
@@ -114,11 +116,13 @@ export async function loadStatusOverview(
   // SYNC_SOURCES the loop above owns them (their data freshness rides in
   // its detail), and keeping both painted each of them twice under the
   // same React key with two different answers.
-  dayRow("screentime", "Screen time", !!screenLog, screenLog?.date ?? null, 2)
+  if (SCREEN_TIME_READABLE) {
+    dayRow("screentime", "Screen time", !!screenLog, screenLog?.date ?? null, 2)
+  }
   dayRow("weather", "Weather", !!weatherLog, weatherLog?.date ?? null, 1)
   if (locationPoint) {
     const ageH = (Date.now() - locationPoint.trackedAt.getTime()) / 3600000
-    rows.push({ id: "location", group: "Data", label: "Location", tone: ageH > 12 ? "warn" : "ok", value: `last fix ${agoShort(locationPoint.trackedAt)}` })
+    rows.push({ id: "location", group: "Data", label: "Location", tone: ageH > 12 ? "warn" : "ok", value: `last updated ${agoShort(locationPoint.trackedAt)}` })
   } else {
     rows.push({ id: "location", group: "Data", label: "Location", tone: "off", value: "no fixes yet" })
   }
@@ -144,13 +148,21 @@ export async function loadStatusOverview(
     tone: !process.env.CRON_SECRET ? "bad" : lastDelivery ? freshnessTone(lastDelivery, today, 1) : "off",
     value: !process.env.CRON_SECRET ? "Schedules are paused" : lastDelivery ? `last sent ${dayLabel(lastDelivery, today)}` : "nothing sent yet",
   })
-  rows.push(pref(CHAT_ID_KEY)
-    ? { id: "telegram", group: "Notifications", label: "Telegram", tone: "ok", value: "linked" }
-    : { id: "telegram", group: "Notifications", label: "Telegram", tone: "off", value: process.env.TELEGRAM_BOT_TOKEN ? "not linked" : "not set up" })
+  if (process.env.TELEGRAM_BOT_TOKEN || opts.isOwner || pref(CHAT_ID_KEY)) {
+    rows.push(pref(CHAT_ID_KEY)
+      ? { id: "telegram", group: "Notifications", label: "Telegram", tone: "ok", value: "linked" }
+      : { id: "telegram", group: "Notifications", label: "Telegram", tone: "off", value: process.env.TELEGRAM_BOT_TOKEN ? "not linked" : "not available yet" })
+  }
   rows.push({
     id: "email", group: "Notifications", label: "Email",
     tone: !process.env.RESEND_API_KEY ? "off" : process.env.EMAIL_FROM?.trim() ? "ok" : "warn",
-    value: !process.env.RESEND_API_KEY ? "not configured" : process.env.EMAIL_FROM?.trim() ? "ready" : "sandbox sender — reaches only the owner",
+    value: !process.env.RESEND_API_KEY
+      ? "not available yet"
+      : process.env.EMAIL_FROM?.trim()
+        ? "ready"
+        : opts.isOwner
+          ? "sandbox sender — reaches only the owner"
+          : "email summaries aren't fully set up yet",
   })
   rows.push(pref("widget_api_key")
     ? { id: "widget", group: "Notifications", label: "Home-screen widgets", tone: "ok", value: "activated" }
@@ -159,7 +171,7 @@ export async function loadStatusOverview(
   // ── Emergy ────────────────────────────────────────────────────────────────
   rows.push(process.env.ANTHROPIC_API_KEY
     ? { id: "emergy", group: "Emergy", label: "Emergy", tone: "ok", value: lastReply ? `last replied ${agoShort(lastReply.createdAt)}` : "ready, never chatted" }
-    : { id: "emergy", group: "Emergy", label: "Emergy", tone: "bad", value: "ANTHROPIC_API_KEY missing" })
+    : { id: "emergy", group: "Emergy", label: "Emergy", tone: "bad", value: opts.isOwner ? "ANTHROPIC_API_KEY missing" : "Emergy isn't available right now" })
   const said = parseSaid(pref(SAID_KEY))
   rows.push({ id: "said", group: "Emergy", label: "Nudges from him", tone: said.length ? "ok" : "off", value: said.length ? `last ${agoShort(said[0].at)}` : "none yet" })
   rows.push({ id: "meds", group: "Emergy", label: "Medication schedules", tone: medSchedules ? "ok" : "off", value: medSchedules ? `${medSchedules} active` : "none" })

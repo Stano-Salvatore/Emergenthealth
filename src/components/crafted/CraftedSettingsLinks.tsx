@@ -2,46 +2,34 @@
 
 import Link from "next/link"
 import { useIsCrafted } from "@/lib/ui-style"
-import { readLocalString, useLocalSetting } from "@/lib/use-client-value"
-
-const DEV_KEY = "crafted_developer"
+import { jumpToSettings } from "@/lib/settings-jump"
 
 export function CraftedSettingsLinks() {
   const crafted = useIsCrafted()
-  const [devFlag, setDevFlag] = useLocalSetting(() => readLocalString(DEV_KEY, "0"), "0")
-  const dev = devFlag === "1"
 
   if (!crafted) return null
-
-  function toggleDev() {
-    const next = !dev
-    setDevFlag(next ? "1" : "0")
-    try { localStorage.setItem(DEV_KEY, next ? "1" : "0") } catch { /* */ }
-    if (next) document.documentElement.setAttribute("data-crafted-dev", "1")
-    else document.documentElement.removeAttribute("data-crafted-dev")
-  }
 
   return (
     <div className="space-y-1">
       <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground pb-1">
         Privacy & account
       </p>
-      <Link href="/privacy" className="flex items-center justify-between border-b border-border py-2.5 text-sm">
+      <Link href="/privacy" className="flex items-center justify-between border-b border-border py-2.5 text-sm min-h-11">
         Privacy policy <span className="text-muted-foreground">›</span>
       </Link>
-      <Link href="/terms" className="flex items-center justify-between border-b border-border py-2.5 text-sm">
+      <Link href="/terms" className="flex items-center justify-between border-b border-border py-2.5 text-sm min-h-11">
         Terms <span className="text-muted-foreground">›</span>
       </Link>
-      <a href="#danger-zone" className="flex items-center justify-between border-b border-border py-2.5 text-sm text-destructive">
+      <a
+        href="#delete-account"
+        onClick={e => {
+          e.preventDefault()
+          jumpToSettings("#delete-account")
+        }}
+        className="flex items-center justify-between border-b border-border py-2.5 text-sm text-destructive min-h-11"
+      >
         Delete account & data <span className="text-muted-foreground">›</span>
       </a>
-      <button
-        type="button"
-        onClick={toggleDev}
-        className="flex w-full items-center justify-between py-2.5 text-xs text-muted-foreground"
-      >
-        Developer tools <span>{dev ? "On" : "Off"}</span>
-      </button>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { auth } from "@/auth"
 import Link from "next/link"
 import type { Metadata } from "next"
+import { TriangleAlert, X } from "lucide-react"
 import { DeleteAccountForm } from "./DeleteAccountForm"
 
 export const metadata: Metadata = {
@@ -16,29 +17,33 @@ export default async function AccountDeletePage() {
       <div className="w-full max-w-md">
         <div className="rounded-2xl border border-border bg-card p-8 space-y-6">
           <div>
-            <div className="text-3xl mb-3">⚠️</div>
+            <TriangleAlert className="h-8 w-8 text-status-off mb-3" aria-hidden />
             <h1 className="text-2xl font-bold mb-2">Delete your account</h1>
             <p className="text-muted-foreground text-sm leading-relaxed">
               This permanently deletes your account and all associated data — health logs, habits,
-              mood entries, transactions, journal notes, and connected integrations. This cannot
+              mood entries, transactions, journal notes, location history, and connected integrations. This cannot
               be undone.
+            </p>
+            <p className="text-muted-foreground text-sm leading-relaxed mt-2">
+              If you have an active Pro subscription, cancel it in Google Play or the billing portal first so you are not charged after the account is gone.
             </p>
           </div>
 
-          <div className="rounded-xl bg-red-500/5 border border-red-500/20 p-4 space-y-2">
-            <p className="text-sm font-medium text-red-400">What gets deleted:</p>
+          <div className="rounded-xl bg-status-off/5 border border-status-off/20 p-4 space-y-2">
+            <p className="text-sm font-medium text-status-off">What gets deleted:</p>
             <ul className="text-sm text-muted-foreground space-y-1">
               {[
                 "All health & sleep data",
                 "Mood logs & journal entries",
                 "Habits & completions",
                 "Financial transactions",
+                "Location history",
                 "Connected integrations & tokens",
                 "Chat history",
                 "Your account & login",
               ].map(item => (
                 <li key={item} className="flex items-center gap-2">
-                  <span className="text-red-500/60 text-xs">✕</span>
+                  <X className="h-3 w-3 text-status-off/60 shrink-0" aria-hidden />
                   {item}
                 </li>
               ))}
@@ -54,7 +59,7 @@ export default async function AccountDeletePage() {
               </p>
               <Link
                 href="/signin"
-                className="block w-full rounded-xl bg-primary py-3 text-center text-sm font-semibold text-primary-foreground hover:opacity-90 transition-opacity"
+                className="block w-full rounded-xl bg-primary py-3 text-center text-sm font-semibold text-primary-foreground hover:opacity-90 transition-opacity min-h-11"
               >
                 Sign in
               </Link>

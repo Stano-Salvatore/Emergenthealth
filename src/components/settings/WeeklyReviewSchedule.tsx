@@ -93,7 +93,7 @@ export function WeeklyReviewSchedule() {
         {saving ? "Saving…" : saved ? "Saved! ✓" : saveError ? "Retry" : "Save schedule"}
       </Button>
       {saveError && (
-        <p className="text-xs text-red-400">Couldn&apos;t save the schedule — try again.</p>
+        <p className="text-xs text-status-off">Couldn&apos;t save the schedule — try again.</p>
       )}
       <p className="text-xs text-muted-foreground">
         Sent in your own timezone, and shown on the Week page whether or not the

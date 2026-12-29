@@ -226,7 +226,7 @@ export function MobileToday(p: MobileTodayProps) {
             {noData ? (
               <p className="text-xs text-muted-foreground leading-snug">
                 No health data yet. Connect a ring or Health Connect in{" "}
-                <Link href="/dashboard/settings#data-connections" className="text-primary underline underline-offset-2">Settings → Data connections</Link>,
+                <Link href="/dashboard/settings#health" className="text-primary underline underline-offset-2">Settings → Health & Wearables</Link>,
                 or log a day on the <Link href="/dashboard/health" className="text-primary underline underline-offset-2">Health page</Link>.
               </p>
             ) : (<>

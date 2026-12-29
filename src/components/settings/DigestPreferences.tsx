@@ -96,7 +96,7 @@ export function DigestPreferences() {
   }
 
   function setMinDays(val: number) {
-    const clamped = Math.max(1, Math.min(14, val))
+    const clamped = Math.max(1, Math.min(7, val))
     const next: DigestPrefs = { ...prefs, thresholds: { minDays: clamped } }
     setPrefs(next)
     if (!mountedRef.current) { mountedRef.current = true; return }
@@ -109,12 +109,12 @@ export function DigestPreferences() {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base font-medium flex items-center justify-between">
-          <span>Digest &amp; Alerts</span>
+          <span>Choose what appears in your weekly email</span>
           {saveStatus === "saving" && <span className="text-[11px] font-normal text-muted-foreground">Saving…</span>}
-          {saveStatus === "saved" && <span className="text-[11px] font-normal text-green-400">Saved</span>}
+          {saveStatus === "saved" && <span className="text-[11px] font-normal text-status-on">Saved</span>}
         </CardTitle>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Which stat tiles the Sunday review email carries under Emergy&apos;s write-up. The
+          Which stat tiles the weekly review email carries under Emergy&apos;s write-up. The
           digest you send yourself below always includes all four.
         </p>
       </CardHeader>
@@ -145,12 +145,12 @@ export function DigestPreferences() {
             <Input
               type="number"
               min={1}
-              max={14}
+              max={7}
               value={prefs.thresholds.minDays}
               onChange={e => setMinDays(Number(e.target.value))}
               className="w-20 h-8 text-sm"
             />
-            <span className="text-xs text-muted-foreground">days (1–14)</span>
+            <span className="text-xs text-muted-foreground">days (1–7)</span>
           </div>
         </div>
       </CardContent>

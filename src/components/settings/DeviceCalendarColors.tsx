@@ -53,7 +53,7 @@ export function DeviceCalendarColors() {
     <Card className="border-border/50">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium flex items-center gap-2">
-          <Palette className="h-4 w-4 text-sky-400" />
+          <Palette className="h-4 w-4 text-primary" />
           Calendar colours
         </CardTitle>
       </CardHeader>

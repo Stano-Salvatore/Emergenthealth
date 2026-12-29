@@ -144,7 +144,7 @@ export function LastfmManager() {
       <CardContent className="space-y-3">
         <div className="flex items-center gap-2">
           {hasKey
-            ? <Badge variant="default" className="bg-green-600">Connected · @{username}</Badge>
+            ? <Badge variant="default" className="bg-status-on">Connected · @{username}</Badge>
             : <Badge variant="secondary">Not connected</Badge>}
         </div>
 
@@ -175,8 +175,8 @@ export function LastfmManager() {
           </p>
         )}
 
-        {error && <p className="text-xs text-red-400">{error}</p>}
-        {success && <p className="text-xs text-green-400">{success}</p>}
+        {error && <p className="text-xs text-status-off">{error}</p>}
+        {success && <p className="text-xs text-status-on">{success}</p>}
 
         <div className="flex gap-2">
           {!hasKey && (

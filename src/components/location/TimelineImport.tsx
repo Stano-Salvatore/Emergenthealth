@@ -5,6 +5,7 @@ import { Upload, CheckCircle2, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { extractActivities, extractVisits, parseLatLngString } from "@/lib/timeline-visits"
 import { todayLocalISO } from "@/lib/local-date"
+import { InfoNote } from "@/components/ui/info-note"
 
 // Import a Google Takeout of Timeline / Location History.
 //
@@ -208,9 +209,14 @@ export function TimelineImport({ onImported }: { onImported?: () => void }) {
             <Upload className="h-3.5 w-3.5 text-primary" /> Import Google Timeline
           </p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            From a Google Takeout: pick <span className="font-mono">Timeline Edits.json</span> (Takeout → Timeline).
-            Old <span className="font-mono">Records.json</span> and phone <span className="font-mono">Timeline.json</span> exports work too.
+            Import a Google Takeout of your Timeline history.
           </p>
+          <InfoNote label="Which Timeline files work">
+            <p>
+              From a Google Takeout: pick <span className="font-mono">Timeline Edits.json</span> (Takeout → Timeline).
+              Old <span className="font-mono">Records.json</span> and phone <span className="font-mono">Timeline.json</span> exports work too.
+            </p>
+          </InfoNote>
         </div>
         <Button
           size="sm"

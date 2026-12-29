@@ -9,6 +9,9 @@ import { isAppleMobile } from "@/lib/web-push"
 import { useClientValue } from "@/lib/use-client-value"
 import { SHORTCUT_NAME, runShortcutUrl } from "@/lib/apple-shortcut"
 import { AppleHealthQuickSetup, useAppleHealthStatus } from "./AppleHealthQuickSetup"
+import { isNativeShell } from "@/lib/native/shell"
+import { AdvancedSetup } from "@/components/settings/AdvancedSetup"
+import { InfoNote } from "@/components/ui/info-note"
 
 // Apple Watch / Apple Health for an iPhone, through the Shortcuts app.
 //
@@ -53,7 +56,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
           className="shrink-0 inline-flex items-center gap-1 rounded-md border border-border px-2 py-1.5 text-[11px] text-muted-foreground hover:text-foreground"
           aria-label={`Copy ${label}`}
         >
-          {copied ? <Check className="h-3 w-3 text-green-400" /> : <Copy className="h-3 w-3" />}
+          {copied ? <Check className="h-3 w-3 text-status-on" /> : <Copy className="h-3 w-3" />}
         </button>
       </div>
     </div>
@@ -124,6 +127,8 @@ export function AppleHealthManager({ shortcutUrl = null }: { shortcutUrl?: strin
   // A failed run after the last good one is the news; one before it is history.
   const failed = status?.lastError && (!last || status.lastError.at > last.at) ? status.lastError : null
   const onIphone = useClientValue(() => isAppleMobile(), false)
+  const onAndroid = useClientValue(() => isNativeShell(), false)
+  const [androidOpen, setAndroidOpen] = useState(false)
 
   const keyInfo = newKey ? (
     <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
@@ -152,8 +157,24 @@ export function AppleHealthManager({ shortcutUrl = null }: { shortcutUrl?: strin
     </>
   ) : null
 
+  if (onAndroid && !androidOpen) {
+    return (
+      <Card id="apple-health" className="border-border/50">
+        <CardContent className="pt-4 pb-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-medium">Apple Watch and Apple Health</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Set up on an iPhone — not needed on this Android phone.</p>
+          </div>
+          <Button variant="outline" className="min-h-11 shrink-0" onClick={() => setAndroidOpen(true)}>
+            Show
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
+
   return (
-    <Card id="apple-health" className={last ? "border-green-500/20 bg-green-500/5" : "border-border/50"}>
+    <Card id="apple-health" className={last ? "border-status-on/20 bg-status-on/5" : "border-border/50"}>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-medium flex items-center gap-2">
           Apple Watch and Apple Health
@@ -161,12 +182,17 @@ export function AppleHealthManager({ shortcutUrl = null }: { shortcutUrl?: strin
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-xs text-muted-foreground leading-relaxed">
-          Apple lets only iPhone apps read Apple Health, and this app runs in Safari. So a shortcut in the
-          iPhone&apos;s <A>Shortcuts</A>{" "}app reads it and sends it here — sleep, steps, resting heart rate and HRV, and, if you like, where you are.
-          It&apos;s set up once on the iPhone{shortcutUrl ? " — three steps, about a minute" : " and takes about 10 minutes"}.
+          Apple lets only iPhone apps read Apple Health. A shortcut on the iPhone sends sleep, steps, resting heart rate and HRV here.
         </p>
+        <InfoNote label="How Apple Health sync works">
+          <p>
+            Apple lets only iPhone apps read Apple Health, and this app runs in Safari. So a shortcut in the
+            iPhone&apos;s Shortcuts app reads it and sends it here — sleep, steps, resting heart rate and HRV, and, if you like, where you are.
+            It&apos;s set up once on the iPhone{shortcutUrl ? " — three steps, about a minute" : " and takes about 10 minutes"}.
+          </p>
+        </InfoNote>
 
-        {loadFailed && <p className="text-xs text-amber-400">Couldn&apos;t load the connection&apos;s status. Reload to try again.</p>}
+        {loadFailed && <p className="text-xs text-status-watch">Couldn&apos;t load the connection&apos;s status. Reload to try again.</p>}
 
         {status && (
           <div className="rounded-xl border border-border bg-card/60 p-3 space-y-1.5" role="status">
@@ -180,7 +206,7 @@ export function AppleHealthManager({ shortcutUrl = null }: { shortcutUrl?: strin
                 </p>
                 {kept.length > 0 && <p className="text-[11px] text-muted-foreground">The ring&apos;s readings stand for {kept.join(", ")}.</p>}
                 {ignored.length > 0 && (
-                  <p className="text-[11px] text-amber-400">
+                  <p className="text-[11px] text-status-watch">
                     Couldn&apos;t read: {ignored.join(", ")}.
                     {ignored.includes("sleep") && " Set the sleep times' Date Format to ISO 8601 with Include ISO 8601 Time on (step 5)."}
                   </p>
@@ -188,7 +214,7 @@ export function AppleHealthManager({ shortcutUrl = null }: { shortcutUrl?: strin
               </>
             ) : null}
             {failed && (
-              <p className="text-xs text-amber-400">Run at {fmt(failed.at)} saved nothing: {failed.error}</p>
+              <p className="text-xs text-status-watch">Run at {fmt(failed.at)} saved nothing: {failed.error}</p>
             )}
             {!last && !failed && (status.hasKey ? (
               <p className="text-xs text-muted-foreground">Nothing received yet. Run the shortcut once to test it — what arrives shows here.</p>
@@ -209,8 +235,9 @@ export function AppleHealthManager({ shortcutUrl = null }: { shortcutUrl?: strin
             <div className="flex flex-wrap gap-2">{makeKeyButton}{actions}</div>
           </>
         )}
-        {error && <p className="text-xs text-red-400" role="alert">{error}</p>}
+        {error && <p className="text-xs text-status-off" role="alert">{error}</p>}
 
+        <AdvancedSetup label={shortcutUrl ? "Advanced setup — build it yourself" : "Advanced setup"}>
         <details className="group rounded-xl border border-border p-3" open={!last && !shortcutUrl}>
           <summary className="cursor-pointer text-xs font-medium text-foreground">{shortcutUrl ? "Or build it yourself" : "How to set up the shortcut"}</summary>
           {shortcutUrl && (
@@ -286,6 +313,7 @@ export function AppleHealthManager({ shortcutUrl = null }: { shortcutUrl?: strin
           </ol>
           <p className="mt-2 text-[11px] text-muted-foreground">The app offers it to everyone once the link is set as <C>APPLE_SHORTCUT_URL</C>.</p>
         </details>
+        </AdvancedSetup>
       </CardContent>
     </Card>
   )

@@ -46,6 +46,9 @@ export function NotificationNudges() {
   // different clock implementations, nothing that depends on a tap can be
   // trusted to run.
   const [beat, setBeat] = useState({ timer: 0, pump: 0 })
+  const [reminderHour, setReminderHour] = useState<number | null>(null)
+  const [noonOn, setNoonOn] = useState<boolean | null>(null)
+  const [eveningOn, setEveningOn] = useState<boolean | null>(null)
 
   useEffect(() => {
     isNativeApp().then(async native => {
@@ -74,6 +77,15 @@ export function NotificationNudges() {
           setPerm("unavailable")
           setDiag({ reason: "bridge-silent", detail: `status check threw: ${err instanceof Error ? err.message : String(err)}` })
         }
+        Promise.all([
+          fetch("/api/preferences/reminder-time").then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch("/api/preferences/noon-reminder").then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch("/api/preferences/evening-reminder").then(r => r.ok ? r.json() : null).catch(() => null),
+        ]).then(([timeData, noonData, eveningData]) => {
+          if (timeData?.hour != null) setReminderHour(timeData.hour)
+          if (noonData?.enabled != null) setNoonOn(noonData.enabled)
+          if (eveningData?.enabled != null) setEveningOn(eveningData.enabled)
+        })
       }
     })
   }, [])
@@ -228,8 +240,8 @@ export function NotificationNudges() {
       <CardContent className="space-y-4">
         {/* Permission state / enable */}
         {perm === "denied" ? (
-          <div className="rounded-lg bg-red-500/10 border border-red-500/20 px-3 py-2.5">
-            <p className="text-xs font-medium text-red-400">Notifications are blocked</p>
+          <div className="rounded-lg bg-status-off/10 border border-status-off/20 px-3 py-2.5">
+            <p className="text-xs font-medium text-status-off">Notifications are blocked</p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
               Turn them on in Android: Settings → Apps → Emergenthealth → Notifications, then come back and hit &ldquo;Send test&rdquo;.
             </p>
@@ -249,15 +261,10 @@ export function NotificationNudges() {
                 answer decides it — and "still checking" must not look like a
                 settled state, which is how a stalled read passed for a needed
                 tap for an entire evening. */}
-            {diag && (
-              <p className="text-[10px] font-mono text-muted-foreground/70">
-                {diag.reason} · {diag.detail}
-              </p>
-            )}
           </div>
         ) : perm === "unavailable" ? (
-          <div className="rounded-lg bg-red-500/10 border border-red-500/20 px-3 py-2.5 space-y-1">
-            <p className="text-xs font-medium text-red-400">
+          <div className="rounded-lg bg-status-off/10 border border-status-off/20 px-3 py-2.5 space-y-1">
+            <p className="text-xs font-medium text-status-off">
               {diag?.reason === "ok"
                 ? "The app is answering inconsistently"
                 : diag?.reason === "js-module-missing"
@@ -280,20 +287,8 @@ export function NotificationNudges() {
                 : "The installed app is missing the notifications component, so nothing can be scheduled on this phone — no reminders, habits or doses, however they're configured. Updating the app fixes it."}
             </p>
             {(diag == null || diag.reason === "plugin-missing-in-app") && (
-              // The app never went through Play, so "update the app" has no
-              // store button behind it — hand over the actual APK. Opens in
-              // the system browser (github.com isn't in allowNavigation),
-              // which is where Android wants installs started from anyway.
-              <a
-                href="https://github.com/Stano-Salvatore/Emergenthealth/releases/latest/download/emergenthealth.apk"
-                className="inline-block text-[11px] font-medium text-red-400 underline underline-offset-2"
-              >
-                Download the current APK
-              </a>
-            )}
-            {diag && (
-              <p className="text-[10px] font-mono text-muted-foreground/70 pt-0.5">
-                {diag.reason} · {diag.detail}
+              <p className="text-[11px] font-medium text-status-off">
+                Check Google Play for updates.
               </p>
             )}
           </div>
@@ -302,8 +297,8 @@ export function NotificationNudges() {
           // state that used to be indistinguishable from everything working.
           // With nudges off an empty queue is intended, and a timed-out
           // getPending is no evidence, so neither triggers the warning.
-          <div className="rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-2.5 space-y-1.5">
-            <p className="text-xs font-medium text-amber-400">
+          <div className="rounded-lg bg-status-watch/10 border border-status-watch/20 px-3 py-2.5 space-y-1.5">
+            <p className="text-xs font-medium text-status-watch">
               Notifications are allowed, but nothing is scheduled on this phone
             </p>
             <p className="text-[11px] text-muted-foreground">
@@ -315,8 +310,8 @@ export function NotificationNudges() {
             </Button>
           </div>
         ) : (
-          <p className="text-xs text-green-400">
-            ✓ Notifications are on
+          <p className="text-xs text-status-on flex items-center gap-1">
+            Notifications are on
             {status?.available ? ` — ${status.pending} scheduled on this phone` : " for this phone"}
             {status?.nextAt ? ` (next: ${new Date(status.nextAt).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })})` : ""}.
           </p>
@@ -348,8 +343,8 @@ export function NotificationNudges() {
           </div>
         )}
         {perm === "granted" && exact === "granted" && (
-          <p className="text-[11px] text-green-400 border-t border-border/40 pt-3">
-            ✓ Exact timing on — reminders fire at the minute you set.
+          <p className="text-[11px] text-status-on border-t border-border/40 pt-3">
+            Exact timing on — reminders fire at the minute you set.
           </p>
         )}
 
@@ -357,7 +352,9 @@ export function NotificationNudges() {
         <div className="flex items-center justify-between gap-4 border-t border-border/40 pt-3">
           <p className="text-sm text-muted-foreground">
             Daily nudges — morning check-in, hydration (13:00), and habits (20:00).
-            The morning time and which of the three you get are set above.
+            {reminderHour != null
+              ? `Morning check-in at ${reminderHour}:00${noonOn === false ? "" : ", hydration at 13:00"}${eveningOn === false ? "" : ", habits at 20:00"}.`
+              : "Morning check-in, hydration (13:00), and habits (20:00)."}
           </p>
           <button
             onClick={toggle}
@@ -385,7 +382,7 @@ export function NotificationNudges() {
           </Button>
         </div>
         {testDetail && test !== "idle" && test !== "scheduled" && (
-          <p className={`text-[10px] font-mono ${test === "sending" ? "text-muted-foreground" : "text-red-400/80"}`}>{testDetail}</p>
+          <p className={`text-[10px] font-mono ${test === "sending" ? "text-muted-foreground" : "text-status-off/80"}`}>{testDetail}</p>
         )}
 
         {/* Per-call diagnostics. Summaries of this machinery have contradicted
@@ -403,7 +400,7 @@ export function NotificationNudges() {
           {selfTest && (
             <div className="rounded-lg bg-secondary/40 px-3 py-2 space-y-1 overflow-x-auto">
               {selfTest.map((s, i) => (
-                <p key={i} className={`text-[10px] font-mono whitespace-nowrap ${s.ok ? "text-muted-foreground" : "text-red-400"}`}>
+                <p key={i} className={`text-[10px] font-mono whitespace-nowrap ${s.ok ? "text-muted-foreground" : "text-status-off"}`}>
                   {s.ok ? "✓" : "✗"} {s.step} ({s.ms}ms) — {s.detail}
                 </p>
               ))}

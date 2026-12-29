@@ -53,13 +53,13 @@ export function SeedDemoButton() {
         </Button>
 
         {state === "done" && (
-          <p className="flex items-start gap-1.5 text-xs text-green-400">
+          <p className="flex items-start gap-1.5 text-xs text-status-on">
             <CheckCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
             <span>{detail}</span>
           </p>
         )}
         {state === "error" && (
-          <p className="flex items-start gap-1.5 text-xs text-red-400">
+          <p className="flex items-start gap-1.5 text-xs text-status-off">
             <XCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
             <span>{detail}</span>
           </p>

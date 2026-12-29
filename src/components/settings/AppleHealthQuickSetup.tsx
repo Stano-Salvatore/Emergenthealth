@@ -77,7 +77,7 @@ function QuickStep({ n, done, title, children }: { n: number; done: boolean; tit
     <li className="flex gap-2.5">
       <span className={cn(
         "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
-        done ? "bg-green-500/20 text-green-400" : "bg-primary/15 text-primary",
+        done ? "bg-status-on/20 text-status-on" : "bg-primary/15 text-primary",
       )}>
         {done ? <Check className="h-3 w-3" /> : n}
       </span>
@@ -98,7 +98,7 @@ export function AppleHealthQuickSetupStandalone({ shortcutUrl }: { shortcutUrl: 
   const { status, loadFailed, load } = useAppleHealthStatus()
   return (
     <>
-      {loadFailed && <p className="text-xs text-amber-400">Couldn&apos;t load the connection&apos;s status. Reload to try again.</p>}
+      {loadFailed && <p className="text-xs text-status-watch">Couldn&apos;t load the connection&apos;s status. Reload to try again.</p>}
       <AppleHealthQuickSetup shortcutUrl={shortcutUrl} status={status} reload={load} />
     </>
   )
@@ -180,7 +180,7 @@ export function AppleHealthQuickSetup({ shortcutUrl, status, reload }: {
     <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
       <p className="text-xs font-medium text-foreground">Set up in about a minute</p>
       {!onIphone && (
-        <p className="text-[11px] text-amber-400">Open this page on the iPhone that has Apple Health — the shortcut runs there.</p>
+        <p className="text-[11px] text-status-watch">Open this page on the iPhone that has Apple Health — the shortcut runs there.</p>
       )}
       <ol className="space-y-4">
         <QuickStep n={1} done={added || connected} title="Add the shortcut">
@@ -194,7 +194,7 @@ export function AppleHealthQuickSetup({ shortcutUrl, status, reload }: {
 
         <QuickStep n={2} done={connected} title="Connect">
           {connected && last ? (
-            <p className="text-green-400">Connected — first data arrived {fmt(last.at)}.</p>
+            <p className="text-status-on">Connected — first data arrived {fmt(last.at)}.</p>
           ) : (
             <>
               <p>
@@ -213,10 +213,10 @@ export function AppleHealthQuickSetup({ shortcutUrl, status, reload }: {
               </div>
             </>
           )}
-          {error && <p className="text-red-400" role="alert">{error}</p>}
-          {failed && <p className="text-amber-400" role="alert">The run reached the app but saved nothing: {failed.error}</p>}
+          {error && <p className="text-status-off" role="alert">{error}</p>}
+          {failed && <p className="text-status-watch" role="alert">The run reached the app but saved nothing: {failed.error}</p>}
           {quiet && (
-            <p className="text-amber-400">
+            <p className="text-status-watch">
               Nothing has arrived yet. Check that the shortcut is called exactly <A>{SHORTCUT_NAME}</A> (not
               &ldquo;{SHORTCUT_NAME} 1&rdquo;) and that it ran to the end in Shortcuts. Only zeros or nothing from
               Health? Health app → your profile → <A>Apps</A> → <A>Shortcuts</A> → <A>Turn On All</A>.

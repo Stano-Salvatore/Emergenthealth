@@ -10,7 +10,7 @@ export function DeleteAccountForm({ userEmail }: { userEmail: string }) {
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
-  const canDelete = confirm.trim().toLowerCase() === "delete"
+  const canDelete = confirm === "DELETE"
 
   async function handleDelete() {
     if (!canDelete || deleting) return
@@ -32,26 +32,26 @@ export function DeleteAccountForm({ userEmail }: { userEmail: string }) {
       <div>
         <p className="text-sm text-muted-foreground mb-2">
           Signed in as <span className="text-foreground font-medium">{userEmail}</span>.
-          Type <span className="font-mono text-red-400 font-medium">delete</span> to confirm.
+          Type <span className="font-mono text-status-off font-medium">DELETE</span> to confirm.
         </p>
         <input
           type="text"
           value={confirm}
           onChange={e => setConfirm(e.target.value)}
-          placeholder='Type "delete" to confirm'
-          className="w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/40"
+          placeholder='Type "DELETE" to confirm'
+          className="w-full rounded-xl border border-border bg-secondary px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-status-off/40 min-h-11"
           autoComplete="off"
         />
       </div>
 
       {error && (
-        <p className="text-sm text-red-400">{error}</p>
+        <p className="text-sm text-status-off">{error}</p>
       )}
 
       <button
         onClick={handleDelete}
         disabled={!canDelete || deleting}
-        className="w-full rounded-xl bg-red-600 py-3 text-sm font-semibold text-white hover:bg-red-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+        className="w-full rounded-xl bg-destructive py-3 text-sm font-semibold text-destructive-foreground hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed min-h-11"
       >
         {deleting ? "Deleting everything…" : "Permanently delete my account"}
       </button>

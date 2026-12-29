@@ -159,7 +159,7 @@ export default function StatsPage() {
               <span className="text-primary shrink-0">•</span>
               <span>
                 Connect a wearable or health app in{" "}
-                <a href="/dashboard/settings#data-connections" className="text-primary underline underline-offset-2 hover:text-primary/80 transition-colors">
+                <a href="/dashboard/settings#health" className="text-primary underline underline-offset-2 hover:text-primary/80 transition-colors">
                   Settings → Data connections
                 </a>
               </span>

@@ -21,7 +21,7 @@ const PRO_EXPORTS = [
   { label: "Transactions (CSV)", url: "/api/export?type=transactions" },
 ]
 
-export function ExportButton({ isPro = false }: { isPro?: boolean }) {
+export function ExportButton({ isPro = false, hideBillingLinks = false }: { isPro?: boolean; hideBillingLinks?: boolean }) {
   const [open, setOpen] = useState(false)
   const [mailing, setMailing] = useState(false)
   const [mailResult, setMailResult] = useState<string | null>(null)
@@ -87,12 +87,12 @@ export function ExportButton({ isPro = false }: { isPro?: boolean }) {
               className="flex w-full items-center gap-2 px-3 py-2.5 text-sm hover:bg-secondary transition-colors disabled:opacity-50 text-left"
             >
               {mailResult === "sent"
-                ? <Check className="h-3.5 w-3.5 text-green-400" />
+                ? <Check className="h-3.5 w-3.5 text-status-on" />
                 : <Mail className="h-3.5 w-3.5 text-muted-foreground" />}
               {mailResult === "sent" ? "Sent to your inbox" : mailing ? "Sending…" : "Email me the backup"}
             </button>
             {mailResult && mailResult !== "sent" && (
-              <p className="px-3 pb-2 text-[11px] text-amber-400 leading-snug">{mailResult}</p>
+              <p className="px-3 pb-2 text-[11px] text-status-watch leading-snug">{mailResult}</p>
             )}
             <div className="border-t border-border/50" />
             {isPro ? (
@@ -108,7 +108,7 @@ export function ExportButton({ isPro = false }: { isPro?: boolean }) {
                   {e.label}
                 </a>
               ))
-            ) : (
+            ) : hideBillingLinks ? null : (
               <Link
                 href="/pricing"
                 onClick={() => setOpen(false)}

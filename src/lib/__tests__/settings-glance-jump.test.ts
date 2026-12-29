@@ -6,8 +6,11 @@ describe("At a glance jumps to the failing service", () => {
   it("sends Last.fm and Screen time to their Settings cards", () => {
     expect(settingsAnchorFor("lastfm")).toBe("#lastfm")
     expect(settingsAnchorFor("screentime")).toBe("#screentime")
-    expect(settingsSectionForHash("lastfm")).toBe("data-connections")
+    expect(settingsSectionForHash("lastfm")).toBe("connected")
     expect(settingsSectionForHash("screentime")).toBe("emergy-phone")
+    expect(settingsAnchorFor("location")).toBe("#background-location")
+    expect(settingsAnchorFor("meds")).toBe("/dashboard/medications")
+    expect(settingsAnchorFor("fcm")).toBe("#phone-notifications")
   })
 
   it("treats amber, red, and a source that went quiet as worth a look", () => {
@@ -19,9 +22,11 @@ describe("At a glance jumps to the failing service", () => {
   })
 
   it("makes attention rows links on the overview card", () => {
-    const card = readFileSync("src/components/settings/StatusOverview.tsx", "utf8")
+    const card = readFileSync("src/components/settings/StatusOverviewClient.tsx", "utf8")
     expect(card).toMatch(/settingsAnchorFor/)
     expect(card).toMatch(/ChevronRight/)
     expect(card).toMatch(/href=\{href\}/)
+    expect(card).toMatch(/Show all/)
+    expect(card).toMatch(/jumpToSettings/)
   })
 })

@@ -16,9 +16,8 @@ export function SignOutCard({ email }: { email?: string | null }) {
           {email && <p className="text-xs text-muted-foreground mt-0.5 truncate">{email}</p>}
         </div>
         <Button
-          size="sm"
           variant="outline"
-          className="shrink-0 gap-1.5"
+          className="shrink-0 gap-1.5 min-h-11"
           onClick={() => signOutAndForget("/signin")}
         >
           <LogOut className="h-3.5 w-3.5" /> Sign out

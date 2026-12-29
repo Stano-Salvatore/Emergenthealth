@@ -1,18 +1,17 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Download, RefreshCw } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { isNativeShell } from "@/lib/native/shell"
 import { checkForUpdate, type UpdateCheck } from "@/lib/app-update-client"
 
 /**
- * Which APK this phone runs, and whether CI has published a newer one.
+ * Which build this phone runs, and whether a newer one is out.
  *
- * Play updates production installs on its own; closed testers and anyone
- * who sideloaded do not get that, and "the app feels broken" is very often
- * "the app is three weeks old". Native only — a browser has no APK.
+ * Play updates production installs. Sideload and GitHub APK links do not
+ * belong in the consumer app. Native only — a browser has no installed build.
  */
 export function AppUpdateCard() {
   const [inShell, setInShell] = useState(false)
@@ -36,11 +35,14 @@ export function AppUpdateCard() {
   const installedLabel = v?.installed != null ? `build ${v.installed}` : "a build from before the app reported its number"
 
   return (
-    <Card className={v?.status === "behind" ? "border-amber-500/30 bg-amber-500/5" : ""}>
+    <Card className={v?.status === "behind" ? "border-status-watch/30 bg-status-watch/5" : ""}>
       <CardContent className="pt-4 pb-4 space-y-2">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">This app build</p>
-          <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={busy} onClick={recheck}>
+          <div>
+            <p className="text-sm font-medium">App build</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Which version of Emergenthealth this phone is running</p>
+          </div>
+          <Button size="sm" variant="outline" className="min-h-11 text-xs" disabled={busy} onClick={recheck}>
             <RefreshCw className={`h-3 w-3 mr-1 ${busy ? "animate-spin" : ""}`} /> Check now
           </Button>
         </div>
@@ -55,19 +57,10 @@ export function AppUpdateCard() {
               Build {v.latest} is out; this phone runs {installedLabel}.
             </p>
             <p className="text-xs text-muted-foreground">
-              Installed from Google Play? It updates there. Installed from the download link, install the new one over the top — nothing is lost.
+              Check Google Play for updates.
             </p>
-            {check.apkUrl && (
-              <a
-                href={check.apkUrl}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500/15 text-amber-400 text-xs font-semibold px-3 py-1.5 hover:bg-amber-500/25 transition-colors"
-              >
-                <Download className="h-3.5 w-3.5" /> Download build {v.latest}
-              </a>
-            )}
           </>
         ) : (
-          // Honest about the gap: an unreachable GitHub is not "up to date".
           <p className="text-sm text-muted-foreground">
             Couldn&apos;t find out what the newest build is — this phone runs {installedLabel}. Try again in a minute.
           </p>

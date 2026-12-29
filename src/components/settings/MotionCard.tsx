@@ -85,7 +85,7 @@ export function MotionCard() {
 
         {status?.tracking ? (
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm text-emerald-400">On — the phone is labelling your movement.</span>
+            <span className="text-sm text-status-on">On — the phone is labelling your movement.</span>
             <Button size="sm" variant="ghost" disabled={busy} onClick={disable}>Turn off</Button>
           </div>
         ) : (
@@ -94,7 +94,7 @@ export function MotionCard() {
           </Button>
         )}
 
-        {note && <p className="mt-2 text-xs text-amber-400">{note}</p>}
+        {note && <p className="mt-2 text-xs text-status-watch">{note}</p>}
       </CardContent>
     </Card>
   )

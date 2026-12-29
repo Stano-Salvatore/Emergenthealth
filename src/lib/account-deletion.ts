@@ -1,5 +1,32 @@
 import type { PrismaClient } from "@prisma/client"
 import { SAFE_TABLE_NAME, TABLE_DISCOVERY_SQL } from "@/lib/export"
+import { stripe } from "@/lib/stripe"
+
+/** Cancel an active Stripe subscription before the account row disappears. */
+export async function cancelStripeSubscriptionForUser(db: PrismaClient, userId: string): Promise<void> {
+  if (!stripe) return
+  const sub = await db.subscription.findUnique({
+    where: { userId },
+    select: { stripeSubscriptionId: true, stripeCustomerId: true, status: true },
+  }).catch(() => null)
+  if (!sub) return
+  try {
+    if (sub.stripeSubscriptionId) {
+      await stripe.subscriptions.cancel(sub.stripeSubscriptionId)
+      return
+    }
+    if (sub.stripeCustomerId) {
+      const list = await stripe.subscriptions.list({ customer: sub.stripeCustomerId, status: "all", limit: 20 })
+      for (const item of list.data) {
+        if (item.status === "active" || item.status === "trialing" || item.status === "past_due") {
+          await stripe.subscriptions.cancel(item.id)
+        }
+      }
+    }
+  } catch (e) {
+    console.error("[account] stripe cancel failed:", e)
+  }
+}
 
 // Most user tables cascade from User, but not all: several were added with a
 // bare userId column and no relation, and a hand-kept list of them fell behind

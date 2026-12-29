@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Copy, Check, RefreshCw, Trash2, Smartphone } from "lucide-react"
 import { ensureWidgetActivation, isCapacitorAndroid } from "@/lib/widget-activator"
 import { copyText } from "@/lib/utils"
+import { AdvancedSetup } from "@/components/settings/AdvancedSetup"
+import { InfoNote } from "@/components/ui/info-note"
 
 function maskKey(key: string): string {
   if (key.length <= 8) return key
@@ -18,7 +20,6 @@ export function WidgetSetupCapacitor() {
   const [generating, setGenerating] = useState(false)
   const [revoking, setRevoking] = useState(false)
   const [copied, setCopied] = useState(false)
-  const [showSetup, setShowSetup] = useState(false)
   const [activated, setActivated] = useState(false)
   const [activating, setActivating] = useState(false)
 
@@ -38,29 +39,36 @@ export function WidgetSetupCapacitor() {
   }, [])
 
   async function generateKey() {
+    if (apiKey && !confirm("Regenerate widget key?")) return
+    const previous = apiKey
     setGenerating(true)
     try {
       const res = await fetch("/api/widget/key", { method: "POST" })
-      const data = await res.json()
-      if (data.key) {
-        setApiKey(data.key)
-        setShowSetup(true)
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data?.key) {
+        setApiKey(previous)
+        return
       }
+      setApiKey(data.key)
     } catch {
-      // silently ignore
+      setApiKey(previous)
     }
     setGenerating(false)
   }
 
   async function revokeKey() {
     if (!confirm("Revoke the widget API key? The widget will stop working until you generate a new key.")) return
+    const previous = apiKey
     setRevoking(true)
     try {
-      await fetch("/api/widget/key", { method: "DELETE" })
+      const res = await fetch("/api/widget/key", { method: "DELETE" })
+      if (!res.ok) {
+        setApiKey(previous)
+        return
+      }
       setApiKey(null)
-      setShowSetup(false)
     } catch {
-      // silently ignore
+      setApiKey(previous)
     }
     setRevoking(false)
   }
@@ -106,22 +114,15 @@ export function WidgetSetupCapacitor() {
           </p>
         </div>
 
-        {/* API key section */}
         {loading ? (
           <p className="text-xs text-muted-foreground">Loading…</p>
         ) : (
           <div className="space-y-3">
             {apiKey ? (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">Widget API Key</p>
-                <div className="flex items-center gap-2">
-                  <code className="flex-1 rounded-lg bg-secondary/60 px-3 py-2 font-mono text-xs text-muted-foreground break-all">
-                    {maskKey(apiKey)}
-                  </code>
-                </div>
                 <div className="flex gap-2 flex-wrap">
                   {onAndroid && (
-                    <Button size="sm" className="h-7 text-xs gap-1.5" onClick={handleActivate} disabled={activating}>
+                    <Button className="min-h-11 text-xs gap-1.5" onClick={handleActivate} disabled={activating}>
                       {activated ? (
                         <>
                           <Check className="h-3 w-3" /> Linked!
@@ -133,45 +134,78 @@ export function WidgetSetupCapacitor() {
                       )}
                     </Button>
                   )}
-                  <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={copyKey}>
-                    {copied ? (
-                      <>
-                        <Check className="h-3 w-3 text-green-400" /> Copied!
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" /> Copy Key
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 text-xs gap-1.5"
-                    onClick={generateKey}
-                    disabled={generating}
-                  >
-                    <RefreshCw className={`h-3 w-3 ${generating ? "animate-spin" : ""}`} />
-                    Regenerate
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 text-xs gap-1.5 text-red-400 hover:text-red-300 hover:bg-red-500/10"
-                    onClick={revokeKey}
-                    disabled={revoking}
-                  >
-                    <Trash2 className="h-3 w-3" />
-                    Revoke
-                  </Button>
                 </div>
+                <AdvancedSetup>
+                  <p className="text-xs font-medium text-muted-foreground">Widget API Key</p>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 rounded-lg bg-secondary/60 px-3 py-2 font-mono text-xs text-muted-foreground break-all">
+                      {maskKey(apiKey)}
+                    </code>
+                  </div>
+                  <div className="flex gap-2 flex-wrap">
+                    <Button variant="outline" className="min-h-11 text-xs gap-1.5" onClick={copyKey}>
+                      {copied ? (
+                        <>
+                          <Check className="h-3 w-3 text-status-on" /> Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" /> Copy Key
+                        </>
+                      )}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="min-h-11 text-xs gap-1.5"
+                      onClick={generateKey}
+                      disabled={generating}
+                    >
+                      <RefreshCw className={`h-3 w-3 ${generating ? "animate-spin" : ""}`} />
+                      Regenerate
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="min-h-11 text-xs gap-1.5 text-status-off"
+                      onClick={revokeKey}
+                      disabled={revoking}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Revoke
+                    </Button>
+                  </div>
+                  <p className="text-xs font-medium">Adding a widget</p>
+                  <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal list-inside">
+                    <li>Open the app on your Android phone — it links the widgets itself</li>
+                    <li>Long-press home screen → Widgets → Emergenthealth</li>
+                    <li>Drop the one you want on the screen</li>
+                  </ol>
+                  <InfoNote label="How widget linking works">
+                    <p>
+                      Linking used to be a manual step here, and missing it left every widget
+                      showing &ldquo;Set up in the app&rdquo;. The app now stores the key on each
+                      launch. Re-link now is only for when a widget still looks
+                      wrong after opening the app.
+                    </p>
+                    <p>
+                      Four widgets share this key: Today (readiness, sleep, steps,
+                      habits and the next dose), Quick Log, Habits and
+                      Reminders. Revoking the key switches all of them off at once.
+                    </p>
+                  </InfoNote>
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">Manual entry — full key:</p>
+                    <div className="rounded-lg bg-secondary/60 border border-border/50 px-3 py-2 font-mono text-[11px] text-muted-foreground break-all">
+                      {apiKey}
+                    </div>
+                  </div>
+                </AdvancedSetup>
               </div>
             ) : (
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">
                   No widget key yet. Generate one to enable the Android home screen widget.
                 </p>
-                <Button size="sm" onClick={generateKey} disabled={generating} className="gap-1.5">
+                <Button onClick={generateKey} disabled={generating} className="gap-1.5 min-h-11">
                   {generating ? (
                     <>
                       <RefreshCw className="h-3 w-3 animate-spin" /> Generating…
@@ -180,48 +214,6 @@ export function WidgetSetupCapacitor() {
                     "Generate Key"
                   )}
                 </Button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Setup instructions — shown after generating or manually toggled */}
-        {apiKey && (
-          <div className="border-t border-border/50 pt-3 space-y-3">
-            <button
-              className="text-xs font-medium text-primary hover:underline"
-              onClick={() => setShowSetup((v) => !v)}
-            >
-              {showSetup ? "Hide setup instructions ▲" : "Setup Widget in App ▼"}
-            </button>
-
-            {showSetup && (
-              <div className="space-y-3">
-                <p className="text-xs font-medium">Adding a widget</p>
-                <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal list-inside">
-                  <li>Open the app on your Android phone — it links the widgets itself</li>
-                  <li>Long-press home screen → Widgets → Emergenthealth</li>
-                  <li>Drop the one you want on the screen</li>
-                </ol>
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Linking used to be a manual step here, and missing it left every widget
-                  showing &ldquo;Set up in the app&rdquo;. The app now stores the key on each
-                  launch. <strong>Re-link now</strong> is only for when a widget still looks
-                  wrong after opening the app.
-                </p>
-
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  Four widgets share this key: <strong>Today</strong> (readiness, sleep, steps,
-                  habits and the next dose), <strong>Quick Log</strong>, <strong>Habits</strong> and{" "}
-                  <strong>Reminders</strong>. Revoking the key switches all of them off at once.
-                </p>
-
-                <div className="space-y-1">
-                  <p className="text-xs font-medium text-muted-foreground">Manual entry — full key:</p>
-                  <div className="rounded-lg bg-secondary/60 border border-border/50 px-3 py-2 font-mono text-[11px] text-muted-foreground break-all">
-                    {apiKey}
-                  </div>
-                </div>
               </div>
             )}
           </div>

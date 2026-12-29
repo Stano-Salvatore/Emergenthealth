@@ -39,7 +39,7 @@ export function SecretUrl({ url, secret, label }: { url: string; secret: string;
           onClick={copy}
           className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
         >
-          {copied ? <><Check className="h-3 w-3 text-green-400" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
+          {copied ? <><Check className="h-3 w-3 text-status-on" /> Copied</> : <><Copy className="h-3 w-3" /> Copy</>}
         </button>
         {label && <span className="text-[10px] text-muted-foreground/60">{label}</span>}
       </div>
