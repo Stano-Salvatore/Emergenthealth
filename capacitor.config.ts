@@ -18,17 +18,14 @@ const config: CapacitorConfig = {
     LocalNotifications: {
       // Without this Android has no small icon to draw and falls back to its
       // generic "!" glyph, which is what every reminder was arriving with.
-      // Generated into drawable-* by .ci/generate-android-icons.mjs: the
-      // brand pulse as a flat white silhouette, the only form Android accepts
-      // here — it keeps the alpha channel and discards the colour.
+      // Generated into drawable-* by .ci/generate-android-icons.mjs.
       // Emergy, as a flat silhouette with his eyes punched out — the only
       // form Android accepts here, since it keeps the alpha and discards the
       // colour. He appears in full colour as each notification's large icon;
       // see largeIcon in src/lib/native/notifications.ts.
       smallIcon: 'ic_stat_emergy',
-      // Tints the icon in the shade — Emergy's own amber rather than the
-      // app's indigo, so the two icons read as one character.
-      iconColor: '#f59e0b',
+      // Tints the icon in the shade with the terracotta of Emergy's pot.
+      iconColor: '#be6d3d',
     },
     PushNotifications: {
       presentationOptions: ['badge', 'sound', 'alert'],

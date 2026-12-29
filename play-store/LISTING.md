@@ -109,7 +109,7 @@ fails rather than writing a file Play would reject.
 
 - [ ] App icon 512×512 — upload `play-store/assets/icon-512.png`
 
-      Not `public/icons/icon-512.png`: that one is the PWA icon, which has
+      Not `public/icons/emergy-512.png`: that one is the PWA icon, which has
       transparent pre-rounded corners. Play applies its own corner mask, so a
       pre-rounded source shows a visible double curve, and Play rejects alpha
       on this slot. The generated file is square and fully opaque.

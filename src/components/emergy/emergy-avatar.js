@@ -13,6 +13,30 @@ import { buildEmergy, setMood, poseEmergy, makeStudio, FITS } from "./emergy-mod
 let bootCtx = null
 const instances = new Set()
 
+// One still per mood, in this order, shown while the felt model loads.
+const POSTER_URL = "/emergy/emergy-felt-v1-poster.webp"
+const POSTER_MOODS = ["thriving", "happy", "okay", "tired", "wilting", "screaming"]
+const POSTER_PX = 160
+const GIVE_UP_MS = 10000
+
+function loadFeltInto(ctx) {
+  ctx.state = "loading"          // loading -> felt | fallback
+  ctx.poster = new Image()
+  ctx.poster.onerror = () => { if (ctx.state === "loading") ctx.state = "fallback" }
+  ctx.poster.src = POSTER_URL
+  const giveUp = setTimeout(() => { if (ctx.state === "loading") ctx.state = "fallback" }, GIVE_UP_MS)
+  import("./emergy-felt.js").then(async felt => {
+    const model = await felt.loadFelt(THREE)
+    const scene = felt.makeFeltStudio(THREE, model, ctx.scene.getObjectByName("ground-shadow"))
+    clearTimeout(giveUp)
+    Object.assign(ctx, { felt, model, scene, state: "felt", lastFit: null })
+  }).catch(err => {
+    clearTimeout(giveUp)
+    ctx.state = "fallback"
+    console.warn("Emergy: using the built-in model", err)
+  })
+}
+
 function boot() {
   const off = document.createElement("canvas")
   const renderer = new THREE.WebGLRenderer({ canvas: off, antialias: true, alpha: true })
@@ -23,7 +47,8 @@ function boot() {
   const scene = makeStudio(THREE, model)
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 40)
 
-  const ctx = { renderer, off, scene, camera, model, lastFit: null }
+  const ctx = { renderer, off, scene, camera, model, lastFit: null, felt: null }
+  loadFeltInto(ctx)
   const t0 = performance.now()
   let last = 0
   function tick(now) {
@@ -89,20 +114,37 @@ class EmergyAvatarElement extends HTMLElement {
   }
 
   _draw(ctx, t) {
-    const { renderer, camera, off, scene, model } = ctx
-    const f = FITS[this._fit]
-    if (ctx.lastFit !== this._fit) {
+    const { renderer, camera, off, scene, model, felt } = ctx
+    const mood = this.getAttribute("mood") || "okay"
+    if (ctx.state === "loading") {
+      const c = this._canvas, img = ctx.poster
+      if (!img.complete || !img.naturalWidth) return
+      const i = POSTER_MOODS.indexOf(POSTER_MOODS.includes(mood) ? mood : "okay")
+      const d = Math.min(c.width, c.height)
+      this._ctx2d.clearRect(0, 0, c.width, c.height)
+      this._ctx2d.drawImage(img, i * POSTER_PX, 0, POSTER_PX, POSTER_PX, (c.width - d) / 2, (c.height - d) / 2, d, d)
+      return
+    }
+    // slots of 30 CSS px or less (nav icons) get a tighter framing
+    const tiny = !!felt && this._fit === "icon" && this._canvas.width <= 60
+    const fit = tiny ? "tiny" : this._fit
+    const f = felt ? felt.FELT_FITS[fit] : FITS[fit]
+    if (ctx.lastFit !== fit) {
       renderer.setSize(f.w, f.h, false)
       camera.aspect = f.w / f.h
       camera.position.set(...f.cam)
       camera.lookAt(...f.target)
       camera.updateProjectionMatrix()
-      ctx.lastFit = this._fit
+      ctx.lastFit = fit
     }
-    const mood = this.getAttribute("mood") || "okay"
     const forced = this._forcedUntil > performance.now() ? this._forced : (this.getAttribute("gesture") || null)
-    setMood(model, mood)
-    poseEmergy(model, mood, t, forced)
+    if (felt) {
+      felt.setFeltMood(model, mood)
+      felt.poseFelt(model, mood, t, forced, tiny)
+    } else {
+      setMood(model, mood)
+      poseEmergy(model, mood, t, forced)
+    }
     renderer.render(scene, camera)
     const c = this._canvas
     this._ctx2d.clearRect(0, 0, c.width, c.height)

@@ -29,7 +29,7 @@ import { CONFIDENT_N, EARLIEST_CONFIDENT_DAY, EARLIEST_TEST_DAY, MIN_GROUP_DAYS 
 import { PatternsStep } from "@/components/onboarding/PatternsStep"
 import { AppleHealthQuickSetupStandalone } from "@/components/settings/AppleHealthQuickSetup"
 import { TimezoneSync } from "@/components/TimezoneSync"
-import { EmergySVG } from "@/components/emergy/EmergySVG"
+import { EmergyPortrait } from "@/components/emergy/EmergyPortrait"
 import { HEALTH_CONNECT_DISCLOSURE } from "@/lib/health-connect-labels"
 import { NOTIF_CHOICE_LS, type NotifChoice } from "@/lib/onboarding-prefs"
 
@@ -392,7 +392,7 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
           <>
             <section>
               <div className="mb-6">
-                <EmergySVG state="happy" size={64} />
+                <EmergyPortrait size={64} />
               </div>
               <h1 ref={heading} tabIndex={-1} className={titleClass}>
                 {firstName ? `Welcome, ${firstName}` : "Welcome to Emergenthealth"}

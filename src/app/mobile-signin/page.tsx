@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
-import { EmergySVG } from "@/components/emergy/EmergySVG"
+import { EmergyPortrait } from "@/components/emergy/EmergyPortrait"
 
 // Chrome Custom Tab opens this URL. When an auth_key is present we immediately
 // redirect to the Route Handler that initiates Google OAuth via a plain HTTP
@@ -21,7 +21,7 @@ export default async function MobileSignIn({
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-8 text-center">
         <div className="flex justify-center">
-          <EmergySVG state="happy" size={56} />
+          <EmergyPortrait size={56} />
         </div>
         <h1 className="text-xl font-semibold tracking-tight">Sign in from the app</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">

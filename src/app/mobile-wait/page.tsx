@@ -1,5 +1,5 @@
 import { isAuthKey } from "@/lib/session-code"
-import { EmergySVG } from "@/components/emergy/EmergySVG"
+import { EmergyPortrait } from "@/components/emergy/EmergyPortrait"
 
 export default async function MobileWait({
   searchParams,
@@ -15,7 +15,7 @@ export default async function MobileWait({
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6">
       <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-8 text-center">
         <div className="flex justify-center">
-          <EmergySVG state="happy" size={56} />
+          <EmergyPortrait size={56} />
         </div>
         <p className="text-lg font-semibold tracking-tight text-foreground">
           Signing in&hellip;
