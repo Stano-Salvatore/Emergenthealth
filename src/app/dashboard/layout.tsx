@@ -14,6 +14,7 @@ import { MorningBriefPopup } from "@/components/dashboard/MorningBriefPopup"
 import { UpdateAvailableBanner } from "@/components/UpdateAvailableBanner"
 import { ClientErrorReporter } from "@/components/layout/ClientErrorReporter"
 import { needsOnboarding } from "@/lib/onboarding"
+import { prisma } from "@/lib/prisma"
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
@@ -21,10 +22,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   if (await needsOnboarding(session.user.id)) redirect("/onboarding")
 
+  const account = session.user.id
+    ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { createdAt: true } }).catch(() => null)
+    : null
+
   return (
     <>
       <DashboardShell>{children}</DashboardShell>
-      <MorningBriefPopup name={session.user.name?.split(" ")[0] ?? "there"} />
+      <MorningBriefPopup
+        name={session.user.name?.split(" ")[0] ?? "there"}
+        accountCreatedAt={account?.createdAt.toISOString() ?? null}
+      />
       <EmergyPanel />
       <TimezoneSync />
       <AutoSync />

@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react"
 import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
 
 export function CredentialsSignInForm() {
   const [loading, setLoading] = useState(false)
@@ -41,30 +42,41 @@ export function CredentialsSignInForm() {
     }
   }
 
+  const inputClass =
+    "mt-1.5 h-11 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
-      <div className="space-y-2">
-        <input
-          ref={usernameRef}
-          name="username"
-          type="text"
-          autoComplete="username"
-          placeholder="Username"
-          required
-          className="w-full h-11 px-4 rounded-xl bg-white/5 border border-border/50 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
-        />
-        <input
-          ref={passwordRef}
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          placeholder="Password"
-          required
-          className="w-full h-11 px-4 rounded-xl bg-white/5 border border-border/50 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
-        />
+      <div className="space-y-3">
+        <div>
+          <Label htmlFor="signin-username">Username</Label>
+          <input
+            ref={usernameRef}
+            id="signin-username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            placeholder="Username"
+            required
+            className={inputClass}
+          />
+        </div>
+        <div>
+          <Label htmlFor="signin-password">Password</Label>
+          <input
+            ref={passwordRef}
+            id="signin-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            placeholder="Password"
+            required
+            className={inputClass}
+          />
+        </div>
       </div>
       {error && (
-        <p className="text-xs text-red-400 text-center">{error}</p>
+        <p className="text-xs text-status-off text-center" role="alert">{error}</p>
       )}
       <Button
         type="submit"

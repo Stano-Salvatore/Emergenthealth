@@ -24,6 +24,7 @@
 import { Capacitor } from "@capacitor/core"
 import { LocalNotifications } from "@capacitor/local-notifications"
 import { intentionQuestion } from "@/lib/checkin-mode"
+import { NOTIF_CHOICE_LS, notificationPromptHeld } from "@/lib/onboarding-prefs"
 
 import { activeOn, packOf } from "@/lib/med-schedule"
 import { scheduleHeadPops } from "@/lib/native/bubble"
@@ -445,7 +446,14 @@ export async function syncNotifications(
   const ln = getPlugin()
   if (!ln) return 0
 
-  const granted = await ensureNotificationPermission()
+  // Scheduling must never raise the OS prompt. Onboarding and Settings are
+  // the only places that ask; a first dashboard load after "Not now" used to
+  // pop the Android dialog anyway, because this rebuild requested permission.
+  try {
+    if (notificationPromptHeld(localStorage.getItem(NOTIF_CHOICE_LS))
+      && (await getNotificationPermission()) !== "granted") return 0
+  } catch { /* private mode — still never prompt from a rebuild */ }
+  const granted = (await getNotificationPermission()) === "granted"
   if (!granted) return 0
 
   try {

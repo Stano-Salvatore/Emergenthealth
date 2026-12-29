@@ -13,7 +13,7 @@ const GoogleIcon = () => (
 )
 
 const GOOGLE_BTN_CLASS =
-  "w-full gap-2.5 h-11 text-sm font-semibold rounded-xl bg-white text-gray-900 hover:bg-gray-100 shadow-lg"
+  "w-full gap-2.5 h-11 text-sm font-semibold rounded-xl bg-white text-gray-900 hover:bg-gray-100 border border-border"
 
 function hasAuthBridge(): boolean {
   return !!(window as unknown as { EhAuthBridge?: { openSignIn?: unknown } }).EhAuthBridge?.openSignIn
@@ -50,8 +50,8 @@ export function MobileSignInButton({ label }: { label: string }) {
         </a>
       </Button>
       {bridgeReady !== null && (
-        <p className="text-center text-[11px]" style={{ color: bridgeReady ? '#22c55e' : '#f59e0b' }}>
-          {bridgeReady ? 'Ready to sign in on this phone' : 'Tap to sign in'}
+        <p className={`text-center text-[11px] ${bridgeReady ? "text-status-on" : "text-status-watch"}`}>
+          {bridgeReady ? "Ready to sign in on this phone" : "Tap to sign in"}
         </p>
       )}
     </div>

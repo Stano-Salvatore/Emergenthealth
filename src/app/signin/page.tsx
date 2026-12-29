@@ -1,11 +1,10 @@
 import { signIn } from "@/auth"
 import { Button } from "@/components/ui/button"
-import { Activity } from "lucide-react"
-import { PasskeySignIn } from "./PasskeySignIn"
+import { EmergySVG } from "@/components/emergy/EmergySVG"
 import { Suspense } from "react"
 import { RefCapture } from "./RefCapture"
-import { CredentialsSignInForm } from "./CredentialsSignInForm"
 import { MobileSignInButton } from "./MobileSignInButton"
+import { SignInOthers } from "./SignInOthers"
 import { headers } from "next/headers"
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -43,7 +42,7 @@ const GoogleIcon = () => (
 )
 
 const GOOGLE_BTN_CLASS =
-  "w-full gap-2.5 h-11 text-sm font-semibold rounded-xl bg-white text-gray-900 hover:bg-gray-100 shadow-lg"
+  "w-full gap-2.5 h-11 text-sm font-semibold rounded-xl bg-white text-gray-900 hover:bg-gray-100 border border-border"
 
 export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const sp = await searchParams
@@ -61,53 +60,28 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const isCapacitorApp = ua.includes("Emergenthealth-Capacitor")
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background overflow-hidden relative">
+    <div className="relative flex min-h-screen items-center justify-center bg-background">
       <Suspense><RefCapture /></Suspense>
-      <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-primary/12 rounded-full blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-primary/10 rounded-full blur-[100px] pointer-events-none" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] bg-blue-500/6 rounded-full blur-[80px] pointer-events-none" />
 
-      <div className="relative w-full max-w-sm mx-4">
-        <div
-          className="rounded-2xl border border-border/50 p-8 space-y-6"
-          style={{
-            background: "linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, transparent) 0%, rgba(16,15,26,0.95) 50%)",
-            backdropFilter: "blur(20px)",
-            boxShadow: "0 25px 60px rgba(0,0,0,0.5), 0 0 0 1px color-mix(in srgb, var(--primary) 10%, transparent)",
-          }}
-        >
-          <div className="text-center space-y-3">
-            <div className="flex items-center justify-center gap-3 mb-2">
-              <div className="relative">
-                <div className="absolute inset-0 bg-primary/60 rounded-xl blur-lg" />
-                <div className="relative bg-gradient-to-br from-primary to-primary/70 rounded-xl p-2.5">
-                  <Activity className="h-6 w-6 text-white" />
-                </div>
-              </div>
-              <h1 className="text-2xl font-bold text-gradient">Emergenthealth</h1>
+      <div className="relative mx-4 w-full max-w-sm">
+        <div className="space-y-6 rounded-2xl border border-border bg-card p-8">
+          <div className="space-y-3 text-center">
+            <div className="mb-1 flex flex-col items-center gap-2">
+              <EmergySVG state="happy" size={64} />
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">Emergenthealth</h1>
             </div>
-            <p className="text-muted-foreground text-sm leading-relaxed">
-              Your personal health &amp; life dashboard
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Your personal health and life companion
             </p>
           </div>
 
           {errorMsg && (
-            <div className="rounded-xl bg-red-500/10 border border-red-500/20 px-4 py-3 text-sm text-red-400 text-center">
+            <div className="rounded-xl border border-status-off/30 bg-status-off/10 px-4 py-3 text-center text-sm text-status-off" role="alert">
               {errorMsg}
             </div>
           )}
 
           <div className="space-y-3">
-            <CredentialsSignInForm />
-
-            <div className="flex items-center gap-3 py-1">
-              <div className="flex-1 h-px bg-border/40" />
-              <span className="text-[11px] text-muted-foreground/50 uppercase tracking-widest">or</span>
-              <div className="flex-1 h-px bg-border/40" />
-            </div>
-
-            <PasskeySignIn />
-
             {isCapacitorApp ? (
               <MobileSignInButton label={buttonLabel} />
             ) : (
@@ -123,18 +97,21 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
                 </Button>
               </form>
             )}
+            <p className="text-center text-xs leading-relaxed text-muted-foreground">
+              Signing in with Google also creates a new account if you don&apos;t have one yet.
+            </p>
+
+            <SignInOthers defaultOpen={errorKey === "CredentialsSignin"} />
           </div>
 
-          <p className="text-xs text-center text-muted-foreground/70 leading-relaxed">
-            Connects to Google Calendar.
-            <br />
-            Health data synced via Oura.
+          <p className="text-center text-xs leading-relaxed text-muted-foreground">
+            Syncs with Health Connect, Oura, and more.
           </p>
-          <p className="text-[11px] text-center text-muted-foreground/50">
+          <p className="text-center text-[11px] text-muted-foreground">
             By signing in you agree to our{" "}
-            <a href="/terms" className="underline hover:text-muted-foreground transition-colors">Terms</a>
+            <a href="/terms" className="underline underline-offset-2 hover:text-foreground">Terms</a>
             {" "}and{" "}
-            <a href="/privacy" className="underline hover:text-muted-foreground transition-colors">Privacy Policy</a>
+            <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</a>
           </p>
         </div>
       </div>

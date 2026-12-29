@@ -8,6 +8,8 @@ import { auth } from "@/auth"
 import { getGoals } from "@/lib/goals"
 import { getCycleSettings } from "@/lib/cycle-load"
 import { onboardingConnections } from "@/lib/onboarding"
+import { CONSENT_PREF } from "@/lib/onboarding-prefs"
+import { prisma } from "@/lib/prisma"
 import { readyShortcutUrl } from "@/lib/apple-shortcut"
 import { OnboardingWizard } from "./OnboardingWizard"
 
@@ -21,10 +23,14 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const userId = session.user.id
   const sp = await searchParams
 
-  const [goals, cycle, connections] = await Promise.all([
+  const [goals, cycle, connections, consent] = await Promise.all([
     getGoals(userId).catch(() => null),
     getCycleSettings(userId).catch(() => null),
     onboardingConnections(userId),
+    prisma.userPreference.findUnique({
+      where: { userId_key: { userId, key: CONSENT_PREF } },
+      select: { value: true },
+    }).catch(() => null),
   ])
 
   // Coming back from Oura or Strava lands on the connect step. A success
@@ -48,9 +54,10 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         contraception: cycle?.settings.contraception ?? "none",
       }}
       connections={connections}
-      startAt={sp.step === "connect" ? "connect" : "welcome"}
+      startAt={sp.step === "connect" ? (consent?.value ? "connect" : "consent") : "welcome"}
       connectError={connectError}
       shortcutUrl={readyShortcutUrl()}
+      consented={!!consent?.value}
     />
   )
 }

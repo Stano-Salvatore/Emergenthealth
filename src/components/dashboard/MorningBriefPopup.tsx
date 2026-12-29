@@ -19,7 +19,7 @@ function localDateStr(d = new Date()): string {
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-")
 }
 
-export function MorningBriefPopup({ name }: { name: string }) {
+export function MorningBriefPopup({ name, accountCreatedAt }: { name: string; accountCreatedAt?: string | null }) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
   // The Brief page already *is* this content — popping it over itself just
@@ -28,6 +28,8 @@ export function MorningBriefPopup({ name }: { name: string }) {
 
   const maybeOpen = useCallback(() => {
     try {
+      // Day 1: the brief would land on top of the first check-in.
+      if (accountCreatedAt && Date.now() - new Date(accountCreatedAt).getTime() < 86_400_000) return
       if (onBriefPage) return
       if (localStorage.getItem(DISABLED_KEY) === "1") return
       const hour = new Date().getHours()
@@ -36,7 +38,7 @@ export function MorningBriefPopup({ name }: { name: string }) {
       localStorage.setItem(LAST_SHOWN_KEY, localDateStr())
       setOpen(true)
     } catch { /* private mode — just don't show it */ }
-  }, [onBriefPage])
+  }, [onBriefPage, accountCreatedAt])
 
   useEffect(() => {
     // A frame later, not during the effect: the dashboard gets to paint before
