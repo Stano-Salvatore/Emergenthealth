@@ -224,7 +224,11 @@ export function illnessSignal(anomalies: Anomaly[]): Anomaly | null {
   // The same night, or it is two unrelated stories.
   const date = hits[0].date
   if (!hits.every(h => h.date === date)) return null
-  const names = hits.map(h => h.label.toLowerCase())
+  const names = hits.map((h, i) => {
+    const lower = h.label.toLowerCase()
+    const word = h.metric === "hrv" ? "HRV" : lower
+    return i === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word
+  })
   return {
     metric: "illness",
     label: "Coming down with something?",

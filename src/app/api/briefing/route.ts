@@ -30,6 +30,25 @@ import { minutesOfDay, todayDoseLines, toDose, type DoseRow } from "@/lib/med-sc
 
 import { claimDailyUse, DAILY_CAPS } from "@/lib/daily-cap"
 
+
+/** Which night a brief described, and which version of it. */
+function sleepKeyOf(row: {
+  date: Date; sleepDuration: number | null; sleepEnd?: Date | null; sleepScore?: number | null
+  hrv?: number | null; restingHR?: number | null; readinessScore?: number | null; skinTemp?: number | null
+} | null): string {
+  if (!row || row.sleepDuration == null) return "none"
+  return [
+    row.date.toISOString().slice(0, 10),
+    row.sleepDuration,
+    row.sleepEnd ? row.sleepEnd.toISOString() : "",
+    row.sleepScore ?? "",
+    row.hrv ?? "",
+    row.restingHR ?? "",
+    row.readinessScore ?? "",
+    row.skinTemp ?? "",
+  ].join("|")
+}
+
 const anthropic = new Anthropic()
 
 export async function GET(req: NextRequest) {
@@ -86,6 +105,7 @@ export async function GET(req: NextRequest) {
         const parsed = JSON.parse(cached[0].value) as {
           briefing: string; generatedAt: string; hadSleep?: boolean
           sleepSource?: "ring" | "phone" | null; hadCheckin?: boolean; period?: string
+          sleepKey?: string
         }
         // The cache is per-day but the framing is per-period: a morning brief
         // served at 19:00 would still be planning a day that already happened.
@@ -142,7 +162,28 @@ export async function GET(req: NextRequest) {
             && phone.end.getTime() - phone.start.getTime() >= PHONE_NIGHT_MIN_MINUTES * 60_000
           newInput = ring != null || phoneNight || checkin.length > 0
         }
+        // A brief written while only an earlier sleep of the day was stored
+        // (an evening sleep, before the main sleep) kept hadSleep true, so
+        // nothing above regenerated it when the main sleep landed hours later.
+        // The key records which night, and which version of it, the brief
+        // described; a different key means the night changed underneath it.
+        // Older entries have no key: they are rewritten once if today's main
+        // sleep ended after the brief was written.
+        let sleepChanged = false
         if (!periodChanged && !newInput) {
+          const night = await prisma.healthLog.findFirst({
+            where: { userId, sleepDuration: { not: null } },
+            orderBy: { date: "desc" },
+            select: { date: true, sleepDuration: true, sleepEnd: true, sleepScore: true, hrv: true, restingHR: true, readinessScore: true, skinTemp: true },
+          }).catch(() => null)
+          const key = sleepKeyOf(night)
+          if (parsed.sleepKey !== undefined) {
+            sleepChanged = parsed.sleepKey !== key
+          } else if (night?.sleepEnd && night.date.toISOString().slice(0, 10) === todayStr) {
+            sleepChanged = night.sleepEnd.getTime() > Date.parse(parsed.generatedAt)
+          }
+        }
+        if (!periodChanged && !newInput && !sleepChanged) {
           return NextResponse.json({ briefing: parsed.briefing, generatedAt: parsed.generatedAt, cached: true })
         }
         staleButServable = { briefing: parsed.briefing, generatedAt: parsed.generatedAt, period: parsed.period }
@@ -187,7 +228,7 @@ export async function GET(req: NextRequest) {
     prisma.healthLog.findFirst({
       where: { userId, sleepDuration: { not: null } },
       orderBy: { date: "desc" },
-      select: { sleepDuration: true, sleepScore: true, deepSleep: true, remSleep: true, readinessScore: true, date: true },
+      select: { sleepDuration: true, sleepScore: true, deepSleep: true, remSleep: true, readinessScore: true, date: true, sleepEnd: true, hrv: true, restingHR: true, skinTemp: true },
     }).catch(() => null),
 
     // Steps for today and yesterday, and the movement the phone recognised
@@ -656,6 +697,7 @@ export async function GET(req: NextRequest) {
     const sleepSource = sleepIsToday ? "ring" : phoneNightUsed ? "phone" : null
     const cacheValue = JSON.stringify({
       briefing, generatedAt, hadSleep: sleepSource !== null, sleepSource, hadCheckin: checkin != null, period,
+      sleepKey: sleepKeyOf(latestHealth),
     })
     await prisma.$executeRaw`
       INSERT INTO "UserPreference" ("userId","key","value") VALUES (${userId},${cacheKey},${cacheValue})

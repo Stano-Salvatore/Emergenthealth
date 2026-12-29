@@ -173,7 +173,6 @@ export default async function SettingsPage({
         <h1 className="text-2xl font-bold">Settings</h1>
         <p className="text-muted-foreground text-sm mt-0.5">Your account, devices and preferences</p>
       </div>
-      <CraftedSettingsLinks />
 
       {/* Anything Android still has to grant, gathered rather than scattered
           across the cards that happen to need each one. Renders nothing on the
@@ -451,9 +450,6 @@ export default async function SettingsPage({
           Terms
         </Link>
       </div>
-      <div id="delete-account" className="scroll-mt-4">
-        <DeleteAccount />
-      </div>
       </SettingsSection>
 
       {/* Owner-only tooling. Hidden from every other account, in every UI style. */}
@@ -477,6 +473,11 @@ export default async function SettingsPage({
       <SeedDemoButton />
       </SettingsSection>
       )}
+
+      <CraftedSettingsLinks />
+      <div id="delete-account" className="scroll-mt-4">
+        <DeleteAccount />
+      </div>
 
       <p className="text-center text-[11px] text-muted-foreground/40 pb-2">
         Emergenthealth v{APP_VERSION}

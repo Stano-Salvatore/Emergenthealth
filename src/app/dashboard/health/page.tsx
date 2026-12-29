@@ -173,13 +173,20 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
 
   const recent7 = logs.slice(0, 7)
   const prior7  = logs.slice(7, 14)
+  // Activity is still accumulating today, so today's partial steps, active
+  // minutes and activity score would drag a daily average down. Overnight
+  // metrics (sleep, HRV, resting HR, readiness) are complete for today.
+  const todayISOForAvg = localDateStr(timezone)
+  const fullDays = logs.filter(l => l.date.toISOString().slice(0, 10) < todayISOForAvg)
+  const recentFull7 = fullDays.slice(0, 7)
+  const priorFull7 = fullDays.slice(7, 14)
   function avg(arr: (number | null)[]) {
     const vals = arr.filter((v): v is number => v != null)
     return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null
   }
 
   const avgSleepMin     = avg(recent7.map(l => l.sleepDuration))
-  const avgSteps        = avg(recent7.map(l => l.steps))
+  const avgSteps        = avg(recentFull7.map(l => l.steps))
   const avgHR           = avg(recent7.map(l => l.restingHR))
   // Weight from both tables (lib/weight-series), and the card says LATEST,
   // so it shows the latest reading — it used to show a 7-day mean of the
@@ -190,11 +197,11 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   const weightPrior = weightSeries.filter(p => p.date < addDaysISO(todayISO, -6))
   const latestWeight    = weightSeries.length ? weightSeries[weightSeries.length - 1].kg : null
   const avgWeight       = avg(weightRecent.map(p => p.kg))
-  const avgActiveMins   = avg(recent7.map(l => l.activeMinutes))
+  const avgActiveMins   = avg(recentFull7.map(l => l.activeMinutes))
   const avgReadiness    = avg(recent7.map(l => l.readinessScore))
   const avgHRV          = avg(recent7.map(l => l.hrv))
   const avgSpo2         = avg(recent7.map(l => l.spo2))
-  const avgActivityScore = avg(recent7.map(l => l.activityScore))
+  const avgActivityScore = avg(recentFull7.map(l => l.activityScore))
   const avgSleepScore   = avg(recent7.map(l => l.sleepScore))
 
   // Week-over-week trend: "+0.4h", "-312", … next to each 7-day average.
@@ -218,12 +225,12 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
     avgSleepMin != null ? avgSleepMin / 60 : null,
     (() => { const p = avg(prior7.map(l => l.sleepDuration)); return p != null ? p / 60 : null })(),
     { digits: 1, suffix: "h", minDelta: 0.1 })
-  const tSteps      = trend(avgSteps, avg(prior7.map(l => l.steps)), { minDelta: 100 })
+  const tSteps      = trend(avgSteps, avg(priorFull7.map(l => l.steps)), { minDelta: 100 })
   const tHR         = trend(avgHR, avg(prior7.map(l => l.restingHR)), { lowerIsBetter: true, minDelta: 1 })
-  const tActive     = trend(avgActiveMins, avg(prior7.map(l => l.activeMinutes)), { suffix: "m", minDelta: 3 })
+  const tActive     = trend(avgActiveMins, avg(priorFull7.map(l => l.activeMinutes)), { suffix: "m", minDelta: 3 })
   const tReadiness  = trend(avgReadiness, avg(prior7.map(l => l.readinessScore)), { minDelta: 1 })
   const tHRV        = trend(avgHRV, avg(prior7.map(l => l.hrv)), { suffix: "ms", minDelta: 1 })
-  const tActivityScore = trend(avgActivityScore, avg(prior7.map(l => l.activityScore)), { minDelta: 1 })
+  const tActivityScore = trend(avgActivityScore, avg(priorFull7.map(l => l.activityScore)), { minDelta: 1 })
   const tWeight     = (() => {
     const t = trend(avgWeight, avg(weightPrior.map(p => p.kg)), { digits: 1, suffix: "kg", minDelta: 0.1 })
     return t ? { text: t.text, good: null, up: t.up } : null   // weight direction isn't inherently good or bad

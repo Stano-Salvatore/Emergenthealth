@@ -126,7 +126,22 @@ export async function fetchRecentTracks(
     // A failure on the first page is a real failure; on a later one, keep the
     // pages already read rather than throwing the whole sync away.
     if (!res.ok) {
-      if (page === 1) throw new Error(`Last.fm refused the connection (${res.status})`)
+      if (page === 1) {
+        // Since 1 December 2026 Last.fm answers read methods with 403 and
+        // error 33 when the account that owns the API key has no Pro
+        // subscription. The key itself is fine; pasting it again changes nothing.
+        const readable = typeof res.clone === "function" ? res.clone() : res
+        const body = typeof readable.json === "function"
+          ? await readable.json().catch(() => null) as { error?: number } | null
+          : null
+        if (res.status === 403 && body?.error === 33) {
+          throw new Error("Last.fm now requires a Pro subscription on the account that owns your API key before it will share listening history. Copying the key again will not help; subscribe to Last.fm Pro on that account, or paste a key from an account that has Pro.")
+        }
+        if (res.status === 403 || body?.error === 10) {
+          throw new Error("Last.fm no longer accepts your API key. Copy it again from last.fm/api/accounts and paste it here.")
+        }
+        throw new Error(`Last.fm refused the connection (${res.status})`)
+      }
       break
     }
     read = page

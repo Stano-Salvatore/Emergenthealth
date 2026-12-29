@@ -17,6 +17,15 @@ const PREF_KEYS = [
   "reminders_sent", "daily_nudges_sent", "emergy_push:sent", "wind_down_last_sent", SAID_KEY,
 ]
 
+
+/** Older Last.fm failures were stored as the raw status. Say what to do instead. */
+function plainSyncError(id: string, error: string | undefined): string | undefined {
+  if (id === "lastfm" && error && /refused the connection \(403\)/.test(error)) {
+    return "Last.fm refused to share listening history (403). Since December 2026 that usually means the account that owns the API key needs Last.fm Pro; copying the key again only helps if the key itself was rejected."
+  }
+  return error
+}
+
 export async function loadStatusOverview(
   userId: string,
   opts: { isOwner?: boolean } = {},
@@ -73,7 +82,7 @@ export async function loadStatusOverview(
     }
     const when = agoLabel(s.run.at) ?? "unknown"
     if (!s.run.ok) {
-      rows.push({ id: s.id, group: "Data", label: s.label, tone: "bad", value: `failed ${when}`, detail: s.run.error })
+      rows.push({ id: s.id, group: "Data", label: s.label, tone: "bad", value: `failed ${when}`, detail: plainSyncError(s.id, s.run.error) })
       continue
     }
     // A server source that should have run and hasn't is worth an amber; a
