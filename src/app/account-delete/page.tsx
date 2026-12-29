@@ -26,6 +26,18 @@ export default async function AccountDeletePage() {
             </p>
             <p className="text-muted-foreground text-sm leading-relaxed mt-2">
               If you have an active Pro subscription, cancel it in Google Play or the billing portal first so you are not charged after the account is gone.
+              Deleting the account cancels a Stripe web subscription we hold. A Google Play subscription is managed in Google Play and is not cancelled by deleting the Emergenthealth account.
+            </p>
+            <p className="text-muted-foreground text-sm leading-relaxed mt-2">
+              You can also delete the account in the app under Settings → Privacy &amp; Data. See the{" "}
+              <Link href="/privacy" className="text-primary hover:underline">
+                Privacy Policy
+              </Link>{" "}
+              and{" "}
+              <Link href="/terms" className="text-primary hover:underline">
+                Terms of Service
+              </Link>
+              .
             </p>
           </div>
 
