@@ -6,6 +6,7 @@ import { RefCapture } from "./RefCapture"
 import { MobileSignInButton } from "./MobileSignInButton"
 import { SignInOthers } from "./SignInOthers"
 import { headers } from "next/headers"
+import { IosInstallLink } from "@/components/install/IosInstallLink"
 
 const ERROR_MESSAGES: Record<string, string> = {
   OAuthAccountNotLinked: "This email is already linked to a different sign-in method.",
@@ -113,6 +114,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             {" "}and{" "}
             <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</a>
           </p>
+          <IosInstallLink variant="plain" />
         </div>
       </div>
     </div>

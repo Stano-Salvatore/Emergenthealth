@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { RefreshCw, Smartphone, CheckCircle2, XCircle, Download } from "lucide-react"
+import { isNativeShell } from "@/lib/native/shell"
 import {
   checkAvailability,
   requestPermissions,
@@ -82,7 +83,10 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
   const fmtTime = (iso: string) =>
     new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
 
-  // Not running in Android Capacitor context
+  // Not running in Android Capacitor context. Outside the Android app there
+  // is nothing to do here, so the card stays out (an iPhone or a laptop only
+  // saw a note about Android). Inside an older APK it still explains itself.
+  if (status === "unavailable" && !isNativeShell()) return null
   if (status === "unavailable") {
     return (
       <Card className="border-border/50">

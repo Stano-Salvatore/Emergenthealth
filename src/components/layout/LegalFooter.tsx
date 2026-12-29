@@ -22,7 +22,7 @@ export function LegalFooter() {
   if (pathname?.startsWith("/onboarding")) return null
 
   return (
-    <footer className="fixed bottom-0 right-0 z-50 p-3 flex gap-3 pointer-events-none">
+    <footer className="fixed bottom-0 right-0 z-50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex gap-3 pointer-events-none">
       <Link href="/privacy" className="pointer-events-auto text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors">Privacy</Link>
       <Link href="/terms" className="pointer-events-auto text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors">Terms</Link>
     </footer>
