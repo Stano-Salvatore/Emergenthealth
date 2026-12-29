@@ -84,14 +84,6 @@ export default async function AccountDeletePage() {
               Go back to the app
             </Link>
           </p>
-          <p className="text-xs text-center text-muted-foreground/50 flex items-center justify-center gap-3">
-            <Link href="/privacy" className="hover:text-muted-foreground transition-colors">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:text-muted-foreground transition-colors">
-              Terms
-            </Link>
-          </p>
         </div>
       </div>
     </div>
