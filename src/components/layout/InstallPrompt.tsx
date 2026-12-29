@@ -88,7 +88,7 @@ export function InstallPrompt() {
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/icon-192.png" alt="Emergenthealth" className="h-10 w-10 rounded-xl shrink-0" />
+            <img src="/icons/emergy-192.png" alt="Emergenthealth" className="h-10 w-10 rounded-xl shrink-0" />
             <div>
               <p className="text-sm font-semibold leading-tight">Install Emergenthealth</p>
               <p className="text-xs text-muted-foreground mt-0.5">

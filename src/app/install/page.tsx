@@ -55,7 +55,7 @@ export default function InstallPage() {
 
         <div className="mt-4 flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icons/icon-192.png" alt="" className="h-12 w-12 rounded-xl" />
+          <img src="/icons/emergy-192.png" alt="" className="h-12 w-12 rounded-xl" />
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Install on iPhone</h1>
             <p className="text-sm text-muted-foreground mt-0.5">Put Emergenthealth on your Home Screen. No App Store needed.</p>

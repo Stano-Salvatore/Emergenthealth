@@ -1,16 +1,7 @@
-// Builds the Android launcher icon from the brand mark.
+// Builds the Android launcher and notification icons from the felt Emergy.
 //
-// This used to write the PWA icon into the legacy mipmap PNGs and then delete
-// mipmap-anydpi-v26 so those PNGs would win. That worked in the sense that the
-// stock Capacitor icon was gone, but it also opted the app out of adaptive
-// icons — and on API 26+ a launcher handed a legacy icon shrinks it and drops
-// it on a white circle. So the installed app showed a small purple square
-// floating on white, which is not what the mark looks like.
-//
-// The fix is to ship the adaptive icon properly: a background layer, a
-// foreground layer inset into the safe zone, and a monochrome layer so Android
-// 13+ themed icons get a silhouette rather than falling back to the same
-// legacy treatment. Legacy PNGs stay for pre-API-26 devices.
+// Adaptive icons get a background, a foreground inset into the safe zone and a
+// monochrome layer for Android 13+ themed icons. Legacy PNGs cover older launchers.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -21,7 +12,8 @@ import {
   adaptiveForeground,
   monochromeForeground,
   emergySilhouette,
-  emergyColorIcon,
+  emergyArt,
+  ACCENT,
 } from "./brand-icon.mjs"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -73,11 +65,6 @@ async function main() {
     return
   }
 
-  // The mark with its own rounded corners, for launchers that show the icon
-  // as-is. 0.88 keeps the pulse clear of the rounding.
-  const legacy = squareIcon({ radius: 108, scale: 0.88 })
-  const background = adaptiveBackground()
-  const foreground = adaptiveForeground()
   const monochrome = monochromeForeground()
 
   for (const [dir, factor] of Object.entries(DENSITIES)) {
@@ -87,10 +74,10 @@ async function main() {
     const legacySize = Math.round(48 * factor)
     const adaptiveSize = Math.round(108 * factor)
 
-    await render(legacy, legacySize, join(outDir, "ic_launcher.png"))
-    await render(legacy, legacySize, join(outDir, "ic_launcher_round.png"))
-    await render(background, adaptiveSize, join(outDir, "ic_launcher_bg.png"))
-    await render(foreground, adaptiveSize, join(outDir, "ic_launcher_fg.png"))
+    writeFileSync(join(outDir, "ic_launcher.png"), await squareIcon(legacySize, { radius: 0.22, fill: 0.84 }))
+    writeFileSync(join(outDir, "ic_launcher_round.png"), await squareIcon(legacySize, { radius: 0.5, fill: 0.8 }))
+    writeFileSync(join(outDir, "ic_launcher_bg.png"), await adaptiveBackground(adaptiveSize))
+    writeFileSync(join(outDir, "ic_launcher_fg.png"), await adaptiveForeground(adaptiveSize))
     await render(monochrome, adaptiveSize, join(outDir, "ic_launcher_mono.png"))
 
     console.log(`✓ ${dir} — legacy ${legacySize}px, adaptive ${adaptiveSize}px`)
@@ -113,15 +100,19 @@ async function main() {
   }
   console.log("✓ drawable-* — ic_stat_emergy (white silhouette, 24dp)")
 
-  const emergyLarge = emergyColorIcon()
   for (const [dir, size] of Object.entries(LARGE_ICON_DENSITIES)) {
     const outDir = join(resDir, dir)
     mkdirSync(outDir, { recursive: true })
-    await render(emergyLarge, size, join(outDir, "ic_emergy_large.png"))
+    writeFileSync(join(outDir, "ic_emergy_large.png"), await emergyArt(size))
   }
   console.log("✓ drawable-* — ic_emergy_large (full colour, 64dp)")
 
-  console.log("Android launcher icon rebuilt from the brand mark.")
+  // Notification accent, read by the manifest's FCM default and the services.
+  mkdirSync(join(resDir, "values"), { recursive: true })
+  writeFileSync(join(resDir, "values", "emergy_colors.xml"),
+    `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="emergy_accent">${ACCENT}</color>\n</resources>\n`)
+
+  console.log("Android launcher icon rebuilt from the felt Emergy.")
 }
 
 main().catch(err => {

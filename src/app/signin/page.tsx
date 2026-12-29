@@ -1,6 +1,6 @@
 import { signIn } from "@/auth"
 import { Button } from "@/components/ui/button"
-import { EmergySVG } from "@/components/emergy/EmergySVG"
+import { EmergyPortrait } from "@/components/emergy/EmergyPortrait"
 import { Suspense } from "react"
 import { RefCapture } from "./RefCapture"
 import { MobileSignInButton } from "./MobileSignInButton"
@@ -68,7 +68,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <div className="space-y-6 rounded-2xl border border-border bg-card p-8">
           <div className="space-y-3 text-center">
             <div className="mb-1 flex flex-col items-center gap-2">
-              <EmergySVG state="happy" size={64} />
+              <EmergyPortrait size={64} />
               <h1 className="text-2xl font-semibold tracking-tight text-foreground">Emergenthealth</h1>
             </div>
             <p className="text-sm leading-relaxed text-muted-foreground">

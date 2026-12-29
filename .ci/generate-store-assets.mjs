@@ -17,7 +17,7 @@ import { mkdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import sharp from "sharp"
-import { squareIcon, BG_FROM, BG_TO, PULSE_FROM } from "./brand-icon.mjs"
+import { squareIcon, emergyArt, BG_FROM, BG_TO, ACCENT } from "./brand-icon.mjs"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const outDir = join(__dirname, "..", "play-store/assets")
@@ -38,39 +38,28 @@ function featureGraphic() {
   const iconSize = 260
   const iconX = 72
   const iconY = (H - iconSize) / 2
-  const textX = iconX + iconSize + 56
+  const textX = iconX + iconSize + 40
 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
     `<defs>` +
       `<linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">` +
-        `<stop offset="0%" stop-color="#0b0a1f"/>` +
-        `<stop offset="55%" stop-color="${BG_FROM}"/>` +
+        `<stop offset="0%" stop-color="${BG_FROM}"/>` +
+        `<stop offset="55%" stop-color="#f6ead8"/>` +
         `<stop offset="100%" stop-color="${BG_TO}"/>` +
-      `</linearGradient>` +
-      `<linearGradient id="pulse" x1="0%" y1="0%" x2="100%" y2="0%">` +
-        `<stop offset="0%" stop-color="${PULSE_FROM}" stop-opacity="0"/>` +
-        `<stop offset="35%" stop-color="${PULSE_FROM}" stop-opacity="0.5"/>` +
-        `<stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>` +
       `</linearGradient>` +
     `</defs>` +
     `<rect width="${W}" height="${H}" fill="url(#bg)"/>` +
-    // A faint pulse trace across the full width, echoing the icon. Kept low
-    // and shifted right of the icon block so the two marks don't tangle.
-    `<polyline points="0,432 520,432 556,372 592,492 628,396 658,468 688,432 1024,432" ` +
-      `fill="none" stroke="url(#pulse)" stroke-width="6" stroke-linecap="round" ` +
-      `stroke-linejoin="round" opacity="0.55"/>` +
     `<g transform="translate(${iconX},${iconY})">` +
-      `<rect width="${iconSize}" height="${iconSize}" rx="58" fill="#ffffff" opacity="0.08"/>` +
-      `<image x="16" y="16" width="${iconSize - 32}" height="${iconSize - 32}" ` +
+      `<image x="-50" y="-50" width="${iconSize + 100}" height="${iconSize + 100}" ` +
         `href="ICON_DATA_URI"/>` +
     `</g>` +
-    `<text x="${textX}" y="212" font-family="${FONT}" font-size="72" font-weight="bold" ` +
-      `fill="#ffffff" letter-spacing="-1.5">${NAME}</text>` +
+    `<text x="${textX}" y="212" font-family="${FONT}" font-size="68" font-weight="bold" ` +
+      `fill="#2e2620" letter-spacing="-1.5">${NAME}</text>` +
     `<text x="${textX}" y="272" font-family="${FONT}" font-size="34" ` +
-      `fill="#c7d2fe">${TAGLINE}</text>` +
+      `fill="${ACCENT}">${TAGLINE}</text>` +
     `<text x="${textX}" y="326" font-family="${FONT}" font-size="25" ` +
-      `fill="#a5b4fc" opacity="0.85">${SUB}</text>` +
+      `fill="#6f6254">${SUB}</text>` +
     `</svg>`
   )
 }
@@ -81,27 +70,20 @@ async function main() {
   // ── Store listing icon ────────────────────────────────────────────────────
   // Square, opaque, full-bleed. `flatten` guarantees no alpha channel survives
   // even if the renderer leaves one behind.
-  const icon = await sharp(Buffer.from(squareIcon({ radius: 0, scale: 0.86 })))
-    .resize(512, 512)
-    .flatten({ background: BG_FROM })
-    .png({ compressionLevel: 9 })
-    .toBuffer()
+  const icon = await squareIcon(512)
   await sharp(icon).toFile(join(outDir, "icon-512.png"))
   console.log(`✓ icon-512.png (${(icon.length / 1024).toFixed(0)} KB)`)
 
   // ── Feature graphic ───────────────────────────────────────────────────────
   // The icon is inlined as a data URI: librsvg will not follow a relative
   // href out of an in-memory buffer.
-  const inlineIcon = await sharp(Buffer.from(squareIcon({ radius: 96, scale: 0.86 })))
-    .resize(512, 512)
-    .png()
-    .toBuffer()
+  const inlineIcon = await emergyArt(512)
   const markup = featureGraphic().replace(
     "ICON_DATA_URI",
     `data:image/png;base64,${inlineIcon.toString("base64")}`
   )
   const feature = await sharp(Buffer.from(markup))
-    .flatten({ background: "#0b0a1f" })
+    .flatten({ background: BG_FROM })
     .png({ compressionLevel: 9 })
     .toBuffer()
   await sharp(feature).toFile(join(outDir, "feature-graphic-1024x500.png"))

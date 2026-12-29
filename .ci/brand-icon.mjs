@@ -1,180 +1,85 @@
-// The Emergenthealth mark, in one place.
+// The Emergenthealth mark, in one place: the felt plush Emergy.
 //
-// The same artwork ends up in four different shapes with four different rules:
+// The same artwork ends up in several shapes with different rules:
 //
-//   PWA icon            rounded square, drawn by us       (public/icon.svg)
+//   PWA icon            rounded square, drawn by us       (public/icons)
 //   Play listing icon   square, Play rounds the corners   (play-store/assets)
 //   Adaptive launcher   two layers, outer 18dp croppable  (mipmap-anydpi-v26)
 //   Themed launcher     single-colour silhouette          (monochrome layer)
+//   Notification        white silhouette on transparency  (ic_stat_emergy)
 //
-// Keeping the geometry here means the pulse never drifts between them.
+// The colour artwork is a front-facing Blender render of the plush. The
+// silhouette is drawn by hand, because a traced render turns to mush at 24dp.
 
-export const BG_FROM = "#312e81"
-export const BG_TO = "#4f46e5"
-export const PULSE_FROM = "#a5b4fc"
-export const PULSE_TO = "#ffffff"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+import sharp from "sharp"
 
-// Drawn on a 512-unit canvas. Spans x 48→464, y 160→352, centred on (256, 256).
-const VIEW = 512
-const POINTS = "48,256 148,256 178,160 208,352 238,210 262,302 286,256 464,256"
-const STROKE = 36
+export const BG_FROM = "#fdf6ea"
+export const BG_TO = "#ecd9bd"
+export const ACCENT = "#be6d3d"   // Emergy's pot; also the notification tint
 
-// `scale` shrinks the pulse about the centre of the canvas. 1 is edge-to-edge;
-// adaptive-icon foregrounds need it smaller so nothing important sits in the
-// 18dp that launchers are free to crop.
-function pulse(scale, stroke = `url(#pulse)`) {
-  const g = scale === 1
-    ? ""
-    : ` transform="translate(256,256) scale(${scale}) translate(-256,-256)"`
-  return (
-    `<g${g}>` +
-    `<polyline points="${POINTS}" fill="none" stroke="${stroke}" ` +
-    `stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `</g>`
-  )
+const MASTER = join(dirname(fileURLToPath(import.meta.url)), "..", "assets-src/emergy/emergy-front.png")
+const VIEW = 1024
+const CLEAR = { r: 0, g: 0, b: 0, alpha: 0 }
+
+const svg = (body, defs = "", view = `0 0 ${VIEW} ${VIEW}`) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}" width="${VIEW}" height="${VIEW}"><defs>${defs}</defs>${body}</svg>`
+
+const background = () => svg(
+  `<rect width="${VIEW}" height="${VIEW}" fill="url(#bg)"/>`,
+  `<radialGradient id="bg" cx="50%" cy="40%" r="75%"><stop offset="0%" stop-color="${BG_FROM}"/><stop offset="100%" stop-color="${BG_TO}"/></radialGradient>`,
+)
+const png = img => img.png({ compressionLevel: 9 }).toBuffer()
+const raster = (markup, size) => sharp(Buffer.from(markup)).resize(size, size).png().toBuffer()
+
+/** Emergy alone on a transparent square, his height `fill` of the canvas. */
+export async function emergyArt(size, fill = 0.96) {
+  const box = Math.round(size * fill)
+  const art = await sharp(MASTER).resize(box, box, { fit: "contain", background: CLEAR }).png().toBuffer()
+  const off = Math.round((size - box) / 2)
+  return png(sharp({ create: { width: size, height: size, channels: 4, background: CLEAR } })
+    .composite([{ input: art, left: off, top: off }]))
 }
 
-const PULSE_GRADIENT =
-  `<linearGradient id="pulse" x1="0%" y1="0%" x2="100%" y2="0%">` +
-  `<stop offset="0%" stop-color="${PULSE_FROM}"/>` +
-  `<stop offset="100%" stop-color="${PULSE_TO}"/>` +
-  `</linearGradient>`
-
-const BG_GRADIENT =
-  `<linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">` +
-  `<stop offset="0%" stop-color="${BG_FROM}"/>` +
-  `<stop offset="100%" stop-color="${BG_TO}"/>` +
-  `</linearGradient>`
-
-function svg(body, defs) {
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VIEW} ${VIEW}" ` +
-    `width="${VIEW}" height="${VIEW}">` +
-    `<defs>${defs}</defs>${body}</svg>`
-  )
-}
-
-// Full-bleed square. `radius` of 0 leaves the corners sharp — which is what
-// Play Console wants, because Play applies its own mask and a pre-rounded
-// source shows a visible double-rounded edge.
-export function squareIcon({ radius = 0, scale = 1 } = {}) {
-  return svg(
-    `<rect width="${VIEW}" height="${VIEW}" rx="${radius}" fill="url(#bg)"/>` + pulse(scale),
-    BG_GRADIENT + PULSE_GRADIENT
-  )
+/**
+ * The full icon. `radius` is a fraction of the edge: 0 is the full-bleed
+ * square Play and iOS want, 0.5 is a circle. `fill` is Emergy's height.
+ */
+export async function squareIcon(size, { radius = 0, fill = 0.8 } = {}) {
+  const full = await sharp(await raster(background(), size))
+    .composite([{ input: await emergyArt(size, fill) }]).png().toBuffer()
+  if (!radius) return png(sharp(full).flatten({ background: BG_FROM }))
+  const mask = await raster(svg(`<rect width="${VIEW}" height="${VIEW}" rx="${radius * VIEW}" fill="#fff"/>`), size)
+  return png(sharp(full).composite([{ input: mask, blend: "dest-in" }]))
 }
 
 // Adaptive-icon background layer: colour only, no artwork.
-export function adaptiveBackground() {
-  return svg(`<rect width="${VIEW}" height="${VIEW}" fill="url(#bg)"/>`, BG_GRADIENT)
-}
+export const adaptiveBackground = size => png(sharp(Buffer.from(background())).resize(size, size))
 
-// Adaptive-icon foreground layer: artwork only, on transparency.
-//
-// Android composites this on a 108dp canvas of which only the central 72dp is
-// guaranteed visible. 0.75 puts the pulse inside ~66dp — comfortably within
-// that, with a little room so round masks don't clip the line ends.
-export function adaptiveForeground(scale = 0.75) {
-  return svg(pulse(scale), PULSE_GRADIENT)
-}
+// Adaptive foreground: 108dp canvas, central 72dp visible, 66dp safe circle.
+// 0.58 of 108dp is about 63dp tall, which keeps leaves and pot inside a circle.
+export const adaptiveForeground = size => emergyArt(size, 0.58)
 
-// Themed-icon layer (Android 13+). The launcher tints this, so it has to be a
-// flat silhouette — a gradient here would be flattened to mud.
-export function monochromeForeground(scale = 0.75) {
-  return svg(pulse(scale, "#ffffff"), "")
-}
+// ── Silhouette ────────────────────────────────────────────────────────────
+// Drawn on a 24-unit grid, the size of a status-bar icon. Gaps are at least
+// one unit so they survive at mdpi, and the eyes are holes.
+const SILHOUETTE =
+  '<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><g fill="#fff">' +
+  '<rect x="11.1" y="2.6" width="1.8" height="5"/>' +
+  '<ellipse cx="8.6" cy="3.3" rx="3.3" ry="1.75" transform="rotate(14 8.6 3.3)"/>' +
+  '<ellipse cx="15.4" cy="2.7" rx="3.3" ry="1.75" transform="rotate(-14 15.4 2.7)"/>' +
+  '<rect x="2.2" y="9.6" width="5" height="2.6" rx="1.3" transform="rotate(24 4.7 10.9)"/>' +
+  '<rect x="16.8" y="9.6" width="5" height="2.6" rx="1.3" transform="rotate(-24 19.3 10.9)"/>' +
+  '<path d="M6 15V10.6Q6 6.6 10 6.6H14Q18 6.6 18 10.6V15Z"/>' +
+  '<rect x="4.6" y="15.6" width="14.8" height="2.6" rx="1.2"/>' +
+  '<path d="M6 18H18L16.9 22.2Q16.6 23 15.8 23H8.2Q7.4 23 7.1 22.2Z"/>' +
+  '</g><g fill="#000"><rect x="0" y="14.5" width="24" height="1.1"/>' +
+  '<ellipse cx="9.7" cy="11.4" rx="1.25" ry="1.5"/><ellipse cx="14.3" cy="11.4" rx="1.25" ry="1.5"/>' +
+  '</g></mask><rect width="24" height="24" fill="#fff" mask="url(#m)"/>'
 
-// ── Emergy ────────────────────────────────────────────────────────────────
-//
-// The mascot is a WebGL model built at runtime, so there is no bitmap of him
-// to ship. This is a deliberately flat 2D reading of that model — pot, rim,
-// body, sprout, eyes — kept here beside the pulse so both marks stay in one
-// place. Coordinates are on the same 512 canvas.
+// Notification small icon: Android keeps only the alpha.
+export const emergySilhouette = () => svg(SILHOUETTE, "", "0 0 24 24")
 
-const EMERGY = {
-  body:   "#fde68a",
-  band:   "#f59e0b",
-  gleam:  "#fef3c7",
-  leaf:   "#2fb45c",
-  stem:   "#1d8a45",
-  clay:   "#be6d3d",
-  clayDark: "#a25a30",
-  soil:   "#9c6836",
-  white:  "#fffdf6",
-  dark:   "#1e2530",
-  rose:   "#fb7185",
-}
-
-// One sprout, one body, one pot — written once so the silhouette and the
-// colour icon can never drift apart.
-//
-// Emergy is drawn stockier here than he is on screen: a short stem, leaves
-// tucked close, a shallow pot. At full size the tall version is charming, but
-// a notification icon is a 24dp square, and a tall figure in a square frame
-// has to shrink until nothing is legible. This one is near enough to square
-// to fill it.
-//
-// Extents, which the viewBox below depends on: x 104→408, y 78→450.
-const EMERGY_PARTS = {
-  stem:   `<path d="M256 160 L256 112" stroke-width="16" stroke-linecap="round" fill="none"/>`,
-  leafL:  `<ellipse cx="202" cy="112" rx="42" ry="23" transform="rotate(-26 202 112)"/>`,
-  leafR:  `<ellipse cx="312" cy="100" rx="40" ry="22" transform="rotate(22 312 100)"/>`,
-  body:   `<rect x="140" y="150" width="232" height="200" rx="90"/>`,
-  potRim: `<rect x="104" y="344" width="304" height="48" rx="24"/>`,
-  pot:    `<path d="M124 392 L388 392 L350 442 Q346 450 336 450 L176 450 Q166 450 162 442 Z"/>`,
-  eyeL:   `<circle cx="214" cy="238" r="29"/>`,
-  eyeR:   `<circle cx="298" cy="238" r="29"/>`,
-}
-
-// Square, centred on those extents, with a little air: the mark measures
-// 304 x 372, so 390 leaves ~8% top and bottom — the margin Android keeps
-// around its own notification icons — and pillarboxes the rest.
-const EMERGY_VIEW = "61 69 390 390"
-
-// Notification small icon. Only the alpha survives, so this is built as a
-// mask: white is kept, black is punched out. The eyes have to be holes rather
-// than dark shapes — painted white like everything else they would vanish and
-// leave a blank blob, which is the usual reason a mascot makes an
-// unrecognisable notification icon.
-export function emergySilhouette() {
-  const P = EMERGY_PARTS
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${EMERGY_VIEW}" ` +
-    `width="${VIEW}" height="${VIEW}">` +
-    `<mask id="emergy" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">` +
-    `<rect width="512" height="512" fill="black"/>` +
-    `<g fill="white" stroke="white">${P.stem}${P.leafL}${P.leafR}${P.body}${P.potRim}${P.pot}</g>` +
-    `<rect x="104" y="336" width="304" height="10" fill="black"/>` +
-    `<g fill="black" stroke="none">${P.eyeL}${P.eyeR}</g>` +
-    `</mask>` +
-    `<rect width="512" height="512" fill="white" mask="url(#emergy)"/>` +
-    `</svg>`
-  )
-}
-
-// Notification large icon — the picture Android shows at full colour in the
-// shade, where a silhouette would waste a 64dp slot.
-export function emergyColorIcon() {
-  const P = EMERGY_PARTS
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${EMERGY_VIEW}" ` +
-    `width="${VIEW}" height="${VIEW}">` +
-    `<g stroke="${EMERGY.stem}">${P.stem}</g>` +
-    `<g fill="${EMERGY.leaf}">${P.leafL}</g>` +
-    `<g fill="${EMERGY.stem}">${P.leafR}</g>` +
-    `<g fill="${EMERGY.body}">${P.body}</g>` +
-    `<rect x="140" y="150" width="232" height="44" rx="22" fill="${EMERGY.band}"/>` +
-    `<rect x="166" y="166" width="58" height="18" rx="9" fill="${EMERGY.gleam}" opacity="0.75"/>` +
-    `<g fill="${EMERGY.rose}" opacity="0.5">` +
-    `<ellipse cx="172" cy="280" rx="25" ry="15"/><ellipse cx="340" cy="280" rx="25" ry="15"/></g>` +
-    `<g fill="${EMERGY.white}">${P.eyeL}${P.eyeR}</g>` +
-    `<g fill="${EMERGY.dark}"><circle cx="217" cy="242" r="17"/><circle cx="301" cy="242" r="17"/></g>` +
-    `<g fill="${EMERGY.white}"><circle cx="224" cy="234" r="6"/><circle cx="308" cy="234" r="6"/></g>` +
-    `<path d="M230 292 Q256 314 282 292" stroke="${EMERGY.dark}" stroke-width="12" ` +
-    `fill="none" stroke-linecap="round"/>` +
-    `<g fill="${EMERGY.soil}"><rect x="126" y="344" width="260" height="22" rx="11"/></g>` +
-    `<g fill="${EMERGY.clay}">${P.potRim}</g>` +
-    `<g fill="${EMERGY.clayDark}">${P.pot}</g>` +
-    `</svg>`
-  )
-}
+// Themed-icon layer (Android 13+), the same silhouette inside the safe zone.
+export const monochromeForeground = () => svg(SILHOUETTE, "", "-9 -9 42 42")

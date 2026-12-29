@@ -20,31 +20,25 @@
   ],
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/icon-192.png",
+      "src": "/icons/emergy-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "/icons/emergy-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-192-maskable.png",
+      "src": "/icons/emergy-192-maskable.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/icons/icon-512-maskable.png",
+      "src": "/icons/emergy-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
@@ -66,7 +60,7 @@
       "url": "/dashboard/checkin",
       "icons": [
         {
-          "src": "/icons/icon-192.png",
+          "src": "/icons/emergy-192.png",
           "sizes": "192x192"
         }
       ],
@@ -78,7 +72,7 @@
       "url": "/dashboard/intake",
       "icons": [
         {
-          "src": "/icons/icon-192.png",
+          "src": "/icons/emergy-192.png",
           "sizes": "192x192"
         }
       ],
@@ -90,7 +84,7 @@
       "url": "/dashboard/home",
       "icons": [
         {
-          "src": "/icons/icon-192.png",
+          "src": "/icons/emergy-192.png",
           "sizes": "192x192"
         }
       ],
@@ -102,7 +96,7 @@
       "url": "/dashboard/finances",
       "icons": [
         {
-          "src": "/icons/icon-192.png",
+          "src": "/icons/emergy-192.png",
           "sizes": "192x192"
         }
       ],

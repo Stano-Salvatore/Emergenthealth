@@ -197,6 +197,7 @@ public class EmergyBubblePlugin extends Plugin {
 
             Notification.Builder builder = new Notification.Builder(ctx, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_emergy)
+                .setColor(0xFFBE6D3D)
                 .setContentTitle("Emergy")
                 .setContentText(message)
                 .setShortcutId(SHORTCUT_ID)

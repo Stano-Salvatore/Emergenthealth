@@ -99,7 +99,7 @@ export function BottomNav() {
                     "flex items-center justify-center w-12 h-8 rounded-full",
                     chatActive ? "bg-primary/15" : "bg-transparent"
                   )}>
-                    <EmergyAvatar mood={emergyState} fit="icon" size={22} />
+                    <EmergyAvatar mood={emergyState} fit="icon" size={28} />
                     {needsAttention && !chatActive && (
                       <span
                         data-pulse="attention"

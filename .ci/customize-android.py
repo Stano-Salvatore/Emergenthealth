@@ -771,6 +771,12 @@ if widget_ok:
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_emergy" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/emergy_accent" />
 """
             m = m.replace("</application>", fcm_service + "    </application>", 1)
             with open(manifest_path, "w") as f:

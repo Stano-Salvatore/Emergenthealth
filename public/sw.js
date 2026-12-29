@@ -183,8 +183,8 @@ self.addEventListener("push", function (event) {
 
   const options = {
     body: data.body,
-    icon: "/icons/icon-192.png",
-    badge: "/icons/icon-192.png",
+    icon: "/icons/emergy-notify.png",
+    badge: "/icons/emergy-badge.png",
     tag: data.tag,
     renotify: data.tag !== "general",
     requireInteraction: data.requireInteraction,
@@ -218,16 +218,16 @@ function logTook(took, url) {
       const names = (r.logged ?? []).concat(r.already ?? [])
       return self.registration.showNotification(r.logged?.length ? "✓ Logged" : "Already logged", {
         body: names.join(", ") || "Nothing to log",
-        icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
+        icon: "/icons/emergy-notify.png",
+        badge: "/icons/emergy-badge.png",
         tag: "med-took",
         data: { url },
       })
     })
     .catch(() => self.registration.showNotification("Couldn't log that", {
       body: "Nothing was saved — tap to log it in the app.",
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: "/icons/emergy-notify.png",
+      badge: "/icons/emergy-badge.png",
       tag: "med-took",
       data: { url: "/dashboard/intake?tab=meds" },
     }))
