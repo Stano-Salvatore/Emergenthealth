@@ -21,6 +21,9 @@ export interface FcmPayload {
   body: string
   url?: string
   tag?: string
+  /** The line to show when the phone treats this as a chat with Emergy. */
+  chat?: string
+  saved?: boolean
 }
 
 interface ServiceAccount {
@@ -112,6 +115,7 @@ export function buildMessage(token: string, payload: FcmPayload): Record<string,
         body: payload.body,
         ...(payload.url ? { url: payload.url } : {}),
         ...(payload.tag ? { tag: payload.tag } : {}),
+        ...(payload.chat ? { chat: payload.chat, saved: payload.saved ? "1" : "0" } : {}),
       },
       android: {
         // Without high priority a data message can be held until the device

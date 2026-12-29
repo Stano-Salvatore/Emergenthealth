@@ -32,6 +32,7 @@ public class HeadBootReceiver extends BroadcastReceiver {
 
         try {
             EmergyBubblePlugin.rearmStoredPops(ctx);
+            try { EmergyChatReceiver.rearmNudges(ctx); } catch (Exception ignored) {}
             // And the head itself, if it was floating before the restart.
             EmergyBubblePlugin.ensureHeadRunning(ctx);
             // And location tracking, if it was on. Needs "Allow all the time"

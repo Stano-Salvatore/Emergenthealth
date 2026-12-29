@@ -53,15 +53,7 @@ import java.util.Arrays;
     })
 public class EmergyBubblePlugin extends Plugin {
 
-    // v2 deliberately. A NotificationChannel's settings are fixed once it has
-    // been created — createNotificationChannel on an existing id changes
-    // nothing but its name. The first version was created without
-    // setAllowBubbles, so correcting the code is not enough on a phone that
-    // already has it: the channel has to be a new one.
-    private static final String CHANNEL_ID = "emergy_bubble_v2";
-    private static final String OLD_CHANNEL_ID = "emergy_bubble";
-    private static final String SHORTCUT_ID = "emergy_chat";
-    private static final int NOTIFICATION_ID = 920001;
+    private static final int NOTIFICATION_ID = EmergyChat.NOTIFICATION_ID;
 
     /** Bubbles arrived in Android 11. Below that this is honestly unavailable. */
     private static boolean supported() {
@@ -151,74 +143,48 @@ public class EmergyBubblePlugin extends Plugin {
     }
 
     @PluginMethod
-    @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.R)
     public void show(PluginCall call) {
         if (!supported()) {
             call.reject("Bubbles need Android 11 or newer");
             return;
         }
-        String message = call.getString("message", "");
-        if (message == null || message.trim().isEmpty()) {
-            call.reject("A bubble needs something to say");
-            return;
-        }
-
-        Context ctx = getContext();
         try {
-            createChannel(ctx);
-            pushShortcut(ctx);
-
-            Intent target = new Intent(ctx, BubbleActivity.class);
-            target.setAction(Intent.ACTION_VIEW);
-            target.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT);
-            PendingIntent bubbleIntent = PendingIntent.getActivity(
-                ctx, 0, target,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
-
-            Icon icon = Icon.createWithResource(ctx, R.mipmap.ic_launcher);
-            // The platform Person, not the androidx one: Notification.Builder
-            // and Notification.MessagingStyle take android.app.Person, and
-            // mixing the two compiles into a notification that never bubbles.
-            android.app.Person emergy = new android.app.Person.Builder()
-                .setName("Emergy")
-                .setKey(SHORTCUT_ID)
-                .setBot(true)
-                .setImportant(true)
-                .build();
-
-            Notification.BubbleMetadata bubble = new Notification.BubbleMetadata.Builder(bubbleIntent, icon)
-                // Tall enough to read a couple of exchanges without expanding.
-                .setDesiredHeight(640)
-                // Not auto-expanded: a bubble that takes over the screen
-                // uninvited is the behaviour people turn bubbles off over.
-                .setAutoExpandBubble(false)
-                .setSuppressNotification(false)
-                .build();
-
-            Notification.Builder builder = new Notification.Builder(ctx, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_emergy)
-                .setColor(0xFFBE6D3D)
-                .setContentTitle("Emergy")
-                .setContentText(message)
-                .setShortcutId(SHORTCUT_ID)
-                .setBubbleMetadata(bubble)
-                .addPerson(emergy)
-                .setStyle(new Notification.MessagingStyle(emergy).addMessage(
-                    message, System.currentTimeMillis(), emergy))
-                // Same reason as the shortcut category: without this the
-                // system does not treat it as a conversation, and only
-                // conversations bubble.
-                .setCategory(Notification.CATEGORY_MESSAGE)
-                .setAutoCancel(true)
-                .setContentIntent(bubbleIntent);
-
-            NotificationManagerCompat.from(ctx).notify(NOTIFICATION_ID, builder.build());
+            EmergyChat.openNow(getContext());
             call.resolve();
         } catch (SecurityException e) {
-            // POST_NOTIFICATIONS not granted on Android 13+.
-            call.reject("Notification permission is off");
+            call.reject("Notifications are off for this app");
         } catch (Exception e) {
             call.reject(e.getMessage() == null ? "Couldn't show the bubble" : e.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void chatStatus(PluginCall call) {
+        Context ctx = getContext();
+        boolean on = EmergyChat.enabled(ctx);
+        if (on) EmergyChat.prepare(ctx);
+        JSObject ret = new JSObject();
+        ret.put("enabled", on);
+        ret.put("scheduled", EmergyChatReceiver.nudgeCount(ctx));
+        ret.put("willBubble", EmergyChat.willBubble(ctx));
+        ret.put("samsung", "samsung".equalsIgnoreCase(Build.MANUFACTURER));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setChatEnabled(PluginCall call) {
+        EmergyChat.setEnabled(getContext(), Boolean.TRUE.equals(call.getBoolean("enabled", true)));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void scheduleChatNudges(PluginCall call) {
+        try {
+            int n = EmergyChatReceiver.scheduleNudges(getContext(), call.getArray("nudges"));
+            call.resolve(new JSObject().put("scheduled", n));
+        } catch (Exception e) {
+            EmergyChatReceiver.cancelNudges(getContext());
+            call.reject(e.getMessage() == null ? "Couldn't set the nudges" : e.getMessage());
         }
     }
 
@@ -976,6 +942,16 @@ public class EmergyBubblePlugin extends Plugin {
             getContext().getSharedPreferences(POP_PREFS, Context.MODE_PRIVATE);
         String message = prefs.getString(PENDING_SAY, null);
         if (message != null) prefs.edit().remove(PENDING_SAY).apply();
+        else {
+            // A nudge that arrived as chat and was opened in the app instead.
+            String pending = EmergyChat.takePending(getContext());
+            try {
+                if (!pending.isEmpty()) {
+                    org.json.JSONObject p = new org.json.JSONObject(pending);
+                    if (!p.optBoolean("saved")) message = p.optString("message", null);
+                }
+            } catch (Exception ignored) {}
+        }
         JSObject out = new JSObject();
         out.put("message", message);
         call.resolve(out);
@@ -1085,57 +1061,7 @@ public class EmergyBubblePlugin extends Plugin {
 
     @PluginMethod
     public void hide(PluginCall call) {
-        NotificationManagerCompat.from(getContext()).cancel(NOTIFICATION_ID);
+        EmergyChat.hide(getContext());
         call.resolve();
-    }
-
-    @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.R)
-    private void createChannel(Context ctx) {
-        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
-        if (nm == null) return;
-        // Tidy up the version that could never bubble.
-        try { nm.deleteNotificationChannel(OLD_CHANNEL_ID); } catch (Exception ignored) {}
-
-        NotificationChannel channel = new NotificationChannel(
-            CHANNEL_ID, "Emergy bubble", NotificationManager.IMPORTANCE_HIGH);
-        channel.setDescription("Emergy floating over other apps");
-        // The requirement that was missing. Without it Android posts the
-        // notification and simply declines to float it — no error, no warning,
-        // exactly the silent no-op this whole feature was meant to avoid.
-        channel.setAllowBubbles(true);
-        // Silent: a bubble is already visible, and a sound for every one of
-        // them is how this becomes the feature you switch off.
-        channel.setSound(null, null);
-        channel.setVibrationPattern(null);
-        nm.createNotificationChannel(channel);
-    }
-
-    /**
-     * The conversation shortcut. Android 11+ refuses to bubble a notification
-     * whose shortcut is not long-lived and dynamic, and refuses silently.
-     */
-    @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.R)
-    private void pushShortcut(Context ctx) {
-        ShortcutManager sm = ctx.getSystemService(ShortcutManager.class);
-        if (sm == null) return;
-
-        Intent open = new Intent(ctx, BubbleActivity.class);
-        open.setAction(Intent.ACTION_VIEW);
-
-        ShortcutInfo shortcut = new ShortcutInfo.Builder(ctx, SHORTCUT_ID)
-            .setLongLived(true)
-            .setShortLabel("Emergy")
-            .setLongLabel("Talk to Emergy")
-            .setIcon(Icon.createWithResource(ctx, R.mipmap.ic_launcher))
-            .setIntent(open)
-            .setPerson(new android.app.Person.Builder()
-                .setName("Emergy").setKey(SHORTCUT_ID).setBot(true).build())
-            // Android 11+ bubbles conversations, and this is how a shortcut
-            // declares itself to be one.
-            .setCategories(java.util.Collections.singleton(
-                "android.shortcut.conversation"))
-            .setLongLived(true)
-            .build();
-        sm.addDynamicShortcuts(Arrays.asList(shortcut));
     }
 }

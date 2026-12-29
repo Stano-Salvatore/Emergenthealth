@@ -26,6 +26,7 @@ import { StatusOverview } from "@/components/settings/StatusOverview"
 import { PermissionSetup } from "@/components/settings/PermissionSetup"
 import { TelegramCard } from "@/components/settings/TelegramCard"
 import { BubbleCard } from "@/components/settings/BubbleCard"
+import { ChatBubblesCard } from "@/components/settings/ChatBubblesCard"
 import { WakeWordCard } from "@/components/settings/WakeWordCard"
 import { MotionCard } from "@/components/settings/MotionCard"
 import { PhoneSensorsCard } from "@/components/settings/PhoneSensorsCard"
@@ -394,9 +395,9 @@ export default async function SettingsPage({
       </SettingsSection>
 
       {/* ══ Emergy & Phone ══ */}
-      <SettingsSection id="emergy-phone" title="Emergy & Phone" summary="App build, floating Emergy, check-ins, weather and widgets" icon="phone">
+      <SettingsSection id="emergy-phone" title="Emergy & Phone" summary="App build, chat bubbles, floating Emergy, check-ins, weather and widgets" icon="phone">
       <AppUpdateCard />
-      <div id="bubble" className="scroll-mt-4"><BubbleCard /></div>
+      <div id="bubble" className="scroll-mt-4 space-y-3"><ChatBubblesCard /><BubbleCard /></div>
       <WakeWordCard />
       <div id="voice" className="scroll-mt-4"><VoiceSettings /></div>
       <div id="background-location" className="scroll-mt-4"><BackgroundLocationCard /></div>

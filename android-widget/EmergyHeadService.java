@@ -58,6 +58,8 @@ public class EmergyHeadService extends Service {
     private WindowManager.LayoutParams headParams;
     private View speech;
     private View dropTarget;
+    private EmergyChatView chatPanel;
+    private View panelScrim;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable hideSpeech = new Runnable() {
         @Override public void run() { removeSpeech(); }
@@ -268,6 +270,11 @@ public class EmergyHeadService extends Service {
      */
     private void showSpeech(String message) {
         if (head == null) return;
+        if (chatPanel != null) {
+            EmergyChat.remember(this, message, null, false);
+            chatPanel.shown();
+            return;
+        }
         removeSpeech();
 
         TextView bubble = new TextView(new android.view.ContextThemeWrapper(
@@ -364,8 +371,18 @@ public class EmergyHeadService extends Service {
     private void openApp() {
         String message = spokenMessage;
         removeSpeech();
+        if (chatPanel != null) { closePanel(); return; }
+        boolean said = message != null && !message.trim().isEmpty();
 
-        if (message != null && !message.trim().isEmpty()) {
+        if (EmergyChat.enabled(this) && !EmergyChat.baseUrl(this).isEmpty()) {
+            if (said) EmergyChat.remember(this, message.trim(), null, false);
+            if (EmergyChat.willBubble(this)) {
+                try { EmergyChat.openNow(this); return; } catch (Exception ignored) {}
+            }
+            try { openPanel(); return; } catch (Exception ignored) { closePanel(); }
+        }
+
+        if (said) {
             getSharedPreferences("emergy_head_pops", Context.MODE_PRIVATE)
                 .edit().putString(EmergyBubblePlugin.PENDING_SAY, message.trim()).apply();
         }
@@ -373,19 +390,80 @@ public class EmergyHeadService extends Service {
         try {
             Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
             if (launch == null) return;
-            // SINGLE_TOP rather than a fresh task: the app is usually already
-            // running behind whatever is in front, and a second copy of it
-            // would lose the session's scroll, drafts and open conversation.
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(launch);
         } catch (Exception ignored) {
-            // Nothing to launch, or the system refused. The head stays put and
-            // the message stays pending, so the next open still collects it.
+            // Nothing to launch, or the system refused. The head stays put.
         }
     }
 
+    /**
+     * The compact chat in a window of its own, for when Android's bubbles are
+     * off. Drawn with the same permission the head already has.
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void openPanel() {
+        chatPanel = new EmergyChatView(
+            new android.view.ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_NoActionBar),
+            true, this::closePanel);
+        FrameLayout scrim = new FrameLayout(this) {
+            @Override
+            public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+                if (e.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK) {
+                    if (e.getAction() == android.view.KeyEvent.ACTION_UP) closePanel();
+                    return true;
+                }
+                return super.dispatchKeyEvent(e);
+            }
+        };
+        scrim.setBackgroundColor(0x66000000);
+        scrim.setOnClickListener(v -> closePanel());
+        scrim.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.ime());
+                v.setPadding(0, i.top, 0, i.bottom);
+                return android.view.WindowInsets.CONSUMED;
+            }
+            v.setPadding(0, insets.getSystemWindowInsetTop(), 0, insets.getSystemWindowInsetBottom());
+            return insets;
+        });
 
-    // -------------------------------------------------------- foreground notice
+        FrameLayout card = chatPanel.root;
+        card.setClickable(true);
+        card.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(20));
+            }
+        });
+        card.setClipToOutline(true);
+        card.setElevation(dp(10));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        lp.setMargins(dp(12), dp(24), dp(12), dp(16));
+        scrim.addView(card, lp);
+
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            overlayType(),
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT);
+        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+        if (Build.VERSION.SDK_INT >= 30) params.setFitInsetsTypes(0);
+        panelScrim = scrim;
+        windows.addView(scrim, params);
+        if (head != null) head.setVisibility(View.GONE);
+        chatPanel.shown();
+    }
+
+    private void closePanel() {
+        if (panelScrim != null) {
+            try { windows.removeView(panelScrim); } catch (Exception ignored) {}
+            panelScrim = null;
+        }
+        if (chatPanel != null) { chatPanel.destroy(); chatPanel = null; }
+        if (head != null) head.setVisibility(View.VISIBLE);
+    }
 
     private Notification notice(String text) {
         Intent stop = new Intent(this, EmergyHeadService.class).setAction(ACTION_STOP);
@@ -441,6 +519,7 @@ public class EmergyHeadService extends Service {
 
     @Override
     public void onDestroy() {
+        closePanel();
         removeSpeech();
         hideDropTarget();
         if (head != null) {

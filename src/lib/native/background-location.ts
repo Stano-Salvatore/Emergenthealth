@@ -414,8 +414,8 @@ async function attachWatcher(onDenied?: () => void): Promise<boolean> {
         // without it the plugin only guarantees updates in the foreground.
         // Android shows it as a persistent notification, which is also the
         // honest thing — the tracking is visible the whole time it runs.
-        backgroundTitle: "Emergy is following along",
-        backgroundMessage: "Logging the places you spend time at",
+        backgroundTitle: "Saving your places",
+        backgroundMessage: "In the background",
         requestPermissions: true,
         stale: false,
         distanceFilter: DISTANCE_FILTER_M,

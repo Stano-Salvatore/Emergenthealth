@@ -89,7 +89,11 @@ public class EmergyLocationService extends Service {
     private static final String UPLOAD_FAULT_KEY = "upload_fault";
     private static final String UPLOAD_FAULT_AT = "upload_fault_at";
 
-    private static final String CHANNEL_ID = "emergy_location";
+    // A new id: Android never lets an app lower a channel it already created.
+    private static final String CHANNEL_ID = "emergy_location_quiet";
+    private static final String OLD_CHANNEL_ID = "emergy_location";
+    private static final String QUIET_TEXT = "In the background";
+    private static final String RELINK_TEXT = "Open the app once to keep saving";
     private static final int NOTIFICATION_ID = 920004;
     private static final int RESTART_REQUEST = 920005;
 
@@ -294,7 +298,7 @@ public class EmergyLocationService extends Service {
         // throws here, before `running` is ever set, so the service vanished
         // without reaching a single line that could say so.
         try {
-            startForegroundNotice("Logging the places you spend time at");
+            startForegroundNotice();
         } catch (Exception e) {
             noteFault(this, "Android refused the foreground start: " + describe(e));
             stopSelf();
@@ -446,7 +450,6 @@ public class EmergyLocationService extends Service {
                 while (queue.length() > MAX_QUEUED) queue.remove(0);
             }
             saveQueue(queue);
-            updateNotice(queue.length() + " waiting for the next upload");
         } catch (Exception ignored) {
             // One bad fix must not stop the next.
         }
@@ -511,7 +514,7 @@ public class EmergyLocationService extends Service {
         if (c == null) {
             // The app writes these on every launch (widget activation); until
             // then points are kept and the notification says why.
-            updateNotice(batch.length() + " waiting — open the app once to link this phone");
+            updateNotice(RELINK_TEXT);
             return;
         }
         uploading = true;
@@ -550,14 +553,14 @@ public class EmergyLocationService extends Service {
                             getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                                 .putLong(LAST_UPLOAD_AT, System.currentTimeMillis()).apply();
                             clearUploadFault(getApplicationContext());
-                            updateNotice("Logging the places you spend time at · last upload " + clock());
+                            updateNotice(QUIET_TEXT);
                         } else if (result == 401 || result == 403) {
                             // A key the server no longer knows refuses every batch the
                             // same way; holding them would repost forever.
                             dropSent(count);
                             noteUploadFault(getApplicationContext(),
                                 "the server no longer accepts this phone's key — open the app once to relink it");
-                            updateNotice("Not linked — open the app once to relink this phone");
+                            updateNotice(RELINK_TEXT);
                         } else {
                             // Offline or a server hiccup: keep the batch, try after the next fix.
                             //
@@ -568,7 +571,7 @@ public class EmergyLocationService extends Service {
                             noteUploadFault(getApplicationContext(), result == 0
                                 ? "the phone could not reach the server — no network, or something between"
                                 : "the server answered " + result);
-                            updateNotice(queue().length() + " waiting to upload");
+                            updateNotice(QUIET_TEXT);
                         }
                     }
                 });
@@ -576,47 +579,57 @@ public class EmergyLocationService extends Service {
         }).start();
     }
 
-    private static String clock() {
-        return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date());
-    }
+    private String shownText = QUIET_TEXT;
 
-    // ------------------------------------------------------- notification
-
+    /** As quiet as Android allows a foreground service to be. */
     private Notification notice(String text) {
         Intent stop = new Intent(this, EmergyLocationService.class).setAction(ACTION_STOP);
         PendingIntent stopIntent = PendingIntent.getService(
             this, 0, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, CHANNEL_ID)
+        return new androidx.core.app.NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_emergy)
             .setColor(0xFFBE6D3D)
-            .setLargeIcon(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_emergy_large))
-            .setContentTitle("Emergy is following along")
+            .setContentTitle("Saving your places")
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(new Notification.Action.Builder(null, "Stop", stopIntent).build())
+            .setSilent(true)
+            .setShowWhen(false)
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_MIN)
+            .setCategory(androidx.core.app.NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_SECRET)
+            .addAction(0, "Stop", stopIntent)
             .build();
     }
 
+    /** Only a change worth reading is posted; queue counts live in Settings. */
     private void updateNotice(String text) {
-        if (!running) return;
+        if (!running || text.equals(shownText)) return;
+        shownText = text;
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm != null) nm.notify(NOTIFICATION_ID, notice(text));
     }
 
-    private void startForegroundNotice(String text) {
+    private void startForegroundNotice() {
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm != null) {
             NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ID, "Emergy following along", NotificationManager.IMPORTANCE_LOW);
-            channel.setDescription("Shown while your location is being logged for place check-ins");
+                CHANNEL_ID, "Background location", NotificationManager.IMPORTANCE_MIN);
+            channel.setDescription("A quiet notice Android requires while your places are saved in the background");
             channel.setShowBadge(false);
             channel.setSound(null, null);
+            channel.enableVibration(false);
+            channel.enableLights(false);
+            channel.setLockscreenVisibility(Notification.VISIBILITY_SECRET);
             nm.createNotificationChannel(channel);
         }
         int type = Build.VERSION.SDK_INT >= 29
             ? android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
             : 0;
-        androidx.core.app.ServiceCompat.startForeground(this, NOTIFICATION_ID, notice(text), type);
+        androidx.core.app.ServiceCompat.startForeground(this, NOTIFICATION_ID, notice(QUIET_TEXT), type);
+        // After the move, and never allowed to cost the foreground start.
+        if (nm != null) {
+            try { nm.deleteNotificationChannel(OLD_CHANNEL_ID); } catch (Exception ignored) {}
+        }
     }
 }

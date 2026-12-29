@@ -37,6 +37,7 @@ What runs natively, and why each one exists:
 | File | What it does |
 |---|---|
 | `EmergyHeadService` | The floating chat head that survives closing the app |
+| `EmergyChat` | Emergy's pushes and daily nudges as one Android conversation that can bubble. `BubbleActivity` hosts `/emergy-bubble`; `EmergyReplyJob` sends inline replies. |
 | `EmergyLocationService` | Background GPS: foreground service, on-disk queue, posts with the widget key. Needs no WebView and no session. |
 | `EmergyWakeService` | Always-listening mic for the wake word |
 | `SherpaWakeDetector` | sherpa-onnx keyword spotting behind the service's `WakeDetector` seam |

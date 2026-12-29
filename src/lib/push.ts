@@ -16,6 +16,7 @@
 import webpush from "web-push"
 import { prisma } from "@/lib/prisma"
 import { sendFcm } from "@/lib/fcm"
+import { chatPush } from "@/lib/emergy-chat-push"
 import { localCoversNow, parseCoverage, type LocalCoverage } from "@/lib/local-notifications"
 
 export interface PushSub {
@@ -138,7 +139,7 @@ export async function sendToUser(delivery: Delivery | undefined, payload: PushPa
     ),
     // Never throws, so a misconfigured or absent FCM setup cannot take web
     // push down with it. Absent config simply delivers nothing.
-    sendFcm(fcm, { title: payload.title, body: payload.body, url: payload.url, tag: payload.tag }),
+    sendFcm(fcm, { title: payload.title, body: payload.body, url: payload.url, tag: payload.tag, ...chatPush(payload) }),
   ])
 
   // A token the phone has thrown away, cleared the same way a 410 clears a
