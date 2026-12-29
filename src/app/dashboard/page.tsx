@@ -50,6 +50,7 @@ import { getGoals } from "@/lib/goals"
 import { sleepDebt } from "@/lib/sleep-rhythm"
 import { MobileToday } from "@/components/dashboard/MobileToday"
 import { CraftedToday } from "@/components/crafted/CraftedToday"
+import { CraftedGettingStarted } from "@/components/crafted/CraftedGettingStarted"
 import { classifyOuraTag } from "@/lib/oura-tag-classify"
 import { latestWeighIn } from "@/lib/weight-series"
 
@@ -214,6 +215,7 @@ export default async function DashboardPage() {
     vacationWindow,
     accountRow,
     ouraToken,
+    skippedRow,
   ] = await Promise.all([
     getGoals(userId),
     prisma.$queryRaw<{id: string; waterGoalMl: number | null}[]>`
@@ -279,6 +281,10 @@ export default async function DashboardPage() {
     getVacationWindow(userId),
     prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } }).catch(() => null),
     prisma.ouraToken.findUnique({ where: { userId }, select: { id: true } }).catch(() => null),
+    prisma.userPreference.findUnique({
+      where: { userId_key: { userId, key: "onboarding_skipped" } },
+      select: { value: true },
+    }).catch(() => null),
   ])
   // Getting started is a new account's card, timed from the account itself.
   const accountAgeDays = accountRow ? Math.floor((Date.now() - accountRow.createdAt.getTime()) / 86_400_000) : null
@@ -918,6 +924,15 @@ export default async function DashboardPage() {
           <Suspense fallback={<p className="text-sm text-muted-foreground">Checking last night against your baselines…</p>}>
             <VitalsCard userId={userId} />
           </Suspense>
+        }
+        gettingStarted={
+          <CraftedGettingStarted
+            hasCheckin={hasCheckedInToday}
+            hasHabits={habits.length > 0}
+            hasSource={!!ouraToken || !!latestHealth}
+            skippedOnboarding={skippedRow?.value === "true"}
+            accountAgeDays={accountAgeDays}
+          />
         }
       />
       <div className="original-only">

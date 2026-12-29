@@ -2,6 +2,15 @@ import { NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { onboardingConnections } from "@/lib/onboarding"
+import { CONSENT_PREF, NOTIF_CHOICE_PREF, isNotifChoice } from "@/lib/onboarding-prefs"
+
+async function upsertPref(userId: string, key: string, value: string) {
+  await prisma.$executeRaw`
+    INSERT INTO "UserPreference" ("userId", "key", "value")
+    VALUES (${userId}, ${key}, ${value})
+    ON CONFLICT ("userId", "key") DO UPDATE SET "value" = ${value}
+  `
+}
 
 export async function GET() {
   const session = await auth()
@@ -29,9 +38,25 @@ export async function POST(req: Request) {
   // Skipping the wizard completes it too — otherwise the dashboard would send
   // them straight back. `skipped` is kept so a skip can be told from a finish.
   const body = await req.json().catch(() => null)
-  if (!body?.completed) return NextResponse.json({ error: "Invalid body" }, { status: 400 })
+  if (!body || typeof body !== "object") return NextResponse.json({ error: "Invalid body" }, { status: 400 })
+
+  const consentOnly = body.consent === true && !body.completed
+  const notifOnly = isNotifChoice(body.notifications) && !body.completed && body.consent !== true
+  if (!body.completed && !consentOnly && !notifOnly && body.consent !== true) {
+    return NextResponse.json({ error: "Invalid body" }, { status: 400 })
+  }
 
   try {
+    if (body.consent === true) {
+      await upsertPref(userId, CONSENT_PREF, new Date().toISOString())
+    }
+
+    if (isNotifChoice(body.notifications)) {
+      await upsertPref(userId, NOTIF_CHOICE_PREF, body.notifications)
+    }
+
+    if (!body.completed) return NextResponse.json({ ok: true })
+
     await prisma.$executeRaw`
       INSERT INTO "UserPreference" ("userId", "key", "value")
       VALUES (${userId}, 'onboarding_completed', 'true')

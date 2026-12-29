@@ -8,14 +8,7 @@
 
 export default function OnboardingLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh bg-background relative overflow-x-clip">
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 80% 60% at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent) 0%, transparent 70%)",
-        }}
-      />
+    <div className="relative min-h-dvh overflow-x-clip bg-background">
       <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-lg flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))] sm:justify-center sm:px-4 sm:py-12">
         {children}
       </div>

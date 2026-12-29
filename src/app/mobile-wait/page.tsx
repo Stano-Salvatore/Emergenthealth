@@ -1,4 +1,5 @@
 import { isAuthKey } from "@/lib/session-code"
+import { EmergySVG } from "@/components/emergy/EmergySVG"
 
 export default async function MobileWait({
   searchParams,
@@ -11,25 +12,18 @@ export default async function MobileWait({
   const authKey = isAuthKey(sp.auth_key) ? sp.auth_key : ""
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: "20px",
-        background: "#0f0e1a",
-        fontFamily: "sans-serif",
-      }}
-    >
-      <div style={{ color: "#6c63ff", fontSize: "40px" }}>↓</div>
-      <p style={{ color: "#fff", fontSize: "18px", fontWeight: 700, margin: 0 }}>
-        Signing in&hellip;
-      </p>
-      <p style={{ color: "#888", fontSize: "14px", margin: 0, textAlign: "center", maxWidth: "260px" }}>
-        Complete sign-in in the browser window — the app will open automatically.
-      </p>
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background px-6">
+      <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-8 text-center">
+        <div className="flex justify-center">
+          <EmergySVG state="happy" size={56} />
+        </div>
+        <p className="text-lg font-semibold tracking-tight text-foreground">
+          Signing in&hellip;
+        </p>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Complete sign-in in the browser window — the app will open automatically.
+        </p>
+      </div>
       <script
         dangerouslySetInnerHTML={{
           __html: `(function(){

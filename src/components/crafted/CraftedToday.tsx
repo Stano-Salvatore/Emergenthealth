@@ -16,6 +16,7 @@ export function CraftedToday({
   sourceLabel,
   sleepDebtH,
   vitals,
+  gettingStarted,
 }: {
   greeting: string
   dateLabel: string
@@ -24,6 +25,7 @@ export function CraftedToday({
   sourceLabel: string
   sleepDebtH?: number | null
   vitals: React.ReactNode
+  gettingStarted?: React.ReactNode
 }) {
   const rings = craftedRings(source, goals)
   const empty = rings.every(r => r.score == null && r.primary === "—")
@@ -59,6 +61,8 @@ export function CraftedToday({
           <Settings className="h-4 w-4 text-muted-foreground" />
         </Link>
       </div>
+
+      {gettingStarted}
 
       {empty ? (
         <div className="border-l-2 border-primary pl-3.5">

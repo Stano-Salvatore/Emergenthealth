@@ -32,7 +32,7 @@ describe("the steps", () => {
     const s = onboardingSteps({ sex: null })
     expect(s[0]).toBe("welcome")
     expect(s.at(-1)).toBe("done")
-    expect(s).toEqual(expect.arrayContaining(["about", "connect", "notify"]))
+    expect(s).toEqual(expect.arrayContaining(["consent", "about", "connect", "notify"]))
   })
 })
 
@@ -65,9 +65,11 @@ describe("the wizard only promises what the app does", () => {
 })
 
 describe("how patterns work comes before anything is asked", () => {
-  it("is the step right after the welcome", () => {
-    expect(onboardingSteps({ sex: null })[1]).toBe("patterns")
-    expect(onboardingSteps({ sex: "male" })[1]).toBe("patterns")
+  it("follows consent, and still comes before the profile questions", () => {
+    expect(onboardingSteps({ sex: null })[1]).toBe("consent")
+    expect(onboardingSteps({ sex: null })[2]).toBe("patterns")
+    expect(onboardingSteps({ sex: "male" })[2]).toBe("patterns")
+    expect(onboardingSteps({ sex: null }).indexOf("patterns")).toBeLessThan(onboardingSteps({ sex: null }).indexOf("about"))
   })
 
   it("the example says it is one, and is drawn with the real card's parts", () => {
@@ -108,6 +110,38 @@ describe("the wizard's buttons own the bottom of the screen", () => {
   })
 })
 
+describe("Play Store first-run consent and Health Connect", () => {
+  const wizard = strip("src/app/onboarding/OnboardingWizard.tsx")
+
+  it("asks for consent before profile, body or cycle data", () => {
+    expect(onboardingSteps({ sex: null }).indexOf("consent")).toBeLessThan(onboardingSteps({ sex: null }).indexOf("about"))
+    expect(wizard).toMatch(/health and wellness/)
+    expect(wizard).toMatch(/href="\/privacy"/)
+    expect(wizard).toMatch(/href="\/terms"/)
+    expect(strip("src/app/api/onboarding/route.ts")).toMatch(/CONSENT_PREF/)
+    expect(strip("src/lib/onboarding-prefs.ts")).toMatch(/health_wellness_consent_at/)
+  })
+
+  it("lists all eight Health Connect types before the permission prompt", () => {
+    expect(wizard).toMatch(/HEALTH_CONNECT_DISCLOSURE/)
+    expect(wizard).toMatch(/stored securely on the Emergenthealth server/)
+    expect(wizard).toMatch(/permissionsByType/)
+    expect(wizard).toMatch(/syncToServer/)
+  })
+
+  it("uses the native notification prompt on Android, and remembers Not now", () => {
+    expect(wizard).toMatch(/ensureNotificationPermission/)
+    expect(wizard).toMatch(/declined/)
+    expect(strip("src/lib/native/notifications.ts")).toMatch(/getNotificationPermission/)
+    expect(strip("src/lib/native/notifications.ts")).not.toMatch(/const granted = await ensureNotificationPermission\(\)/)
+  })
+
+  it("stays on the wizard when saving completion fails", () => {
+    expect(wizard).toMatch(/Couldn't save that setup is finished/)
+    expect(wizard).toMatch(/if \(!res\?\.ok\)/)
+  })
+})
+
 describe("Getting started follows the account, not the browser", () => {
   it("is timed from when the account was made", () => {
     // A first-seen stamp in localStorage hid the card on the very first visit
@@ -115,5 +149,15 @@ describe("Getting started follows the account, not the browser", () => {
     // every new device.
     expect(strip("src/components/dashboard/QuickStart.tsx")).not.toMatch(/eh_first_seen/)
     expect(strip("src/app/dashboard/page.tsx")).toMatch(/accountAgeDays=/)
+  })
+
+  it("shows a Crafted card on Today with the first-day links", () => {
+    const card = strip("src/components/crafted/CraftedGettingStarted.tsx")
+    expect(card).toMatch(/First check-in/)
+    expect(card).toMatch(/Connect a data source/)
+    expect(card).toMatch(/Add a habit/)
+    expect(card).toMatch(/Reopen setup/)
+    expect(strip("src/components/crafted/CraftedToday.tsx")).toMatch(/gettingStarted/)
+    expect(strip("src/app/dashboard/page.tsx")).toMatch(/CraftedGettingStarted/)
   })
 })

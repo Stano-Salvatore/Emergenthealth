@@ -7,6 +7,7 @@
 // caveats are ones a real card prints (the weekend badge, the bedtime note,
 // the experiment link).
 
+import { Moon } from "lucide-react"
 import { DeltaPill, GroupChips, TierBadge, type Tier } from "@/components/insights/InsightParts"
 import { EXAMPLE_PATTERN as ex } from "@/lib/onboarding-example"
 
@@ -20,7 +21,7 @@ function ExampleCard() {
   return (
     <div className="rounded-xl border border-border bg-card p-4 space-y-3">
       <div className="flex items-start gap-2 flex-wrap">
-        <span className="text-lg leading-none shrink-0" aria-hidden>{ex.emoji}</span>
+        <Moon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         <span className="font-semibold text-sm flex-1 min-w-0 leading-snug pt-0.5">{ex.title}</span>
         <div className="flex items-center gap-1.5 shrink-0">
           <DeltaPill delta={ex.delta} />

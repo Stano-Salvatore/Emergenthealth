@@ -55,17 +55,12 @@ export function PasskeySignIn() {
       <button
         onClick={signInWithPasskey}
         disabled={loading}
-        className="w-full flex items-center justify-center gap-2.5 h-11 rounded-xl bg-primary/15 border border-primary/30 text-primary text-sm font-semibold hover:bg-primary/25 transition-colors disabled:opacity-50"
+        className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
       >
         <Fingerprint className="h-4 w-4" />
         {loading ? "Authenticating…" : "Sign in with passkey"}
       </button>
-      {error && <p className="text-xs text-red-400 text-center mt-1.5">{error}</p>}
-      <div className="flex items-center gap-3 my-3">
-        <div className="flex-1 h-px bg-border/50" />
-        <span className="text-xs text-muted-foreground/50">or</span>
-        <div className="flex-1 h-px bg-border/50" />
-      </div>
+      {error && <p className="mt-1.5 text-center text-xs text-status-off" role="alert">{error}</p>}
     </div>
   )
 }

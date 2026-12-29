@@ -11,7 +11,11 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Activity, Bell, BellOff, Check, ChevronLeft, Loader2 } from "lucide-react"
+import {
+  Bell, BellOff, Bike, Calendar, Check, ChevronLeft, CircleDot,
+  HeartPulse, Loader2, MessageCircle, Moon, NotebookPen, Pill, Search,
+  Smartphone, Sunrise, Watch,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { iosNeedsHomeScreen, isAppleMobile, subscribeWebPush } from "@/lib/web-push"
@@ -25,6 +29,9 @@ import { CONFIDENT_N, EARLIEST_CONFIDENT_DAY, EARLIEST_TEST_DAY, MIN_GROUP_DAYS 
 import { PatternsStep } from "@/components/onboarding/PatternsStep"
 import { AppleHealthQuickSetupStandalone } from "@/components/settings/AppleHealthQuickSetup"
 import { TimezoneSync } from "@/components/TimezoneSync"
+import { EmergySVG } from "@/components/emergy/EmergySVG"
+import { HEALTH_CONNECT_DISCLOSURE } from "@/lib/health-connect-labels"
+import { NOTIF_CHOICE_LS, type NotifChoice } from "@/lib/onboarding-prefs"
 
 type Sex = "male" | "female" | null
 
@@ -44,6 +51,7 @@ export interface WizardProps {
   connectError: "oura" | "strava" | "strava_closed" | null
   /** The shared Apple Health shortcut (lib/apple-shortcut): with it, an iPhone connects right here. */
   shortcutUrl?: string | null
+  consented?: boolean
 }
 
 // ── Pieces ───────────────────────────────────────────────────────────────────
@@ -85,7 +93,7 @@ function Header({ index, total, onBack }: { index: number; total: number; onBack
 // the card.
 function Footer({ children }: { children: React.ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-5 mt-auto bg-gradient-to-t from-background from-75% to-transparent px-5 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:bg-none sm:px-0 sm:pt-8 sm:pb-0">
+    <div className="sticky bottom-0 z-10 -mx-5 mt-auto bg-background px-5 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:px-0 sm:pt-8 sm:pb-0">
       <div className="flex flex-col gap-2">{children}</div>
     </div>
   )
@@ -100,9 +108,9 @@ function Callout({ tone = "plain", children }: { tone?: "plain" | "warn" | "ok";
     <div
       className={cn(
         "flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm",
-        tone === "warn" ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
-          : tone === "ok" ? "border-green-500/30 bg-green-500/10 text-green-200"
-          : "border-border bg-card/60 text-muted-foreground",
+        tone === "warn" ? "border-status-watch/30 bg-status-watch/10 text-foreground"
+          : tone === "ok" ? "border-status-on/30 bg-status-on/10 text-foreground"
+          : "border-border bg-card text-muted-foreground",
       )}
     >
       {children}
@@ -163,21 +171,23 @@ function PrivacyNote() {
   )
 }
 
-function ConnectRow({ emoji, name, hint, connected, href, onClick, busy, later }: {
-  emoji: string; name: string; hint: string; connected: boolean
+function ConnectRow({ icon: Icon, name, hint, connected, href, onClick, busy, later }: {
+  icon: typeof HeartPulse; name: string; hint: string; connected: boolean
   href?: string; onClick?: () => void; busy?: boolean
   /** Set up elsewhere, after the wizard: said, rather than offered as a button that leaves it. */
   later?: string
 }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3">
-      <span className="shrink-0 text-xl" aria-hidden>{emoji}</span>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary/70 text-muted-foreground">
+        <Icon className="h-4 w-4" aria-hidden />
+      </span>
       <div className="min-w-0 flex-1">
         <div className="text-sm font-medium text-foreground">{name}</div>
         <div className="text-xs leading-snug text-muted-foreground">{hint}</div>
       </div>
       {connected ? (
-        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-green-400"><Check className="h-3.5 w-3.5" />Connected</span>
+        <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-status-on"><Check className="h-3.5 w-3.5" />Connected</span>
       ) : later ? (
         <span className="shrink-0 text-right text-[11px] leading-tight text-muted-foreground">{later}</span>
       ) : href ? (
@@ -191,9 +201,13 @@ function ConnectRow({ emoji, name, hint, connected, href, onClick, busy, later }
   )
 }
 
+function persistNotifChoice(choice: NotifChoice) {
+  try { localStorage.setItem(NOTIF_CHOICE_LS, choice) } catch { /* private mode */ }
+}
+
 // ── The wizard ───────────────────────────────────────────────────────────────
 
-export function OnboardingWizard({ firstName, initial, connections, startAt, connectError, shortcutUrl = null }: WizardProps) {
+export function OnboardingWizard({ firstName, initial, connections, startAt, connectError, shortcutUrl = null, consented = false }: WizardProps) {
   const router = useRouter()
   const needsHomeScreen = useClientValue(() => iosNeedsHomeScreen(), false)
   const native = useClientValue(() => isNativeShell(), false)
@@ -213,10 +227,13 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
   const [tracksCycle, setTracksCycle] = useState<boolean | null>(initial.tracksCycle)
   const [lastStart, setLastStart] = useState(initial.lastStart ?? "")
   const [contraception, setContraception] = useState<Contraception>(initial.contraception)
-  const [hc, setHc] = useState<"idle" | "busy" | "done" | "failed">("idle")
+  const [hc, setHc] = useState<"idle" | "disclose" | "busy" | "done" | "partial" | "failed">("idle")
+  const [hcMissing, setHcMissing] = useState<string[]>([])
   const [notif, setNotif] = useState<"idle" | "enabling" | "granted" | "denied">("idle")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [agreed, setAgreed] = useState(consented)
+  const [skipAfterConsent, setSkipAfterConsent] = useState(false)
 
   const steps = onboardingSteps({ sex: sex ?? null })
   const index = Math.max(0, steps.indexOf(step))
@@ -235,6 +252,21 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
   }, [step])
 
   const num = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v))
+
+  async function saveConsent() {
+    if (!agreed) { setError("Please agree before continuing."); return }
+    setSaving(true)
+    setError(null)
+    const res = await fetch("/api/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ consent: true }),
+    }).catch(() => null)
+    setSaving(false)
+    if (!res?.ok) { setError("Not saved — try again."); return }
+    if (skipAfterConsent) { await complete(true); return }
+    next()
+  }
 
   async function saveAbout(e: React.FormEvent) {
     e.preventDefault()
@@ -273,47 +305,85 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
 
   async function connectHealthConnect() {
     setHc("busy")
-    const { requestPermissions, syncToServer } = await import("@/lib/health-connect-service")
-    const granted = await requestPermissions().catch(() => false)
-    if (!granted) { setHc("failed"); return }
-    setHc("done")
-    // The first month comes over in the background; the dashboard picks it up.
+    const { requestPermissions, permissionsByType, syncToServer } = await import("@/lib/health-connect-service")
+    await requestPermissions().catch(() => false)
+    const byType = await permissionsByType().catch(() => null)
+    const grantedCount = byType?.granted.length ?? 0
+    if (grantedCount === 0) { setHc("failed"); return }
+    setHcMissing(byType?.missing ?? [])
+    setHc(byType && byType.missing.length > 0 ? "partial" : "done")
+    // Partial grants still start the first sync — Settings already does this.
     syncToServer().catch(() => {})
+  }
+
+  async function saveNotifChoice(choice: NotifChoice) {
+    persistNotifChoice(choice)
+    await fetch("/api/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notifications: choice }),
+    }).catch(() => null)
   }
 
   async function enableNotifications() {
     setNotif("enabling")
+    if (native) {
+      const { ensureNotificationPermission } = await import("@/lib/native/notifications")
+      const granted = await ensureNotificationPermission().catch(() => false)
+      setNotif(granted ? "granted" : "denied")
+      await saveNotifChoice(granted ? "granted" : "declined")
+      return
+    }
     // The phone is registered here, not just asked — a permission with no
     // subscription behind it receives nothing.
     const result = await subscribeWebPush()
     if (result === "unsupported") {
-      // The Android shell schedules on the device; only the permission is ours to ask.
       const perm = typeof Notification === "undefined" ? "denied" : await Notification.requestPermission().catch(() => "denied" as const)
-      setNotif(perm === "granted" ? "granted" : "denied")
+      const granted = perm === "granted"
+      setNotif(granted ? "granted" : "denied")
+      await saveNotifChoice(granted ? "granted" : "declined")
     } else {
-      setNotif(result === "subscribed" ? "granted" : "denied")
+      const granted = result === "subscribed"
+      setNotif(granted ? "granted" : "denied")
+      await saveNotifChoice(granted ? "granted" : "declined")
     }
+  }
+
+  async function declineNotifications() {
+    await saveNotifChoice("declined")
+    next()
   }
 
   async function complete(skipped: boolean, to = skipped ? "/dashboard" : "/dashboard/checkin") {
     if (saving) return
     setSaving(true)
+    setError(null)
     let ref: string | null = null
     try { ref = localStorage.getItem("eh_referral_code") } catch {}
+    if (skipped) persistNotifChoice("skipped")
     const res = await fetch("/api/onboarding", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ completed: true, ...(skipped ? { skipped: true } : {}), ref: ref ?? undefined }),
+      body: JSON.stringify({
+        completed: true,
+        ...(skipped ? { skipped: true, notifications: "skipped" } : {}),
+        ref: ref ?? undefined,
+      }),
     }).catch(() => null)
-    if (res?.ok && ref) { try { localStorage.removeItem("eh_referral_code") } catch {} }
+    if (!res?.ok) {
+      setSaving(false)
+      setError("Couldn't save that setup is finished. Try again.")
+      return
+    }
+    if (ref) { try { localStorage.removeItem("eh_referral_code") } catch {} }
     router.push(to)
   }
 
-  const titleClass = "text-2xl font-bold tracking-tight text-foreground outline-none"
+  const titleClass = "text-2xl font-semibold tracking-tight text-foreground outline-none"
   const busyIcon = saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />
 
   return (
-    <div className="flex flex-1 flex-col sm:min-h-[38rem] sm:flex-none sm:rounded-2xl sm:border sm:border-border sm:bg-card sm:p-8 sm:shadow-2xl">
+    <div className="flex flex-1 flex-col sm:min-h-[38rem] sm:flex-none sm:rounded-2xl sm:border sm:border-border sm:bg-card sm:p-8">
       <TimezoneSync />
       <Header index={index} total={steps.length} onBack={back} />
 
@@ -321,8 +391,8 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
         {step === "welcome" && (
           <>
             <section>
-              <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary/70 shadow-lg shadow-primary/30">
-                <Activity className="h-6 w-6 text-white" aria-hidden />
+              <div className="mb-6">
+                <EmergySVG state="happy" size={64} />
               </div>
               <h1 ref={heading} tabIndex={-1} className={titleClass}>
                 {firstName ? `Welcome, ${firstName}` : "Welcome to Emergenthealth"}
@@ -333,12 +403,14 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
               </Lead>
               <ul className="mt-6 space-y-4">
                 {[
-                  { emoji: "📝", title: "Quick to keep up", text: "A morning check-in, a tap for a habit, or just tell Emergy." },
-                  { emoji: "🔍", title: "See what goes together", text: "Patterns found in your own days, each checked against chance." },
-                  { emoji: "💬", title: "Ask about it", text: "Emergy reads your data and can talk any of it through." },
+                  { icon: NotebookPen, title: "Quick to keep up", text: "A morning check-in, a tap for a habit, or just tell Emergy." },
+                  { icon: Search, title: "See what goes together", text: "Patterns found in your own days, each checked against chance." },
+                  { icon: MessageCircle, title: "Ask about it", text: "Emergy reads your data and can talk any of it through." },
                 ].map(f => (
                   <li key={f.title} className="flex items-start gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary/70 text-lg" aria-hidden>{f.emoji}</span>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-secondary/70 text-muted-foreground">
+                      <f.icon className="h-4 w-4" aria-hidden />
+                    </span>
                     <div>
                       <p className="text-sm font-medium text-foreground">{f.title}</p>
                       <p className="text-sm text-muted-foreground">{f.text}</p>
@@ -349,7 +421,7 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
               {needsHomeScreen && (
                 <div className="mt-6">
                   <Callout>
-                    <span aria-hidden>📲</span>
+                    <Smartphone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                     <span>On iPhone, add the app to your Home Screen first — in Safari tap Share, then Add to Home Screen, and open it from there. Notifications only work that way.</span>
                   </Callout>
                 </div>
@@ -357,8 +429,44 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
             </section>
             <Footer>
               <Button size="lg" className="w-full" onClick={next}>Get started</Button>
-              <Button size="lg" variant="ghost" className="w-full text-muted-foreground" onClick={() => complete(true)} disabled={saving}>
+              <Button size="lg" variant="ghost" className="w-full text-muted-foreground" onClick={() => { setSkipAfterConsent(true); go("consent") }} disabled={saving}>
                 Skip setup
+              </Button>
+            </Footer>
+          </>
+        )}
+
+        {step === "consent" && (
+          <>
+            <section>
+              <h1 ref={heading} tabIndex={-1} className={titleClass}>Your health data, your say</h1>
+              <Lead>
+                Emergenthealth stores the health and wellness details you log or connect — check-ins, body measures,
+                cycle, sleep, activity — and Emergy uses that data to explain patterns and answer questions.
+                Nothing is sold, and nothing is used to train AI models.
+              </Lead>
+              <div className="mt-6 rounded-xl border border-border bg-card p-4">
+                <label className="flex items-start gap-3 text-sm leading-relaxed">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={e => { setAgreed(e.target.checked); setError(null) }}
+                    className="mt-1 h-4 w-4 shrink-0 rounded border-border"
+                  />
+                  <span>
+                    I agree that Emergenthealth may collect and process my sensitive health and wellness data,
+                    and that Emergy may use it to help me. I have read the{" "}
+                    <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</a>
+                    {" "}and{" "}
+                    <a href="/terms" className="underline underline-offset-2 hover:text-foreground">Terms</a>.
+                  </span>
+                </label>
+              </div>
+              {error && <p className="mt-4 text-sm text-status-off" role="alert">{error}</p>}
+            </section>
+            <Footer>
+              <Button size="lg" className="w-full" onClick={saveConsent} disabled={saving || !agreed}>
+                {busyIcon}{skipAfterConsent ? "Agree and skip setup" : "Agree and continue"}
               </Button>
             </Footer>
           </>
@@ -405,7 +513,7 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
                 </div>
                 <PrivacyNote />
               </div>
-              {error && <p className="mt-4 text-sm text-red-400" role="alert">{error}</p>}
+              {error && <p className="mt-4 text-sm text-status-off" role="alert">{error}</p>}
             </section>
             <Footer>
               <Button type="submit" size="lg" className="w-full" disabled={saving}>{busyIcon}Continue</Button>
@@ -448,7 +556,7 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
                 )}
                 <PrivacyNote />
               </div>
-              {error && <p className="mt-4 text-sm text-red-400" role="alert">{error}</p>}
+              {error && <p className="mt-4 text-sm text-status-off" role="alert">{error}</p>}
             </section>
             <Footer>
               <Button size="lg" className="w-full" onClick={saveCycle} disabled={saving}>{busyIcon}Continue</Button>
@@ -473,17 +581,40 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
                   </Callout>
                 </div>
               )}
+              {native && hc === "disclose" && (
+                <div className="mt-4 space-y-3 rounded-xl border border-border bg-card p-4">
+                  <p className="text-sm font-medium text-foreground">Health Connect will ask to read, read-only:</p>
+                  <ul className="grid grid-cols-2 gap-1.5 text-sm text-muted-foreground">
+                    {HEALTH_CONNECT_DISCLOSURE.map(label => (
+                      <li key={label} className="flex items-center gap-1.5">
+                        <CircleDot className="h-3 w-3 shrink-0 text-primary" aria-hidden />
+                        {label}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Synced data is stored securely on the Emergenthealth server.{" "}
+                    <a href="/privacy" className="underline underline-offset-2 hover:text-foreground">Privacy Policy</a>
+                  </p>
+                  <div className="flex flex-col gap-2">
+                    <Button size="sm" className="w-full" onClick={connectHealthConnect}>Continue to Health Connect</Button>
+                    <Button size="sm" variant="ghost" className="w-full" onClick={() => setHc("idle")}>Not now</Button>
+                  </div>
+                </div>
+              )}
               <div className="mt-6 flex flex-col gap-2">
-                <ConnectRow emoji="💍" name="Oura Ring" hint="Sleep, HRV and readiness — what many patterns are measured against"
+                <ConnectRow icon={HeartPulse} name="Oura Ring" hint="Sleep, HRV and readiness — what many patterns are measured against"
                   connected={connections.oura} href="/api/oura/auth?return=onboarding" />
-                {native && (
-                  <ConnectRow emoji="📱" name="Health Connect" hint="Steps, heart rate, sleep and workouts from this phone"
-                    connected={hc === "done"} onClick={connectHealthConnect} busy={hc === "busy"} />
+                {native && hc !== "disclose" && (
+                  <ConnectRow icon={Smartphone} name="Health Connect" hint="Steps, sleep, heart, blood oxygen, weight and calories from this phone"
+                    connected={hc === "done" || hc === "partial"} onClick={() => setHc("disclose")} busy={hc === "busy"} />
                 )}
                 {apple && shortcutUrl && !connections.appleHealth ? (
                   <div className="space-y-3 rounded-xl border border-border bg-card px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <span className="shrink-0 text-xl" aria-hidden>🍎</span>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-secondary/70 text-muted-foreground">
+                        <Watch className="h-4 w-4" aria-hidden />
+                      </span>
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-medium text-foreground">Apple Watch &amp; Apple Health</div>
                         <div className="text-xs leading-snug text-muted-foreground">Sleep, steps and heart rate, sent by a shortcut on this iPhone</div>
@@ -492,20 +623,25 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
                     <AppleHealthQuickSetupStandalone shortcutUrl={shortcutUrl} />
                   </div>
                 ) : (apple || connections.appleHealth) && (
-                  <ConnectRow emoji="🍎" name="Apple Watch & Apple Health"
+                  <ConnectRow icon={Watch} name="Apple Watch & Apple Health"
                     hint="Sleep, steps and heart rate, sent by a shortcut on this iPhone — about 10 minutes to set up"
-                    connected={connections.appleHealth} later="After this, in Settings → Data connections" />
+                    connected={connections.appleHealth} later="After this, in Settings → Health & Wearables" />
                 )}
                 {connections.stravaOffered && (
-                  <ConnectRow emoji="🚴" name="Strava" hint="Workouts, so training days can be set against rest days"
+                  <ConnectRow icon={Bike} name="Strava" hint="Workouts, so training days can be set against rest days"
                     connected={connections.strava} href="/api/strava/auth?return=onboarding" />
                 )}
                 {connections.calendar && (
-                  <ConnectRow emoji="📅" name="Google Calendar" hint="Busy days and recurring activities, through your Google sign-in" connected />
+                  <ConnectRow icon={Calendar} name="Google Calendar" hint="Busy days and recurring activities, through your Google sign-in" connected />
                 )}
               </div>
               {hc === "failed" && (
-                <p className="mt-3 text-xs text-amber-400">Health Connect wasn&apos;t allowed. It can be connected later from Settings.</p>
+                <p className="mt-3 text-xs text-status-watch">Health Connect wasn&apos;t allowed. It can be connected later from Settings.</p>
+              )}
+              {hc === "partial" && (
+                <p className="mt-3 text-xs text-status-watch">
+                  Some types weren&apos;t allowed{hcMissing.length ? ` (${hcMissing.join(", ")})` : ""}. The rest will sync. You can change this later in Settings.
+                </p>
               )}
             </section>
             <Footer>
@@ -519,15 +655,15 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
             <section>
               <h1 ref={heading} tabIndex={-1} className={titleClass}>Notifications</h1>
               <Lead>With them on, the app can send:</Lead>
-              <ul className="mt-5 space-y-3 rounded-xl border border-border bg-card/60 p-4">
+              <ul className="mt-5 space-y-3 rounded-xl border border-border bg-card p-4">
                 {[
-                  { emoji: "🌅", label: "A morning check-in reminder at 7:00 — the hour can be changed in Settings" },
-                  { emoji: "🌙", label: "In the evening, a question about that morning's intention — or, with none set, a nudge to write in the journal" },
-                  { emoji: "💊", label: "Medication and habit reminders, at the times you give them" },
-                  { emoji: "💬", label: "Now and then a note from Emergy when something in your data stands out" },
-                ].map(({ emoji, label }) => (
+                  { icon: Sunrise, label: "A morning check-in reminder at 7:00 — the hour can be changed in Settings" },
+                  { icon: Moon, label: "In the evening, a question about that morning's intention — or, with none set, a nudge to write in the journal" },
+                  { icon: Pill, label: "Medication and habit reminders, at the times you give them" },
+                  { icon: MessageCircle, label: "Now and then a note from Emergy when something in your data stands out" },
+                ].map(({ icon: Icon, label }) => (
                   <li key={label} className="flex items-start gap-2.5 text-sm">
-                    <span className="shrink-0" aria-hidden>{emoji}</span>
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="text-muted-foreground">{label}</span>
                   </li>
                 ))}
@@ -541,7 +677,7 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
                 )}
                 {needsHomeScreen && notif === "idle" && (
                   <Callout>
-                    <span aria-hidden>📲</span>
+                    <Smartphone className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                     <span>On iPhone, notifications work once the app is on your Home Screen: in Safari tap Share, then Add to Home Screen. They can be turned on in Settings from there.</span>
                   </Callout>
                 )}
@@ -553,7 +689,15 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
                   {notif === "enabling" ? "Asking…" : "Turn on notifications"}
                 </Button>
               )}
-              <Button size="lg" className="w-full" variant={notif === "granted" ? "default" : "ghost"} onClick={next}>
+              <Button
+                size="lg"
+                className="w-full"
+                variant={notif === "granted" ? "default" : "ghost"}
+                onClick={() => {
+                  if (notif === "granted" || notif === "denied" || needsHomeScreen) next()
+                  else void declineNotifications()
+                }}
+              >
                 {notif === "granted" || notif === "denied" || needsHomeScreen ? "Continue" : "Not now"}
               </Button>
             </Footer>
@@ -587,6 +731,7 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
                   </li>
                 ))}
               </ol>
+              {error && <p className="mt-4 text-sm text-status-off" role="alert">{error}</p>}
             </section>
             <Footer>
               <Button size="lg" className="w-full" onClick={() => complete(false)} disabled={saving}>
