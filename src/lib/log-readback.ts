@@ -14,7 +14,7 @@ import type { RefKind } from "@/lib/log-refs"
 // have nothing logged, never totalled as 0 kcal, and averages are over the
 // days that have entries, saying so.
 
-export const LOG_KINDS = ["food", "bp", "metric", "symptom"] as const
+export const LOG_KINDS = ["food", "bp", "metric", "symptom", "workout"] as const
 export type LogKind = (typeof LOG_KINDS)[number]
 
 export function isLogKind(v: string): v is LogKind {
@@ -234,6 +234,99 @@ export function formatSymptomLog(rows: SymptomRow[], range: LogRange): string {
     return `${list[0].name} on ${days} day${days === 1 ? "" : "s"}, worst ${Math.max(...list.map(r => r.severity))}/5`
   }).join("; ")}.`)
   return lines.join("\n")
+}
+
+// ── Exact totals ────────────────────────────────────────────────────────────
+// The model miscounts long lists, so every list comes with totals worked out
+// here from all the matching rows.
+
+export function countsBy<T>(rows: T[], key: (r: T) => string | null | undefined): string {
+  const counts = new Map<string, { label: string; count: number }>()
+  for (const r of rows) {
+    const label = (key(r) ?? "").trim() || "unspecified"
+    const k = label.toLowerCase()
+    const c = counts.get(k)
+    if (c) c.count++
+    else counts.set(k, { label, count: 1 })
+  }
+  return [...counts.values()].map(c => c.label + ": " + c.count).join(", ")
+}
+
+export function logTotals<T>(rows: T[], range: LogRange, key?: (r: T) => string | null | undefined, extra = ""): string {
+  return "Exact totals, " + range.from + " to " + range.to + ": " + rows.length + " entr" + (rows.length === 1 ? "y" : "ies") +
+    (key && rows.length ? "; by type: " + countsBy(rows, key) : "") + extra + "."
+}
+
+export function sumFoodKcal(rows: FoodRow[]): string {
+  return "; total ≈" + n(rows.reduce((s, r) => s + r.calories, 0)) + " kcal"
+}
+
+export interface WorkoutRow {
+  day: string; type: string; name: string | null; distanceM: number | null; movingTimeSec: number
+  avgHR?: number | null; rpe?: number | null
+}
+
+export function workoutTypeLabel(type: string): string {
+  return type === "WeightTraining" ? "Strength" : type || "Workout"
+}
+
+export function workoutLine(w: WorkoutRow): string {
+  const type = workoutTypeLabel(w.type)
+  const title = w.name && w.name.toLowerCase() !== type.toLowerCase() ? w.name + " [" + type + "]" : (w.name ?? type)
+  const dist = w.distanceM != null && w.distanceM > 0 ? ", " + (w.distanceM / 1000).toFixed(1) + "km" : ""
+  const hr = w.avgHR != null ? ", avg HR " + w.avgHR : ""
+  const rpe = w.rpe != null ? ", effort " + w.rpe + "/10" : ""
+  return "- " + w.day + ": " + title + " (" + Math.round(w.movingTimeSec / 60) + "min" + dist + hr + rpe + ")"
+}
+
+function workoutSum(rows: WorkoutRow[]): string {
+  const mins = Math.round(rows.reduce((s, w) => s + (w.movingTimeSec || 0), 0) / 60)
+  const recorded = rows.filter(w => w.distanceM != null && w.distanceM > 0)
+  const km = recorded.reduce((s, w) => s + (w.distanceM ?? 0), 0) / 1000
+  const dist = rows.length === 0 ? ""
+    : recorded.length === 0 ? ", distance not recorded"
+    : ", " + n(km) + " km" + (recorded.length < rows.length ? " (distance recorded for " + recorded.length + " of " + rows.length + ")" : "")
+  return rows.length + " session" + (rows.length === 1 ? "" : "s") + ", " + n(mins) + " min" + dist
+}
+
+export function workoutTotals(rows: WorkoutRow[], range: LogRange): string {
+  const byType = groupBy(rows, w => workoutTypeLabel(w.type))
+  const types = [...byType.entries()].map(([type, list]) => type + ": " + workoutSum(list)).join("; ")
+  return "Exact totals, " + range.from + " to " + range.to + ": " + workoutSum(rows) + "." + (types ? " By type — " + types + "." : "")
+}
+
+export function matchWorkout(w: WorkoutRow, filter: string): boolean {
+  const f = filter.trim().toLowerCase()
+  if (!f) return true
+  const aliases: Record<string, string> = {
+    running: "run", jogging: "run", cycling: "ride", cycle: "ride", bike: "ride", biking: "ride",
+    gym: "strength", weights: "strength", weighttraining: "strength",
+    walking: "walk", swimming: "swim", hiking: "hike",
+  }
+  const terms = [f, f.endsWith("s") ? f.slice(0, -1) : f].map(t => aliases[t] ?? t)
+  const fields = [w.type, workoutTypeLabel(w.type), w.name ?? ""].map(v => v.toLowerCase())
+  return terms.some(t => fields.some(v => v.includes(t)))
+}
+
+export function formatWorkoutLog(rows: WorkoutRow[], range: LogRange): string {
+  if (rows.length === 0) return "No workouts logged in " + rangeLabel(range) + ". " + workoutTotals([], range)
+  const sorted = [...rows].sort((a, b) => b.day.localeCompare(a.day))
+  return ["Workouts (most recent first):", ...sorted.slice(0, LOG_ROW_CAP).map(workoutLine)].join("\n")
+}
+
+/** Exact totals for the current month and the current week (Monday to today). */
+export function workoutPeriodRange(today: string): { month: LogRange; week: LogRange; earliest: string } {
+  const month = { from: today.slice(0, 8) + "01", to: today }
+  const weekday = new Date(today + "T00:00:00Z").getUTCDay()
+  const week = { from: addDaysISO(today, -((weekday + 6) % 7)), to: today }
+  return { month, week, earliest: month.from < week.from ? month.from : week.from }
+}
+
+export function workoutPeriodTotals(rows: WorkoutRow[], today: string): string {
+  const { month, week } = workoutPeriodRange(today)
+  const within = (r: LogRange) => rows.filter(w => w.day >= r.from && w.day <= r.to)
+  return "- This month — " + workoutTotals(within(month), month) + "\n" +
+    "- This week (Monday to today) — " + workoutTotals(within(week), week)
 }
 
 // ── Corrections ─────────────────────────────────────────────────────────────

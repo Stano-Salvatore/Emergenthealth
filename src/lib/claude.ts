@@ -6,8 +6,9 @@ import { Prisma } from "@prisma/client"
 import { isRefKind, issueConfirmToken, makeRef, parseRef, verifyConfirmToken, type RefKind } from "@/lib/log-refs"
 import {
   correctionProblem, dateColumnDay, describeBp, describeFood, describeMetricLog, describeSymptom,
-  formatBpLog, formatFoodLog, formatMetricLog, formatSymptomLog, isLogKind, LOG_ROW_CAP,
-  matchMetrics, MAX_RANGE_DAYS, resolveLogRange, scaleFoodMacros,
+  countsBy, formatBpLog, formatFoodLog, formatMetricLog, formatSymptomLog, formatWorkoutLog, isLogKind, LOG_ROW_CAP,
+  logTotals, matchMetrics, matchWorkout, MAX_RANGE_DAYS, resolveLogRange, scaleFoodMacros, sumFoodKcal,
+  workoutLine, workoutPeriodRange, workoutPeriodTotals, workoutTotals, type WorkoutRow,
 } from "@/lib/log-readback"
 import { getEventsInRange } from "@/lib/google-calendar"
 import { classifyOuraTag } from "@/lib/oura-tag-classify"
@@ -369,7 +370,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "get_health_range",
-    description: "Read the user's daily history: health metrics (sleep duration and score, how many minutes they took to fall asleep, sleep efficiency, bedtime, restless periods, resting HR, HRV, readiness, steps, active and total calories burned, active minutes), Oura Ring tags (supplements, meds, drinks — anything the user tagged in the Oura app; drink tags also appear among the logged drinks), morning check-ins (energy/mood/intention), mood logs, journal notes, and every drink logged in the app (water, coffee, tea, mate, beer/wine/spirits with grams of ethanol, …) with the day's fluid total. Use this to answer questions about trends and causes — e.g. 'does coffee affect my sleep', 'how did I feel that week'. Reason over the returned data instead of guessing. Either pass `days` to look back from today, or `from`/`to` for a specific stretch — imported history goes back years, so a question about last autumn is answerable. Ranges longer than about four months come back as weekly averages instead of daily rows; narrow the window when you need a particular day.",
+    description: "Read the user's daily history: health metrics (sleep duration and score, how many minutes they took to fall asleep, sleep efficiency, bedtime, restless periods, resting HR, HRV, readiness, steps, active and total calories burned, active minutes), Oura Ring tags (supplements, meds, drinks — anything the user tagged in the Oura app; drink tags also appear among the logged drinks), morning check-ins (energy/mood/intention), mood logs, journal notes, and every drink logged in the app (water, coffee, tea, mate, beer/wine/spirits with grams of ethanol, …) with the day's fluid total. Use this to answer questions about trends and causes — e.g. 'does coffee affect my sleep', 'how did I feel that week'. Reason over the returned data instead of guessing. Either pass `days` to look back from today, or `from`/`to` for a specific stretch — imported history goes back years, so a question about last autumn is answerable. Ranges longer than about four months come back as weekly averages instead of daily rows; narrow the window when you need a particular day. The result includes exact counts of drinks, tags and other logged entries; quote those totals rather than counting the items yourself.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -561,14 +562,14 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "get_logs",
-    description: "Read back what the user logged over a stretch of days — 'what did I eat on Tuesday', 'my blood pressure last week', 'how's my stress tracker been this month', 'how often have I had headaches'. Food comes with kcal per day, blood pressure with each reading and the period's average, trackers with their values and unit, symptoms by day. Dates and times are the user's local ones. A day with nothing logged is unknown, not zero — say so rather than counting it as nothing eaten. To fix or remove an entry, use find_my_logs.",
+    description: "Read back what the user logged over a stretch of days — 'what did I eat on Tuesday', 'my blood pressure last week', 'how's my stress tracker been this month', 'how often have I had headaches'. Food comes with kcal per day, blood pressure with each reading and the period's average, trackers with their values and unit, symptoms by day, and workouts with their duration and distance. Every result starts with exact totals for the whole period: total count, count per type, and totals such as workout duration and distance or food kcal. Quote those totals rather than counting or adding up the items yourself. Dates and times are the user's local ones. A day with nothing logged is unknown, not zero — say so rather than counting it as nothing eaten. To fix or remove an entry, use find_my_logs.",
     input_schema: {
       type: "object" as const,
       properties: {
-        kind: { type: "string", enum: ["food", "bp", "metric", "symptom"], description: "food = meals, bp = blood pressure, metric = custom trackers, symptom = logged symptoms" },
+        kind: { type: "string", enum: ["food", "bp", "metric", "symptom", "workout"], description: "food = meals, bp = blood pressure, metric = custom trackers, symptom = logged symptoms, workout = training sessions" },
         from: { type: "string", description: "First day, YYYY-MM-DD in the user's local time. Omit for the last 7 days." },
         to: { type: "string", description: "Last day, YYYY-MM-DD. Defaults to today; same as `from` for a single day." },
-        name: { type: "string", description: "Optional filter: dish, tracker or symptom name" },
+        name: { type: "string", description: "Optional filter: dish, tracker, symptom or workout name/type" },
       },
       required: ["kind"],
     },
@@ -1524,6 +1525,26 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
       return `No data between ${sinceStr} and ${untilStr}.`
     }
 
+    // Exact counts over the whole window, also when the rows below are weekly.
+    const entryTotals: string[] = []
+    if (intake.length) {
+      const drinkTypes = new Map<string, { count: number; ml: number }>()
+      for (const i of intake) {
+        const d = drinkTypes.get(i.type) ?? { count: 0, ml: 0 }
+        d.count++
+        d.ml += i.amountMl
+        drinkTypes.set(i.type, d)
+      }
+      entryTotals.push("drinks " + intake.length + " (" + [...drinkTypes].map(([t, d]) => t + ": " + d.count + ", " + Math.round(d.ml) + "ml").join("; ") + ")")
+    }
+    if (tags.length) entryTotals.push("Oura tags " + tags.length + " (" + countsBy(tags, t => t.tagName ?? t.text) + ")")
+    if (checkins.length) entryTotals.push("morning check-ins " + checkins.length)
+    if (moods.length) entryTotals.push("mood logs " + moods.length)
+    if (notes.length) entryTotals.push("journal notes " + notes.length)
+    const entryTotalsLine = entryTotals.length
+      ? "Exact totals, " + sinceStr + " to " + untilStr + ": " + entryTotals.join(" | ") + ". Quote these totals rather than counting the entries yourself."
+      : ""
+
     // A year of daily rows is three hundred lines of noise, and the noise is
     // exactly what hides a season. Past four months this answers by week.
     if (days > DAILY_MAX_DAYS) {
@@ -1546,6 +1567,7 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
       const noted = allDays.filter(d => noteByDay.has(d) || (tagsByDay.get(d)?.length ?? 0) > 0).length
       return [
         `${sinceStr} to ${untilStr}, by week (${weeks.length} weeks, ${allDays.length} days with data).`,
+        entryTotalsLine,
         `Weekly averages — ask for a narrower window to see individual days.`,
         ...weeks.map(renderWeek),
         noted > 0
@@ -1596,7 +1618,8 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
     // Named by the window rather than "last N days": with from/to it may not
     // end today at all, and telling him a stretch of last autumn was "the last
     // 30 days" is how a right answer gets attached to the wrong dates.
-    return `${sinceStr} to ${untilStr} (most recent first — health, Oura tags, intake, check-ins, mood, journal):\n${rows}`
+    const dailyText = `${sinceStr} to ${untilStr} (most recent first — health, Oura tags, intake, check-ins, mood, journal):\n${rows}`
+    return entryTotalsLine ? entryTotalsLine + "\n" + dailyText : dailyText
   }
 
   if (name === "get_day_journey") {
@@ -2099,7 +2122,7 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
 
   if (name === "get_logs") {
     const kind = String(input.kind ?? "")
-    if (!isLogKind(kind)) return "I can read food, bp, metric or symptom logs."
+    if (!isLogKind(kind)) return "I can read food, bp, metric, symptom or workout logs."
     const tz = await getUserTimezone(userId)
     const range = resolveLogRange(localDateStr(tz), String(input.from ?? ""), String(input.to ?? ""))
     if ("error" in range) return range.error
@@ -2107,7 +2130,7 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
     const { start } = zonedDayRange(tz, range.from)
     const { end } = zonedDayRange(tz, range.to)
     const clipped = range.clipped ? `\n(Only the last ${MAX_RANGE_DAYS} days of what was asked — ask again for an earlier stretch.)` : ""
-    const partial = (n: number) => n > LOG_ROW_CAP ? `\n(Only the first ${LOG_ROW_CAP} entries — narrow the range for the rest.)` : ""
+    const partial = (n: number) => n > LOG_ROW_CAP ? `\n(Only the first ${LOG_ROW_CAP} entries are listed; the exact totals above cover the whole period — narrow the range for the rest.)` : ""
     // A failed read is said, never shown as an empty log: "no food logged"
     // over a database blip reads exactly like a day of not eating.
     const unreadable = `Couldn't read the ${kind} log just now — worth retrying.`
@@ -2119,19 +2142,19 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
             userId, loggedAt: { gte: start, lte: end },
             ...(nameFilter ? { name: { contains: nameFilter, mode: "insensitive" as const } } : {}),
           },
-          orderBy: { loggedAt: "asc" }, take: LOG_ROW_CAP + 1,
+          orderBy: { loggedAt: "asc" },
           select: { name: true, calories: true, mealType: true, loggedAt: true },
         })
-        return formatFoodLog(rows.slice(0, LOG_ROW_CAP), tz, range) + partial(rows.length) + clipped
+        return (rows.length ? logTotals(rows, range, r => r.mealType, sumFoodKcal(rows)) + "\n" : "") + formatFoodLog(rows.slice(0, LOG_ROW_CAP), tz, range) + partial(rows.length) + clipped
       }
 
       if (kind === "bp") {
         const rows = await prisma.bloodPressureLog.findMany({
           where: { userId, loggedAt: { gte: start, lte: end } },
-          orderBy: { loggedAt: "asc" }, take: LOG_ROW_CAP + 1,
+          orderBy: { loggedAt: "asc" },
           select: { systolic: true, diastolic: true, pulse: true, notes: true, loggedAt: true },
         })
-        return formatBpLog(rows.slice(0, LOG_ROW_CAP), tz, range) + partial(rows.length) + clipped
+        return (rows.length ? logTotals(rows, range) + "\n" : "") + formatBpLog(rows.slice(0, LOG_ROW_CAP), tz, range) + partial(rows.length) + clipped
       }
 
       if (kind === "metric") {
@@ -2147,11 +2170,22 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
             userId, metricId: { in: metrics.map(m => m.id) },
             date: { gte: new Date(`${range.from}T00:00:00Z`), lte: new Date(`${range.to}T00:00:00Z`) },
           },
-          orderBy: { date: "asc" }, take: LOG_ROW_CAP + 1,
+          orderBy: { date: "asc" },
           select: { metricId: true, date: true, value: true, note: true },
         })
         const rows = logs.slice(0, LOG_ROW_CAP).map(l => ({ ...l, date: dateColumnDay(l.date) }))
-        return formatMetricLog(metrics, rows, range) + partial(logs.length) + clipped
+        return (logs.length ? logTotals(logs, range, l => metrics.find(m => m.id === l.metricId)?.name) + "\n" : "") + formatMetricLog(metrics, rows, range) + partial(logs.length) + clipped
+      }
+
+      if (kind === "workout") {
+        const all = await prisma.stravaActivity.findMany({
+          where: { userId, day: { gte: range.from, lte: range.to } },
+          orderBy: { startDate: "desc" },
+          select: { day: true, type: true, name: true, distanceM: true, movingTimeSec: true, avgHR: true, rpe: true },
+        })
+        const rows = all.filter(w => matchWorkout(w, nameFilter))
+        if (rows.length === 0) return formatWorkoutLog([], range) + clipped
+        return workoutTotals(rows, range) + "\n" + formatWorkoutLog(rows, range) + partial(rows.length) + clipped
       }
 
       const rows = await prisma.symptomLog.findMany({
@@ -2159,10 +2193,10 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
           userId, day: { gte: range.from, lte: range.to },
           ...(nameFilter ? { name: { contains: nameFilter, mode: "insensitive" as const } } : {}),
         },
-        orderBy: { loggedAt: "asc" }, take: LOG_ROW_CAP + 1,
+        orderBy: { loggedAt: "asc" },
         select: { name: true, severity: true, note: true, day: true },
       })
-      return formatSymptomLog(rows.slice(0, LOG_ROW_CAP), range) + partial(rows.length) + clipped
+      return (rows.length ? logTotals(rows, range, r => r.name) + "\n" : "") + formatSymptomLog(rows.slice(0, LOG_ROW_CAP), range) + partial(rows.length) + clipped
     } catch (err) {
       console.error(`[chat-tools] ${kind} read failed:`, err)
       return unreadable
@@ -3067,14 +3101,24 @@ async function buildSystemPromptScoped(
 
   // Recent workouts — logged by hand or synced from Strava — plus the load
   // they add up to and what today's readiness says to do with it.
-  const workoutsStr = recentWorkouts.length === 0
-    ? null
-    : recentWorkouts.map(w => {
-        const dist = w.distanceM != null && w.distanceM > 0 ? `, ${(w.distanceM / 1000).toFixed(1)}km` : ""
-        const hr = w.avgHR != null ? `, avg HR ${w.avgHR}` : ""
-        const rpe = w.rpe != null ? `, effort ${w.rpe}/10` : ""
-        return `- ${w.day}: ${w.name ?? w.type} (${Math.round(w.movingTimeSec / 60)}min${dist}${hr}${rpe})`
-      }).join("\n")
+  let workoutsStr: string | null = null
+  if (recentWorkouts.length > 0) {
+    // The list shows the latest 30; totals still cover the whole month and week.
+    const { earliest } = workoutPeriodRange(todayStr)
+    let periodRows: WorkoutRow[] | null = recentWorkouts
+    const oldest = recentWorkouts[recentWorkouts.length - 1]
+    if (recentWorkouts.length >= 30 && oldest.day >= earliest) {
+      periodRows = await prisma.stravaActivity.findMany({
+        where: { userId, day: { gte: earliest, lte: todayStr } },
+        orderBy: { startDate: "desc" },
+        select: { day: true, type: true, name: true, distanceM: true, movingTimeSec: true },
+      }).catch(() => null)
+    }
+    const totals = periodRows
+      ? workoutPeriodTotals(periodRows, todayStr)
+      : "- Totals for this month and week couldn't be loaded — use get_logs with kind workout."
+    workoutsStr = totals + "\nLatest sessions:\n" + recentWorkouts.map(workoutLine).join("\n")
+  }
   let trainingStr: string | null = null
   if (recentWorkouts.length > 0) {
     const sessions = await loadSessionsForUser(userId, todayStr)
@@ -3126,7 +3170,10 @@ async function buildSystemPromptScoped(
   }
   const symptomsStr = symptomByDay.size === 0
     ? null
-    : [...symptomByDay.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 10)
+    : "Exact totals for the last 14 days" + (recentSymptoms.length >= 40 ? " (latest 40 entries only; use get_logs for more)" : "") +
+      ": " + recentSymptoms.length + " entries; by type: " + countsBy(recentSymptoms, sy => sy.name) +
+      ". Quote these totals rather than counting entries yourself; for any other period, use get_logs with kind symptom.\n" +
+      [...symptomByDay.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 10)
         .map(([day, items]) => `- ${day}: ${items.join(", ")}`).join("\n")
 
   // Calendar — recent + upcoming (phone + Google), with location, so Emergy can
@@ -3414,7 +3461,7 @@ ${wearableStr ? `## Wearable coverage\n${wearableStr}\n` : ""}
 ${recentHealth.slice(0, 7).length === 0 ? "No health data yet." : recentHealth.slice(0, 7).map((h) => `- ${h.date.toISOString().split("T")[0]}: sleep ${h.sleepDuration != null ? (h.sleepDuration / 60).toFixed(1) + "h" : "?"}${(h as any).sleepScore != null ? ` (score ${(h as any).sleepScore})` : ""}${h.readinessScore != null ? ` | readiness ${h.readinessScore}` : ""}${h.hrv != null ? ` | HRV ${Math.round(h.hrv)}ms` : ""} | ${h.steps ?? "?"}steps | HR ${h.restingHR ?? "?"}bpm${h.activityScore != null ? ` | activity ${h.activityScore}` : ""}${(h as any).caloriesBurned != null ? ` | active ${(h as any).caloriesBurned}kcal` : ""}${(h as any).totalCalories != null ? ` | total ${(h as any).totalCalories}kcal` : ""}${(h as any).activeMinutes != null ? ` | active ${(h as any).activeMinutes}min` : ""}${h.weight != null ? ` | ${h.weight}kg` : ""}`).join("\n")}
 
 ${symptomsStr ? `## Symptoms logged (last 14 days — how they actually felt)\n${symptomsStr}\n` : ""}
-${workoutsStr ? `## Workouts (the 30 most recent at most — logged here or synced from Strava/Health Connect; older ones are not listed, so don't say this is everything if it reaches the limit)\n${workoutsStr}\n${trainingStr ?? ""}\n` : ""}
+${workoutsStr ? `## Workouts (the 30 most recent at most — logged here or synced from Strava/Health Connect; older ones are not listed, so don't say this is everything if it reaches the limit. Quote the exact totals below rather than counting or adding up the sessions yourself; for any other period, use get_logs with kind workout)\n${workoutsStr}\n${trainingStr ?? ""}\n` : ""}
 ${weightGoalStr ? `## Weight goal (progress is judged on the 7-day trend, never a single weigh-in — say so if they fret about one reading)\n${weightGoalStr}\n` : ""}
 ${weightStr ? `## Weight (judge on the trend below — never on one weigh-in, and never read a single reading as a change)\n${weightStr}\n` : ""}
 ${bodyStr ? `## Body composition (latest measurement)\n${bodyStr}\n` : ""}
