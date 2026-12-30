@@ -13,7 +13,9 @@ January 2026 health-app enforcement.
   `READ_STEPS`, `READ_SLEEP`, `READ_RESTING_HEART_RATE`,
   `READ_HEART_RATE_VARIABILITY`, `READ_OXYGEN_SATURATION`, `READ_WEIGHT`,
   `READ_ACTIVE_CALORIES_BURNED`, `READ_TOTAL_CALORIES_BURNED`,
-  `READ_EXERCISE`, `READ_HEART_RATE`
+  `READ_EXERCISE`, `READ_HEART_RATE`, `READ_DISTANCE`, `READ_FLOORS_CLIMBED`,
+  `READ_RESPIRATORY_RATE`, `READ_BODY_TEMPERATURE`, `READ_BODY_FAT`, `READ_BLOOD_PRESSURE`,
+  `READ_BLOOD_GLUCOSE`, `READ_HYDRATION`, `READ_NUTRITION`, `READ_VO2_MAX`
 - That list is not typed by hand. It is the manifest's, held to the record
   types in `lib/health-connect-service.ts` by
   `health-permissions-declared.test.ts`, which fails if this file, the manifest

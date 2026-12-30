@@ -49,6 +49,16 @@ const HEALTH_PERMISSION: Record<string, string> = {
   TotalCaloriesBurned: "READ_TOTAL_CALORIES_BURNED",
   ExerciseSession: "READ_EXERCISE",
   HeartRateSeries: "READ_HEART_RATE",
+  Distance: "READ_DISTANCE",
+  FloorsClimbed: "READ_FLOORS_CLIMBED",
+  RespiratoryRate: "READ_RESPIRATORY_RATE",
+  BodyTemperature: "READ_BODY_TEMPERATURE",
+  BodyFat: "READ_BODY_FAT",
+  BloodPressure: "READ_BLOOD_PRESSURE",
+  BloodGlucose: "READ_BLOOD_GLUCOSE",
+  Hydration: "READ_HYDRATION",
+  Nutrition: "READ_NUTRITION",
+  Vo2Max: "READ_VO2_MAX",
 }
 
 const PREFIX = "android.permission.health."
@@ -64,7 +74,7 @@ const MANIFEST_SOURCES = [
 ]
 
 const declaredPermissions = (file: string): string[] => {
-  const found = readFileSync(file, "utf8").match(/android\.permission\.health\.[A-Z_]+/g)
+  const found = readFileSync(file, "utf8").match(/android\.permission\.health\.[A-Z0-9_]+/g)
   return [...new Set(found ?? [])].map(p => p.slice(PREFIX.length)).sort()
 }
 
@@ -118,7 +128,7 @@ describe("Health Connect permissions match the types the app reads", () => {
     // nowhere, but it IS a prefix of nothing else in the list — a plain
     // includes() would still be fooled by "READ_HEART_RATE_VARIABILITY"
     // containing "READ_HEART_RATE". Match on a boundary instead.
-    const stale = section.match(/READ_[A-Z_]+/g) ?? []
+    const stale = section.match(/READ_[A-Z0-9_]+/g) ?? []
     const allowed = new Set(READ_TYPES.map(t => HEALTH_PERMISSION[t]))
     const listedButUnread = [...new Set(stale)].filter(p => !allowed.has(p))
     expect(

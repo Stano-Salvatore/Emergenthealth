@@ -206,7 +206,7 @@ if "ehPermissionLauncher" not in kt:
     /** Tells the web code this APK carries the patched plugin. */
     @PluginMethod
     fun ehCapabilities(call: PluginCall) {
-        call.resolve(JSObject().apply { put("version", 2) })
+        call.resolve(JSObject().apply { put("version", 3) })
     }
 
     /** Per-minute average heart rate: minutes[i] (epoch minutes) -> bpm[i]. */
