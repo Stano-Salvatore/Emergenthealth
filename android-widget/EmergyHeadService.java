@@ -41,6 +41,8 @@ public class EmergyHeadService extends Service {
 
     private static final String CHANNEL_ID = "emergy_head";
     private static final int NOTIFICATION_ID = 920002;
+    private static final int WAVE_FRAMES = 24;
+    private static final int WAVE_FRAME_MS = 56;
 
     /** Whether a head is on screen right now, so the UI can say so honestly. */
     private static boolean running = false;
@@ -56,7 +58,72 @@ public class EmergyHeadService extends Service {
     static void noteIncoming() {
         unread++;
         final EmergyHeadService s = instance;
-        if (s != null) s.main.post(s::refreshBadge);
+        if (s != null) s.main.post(() -> { s.refreshBadge(); s.wave(); });
+    }
+
+    // ------------------------------------------------------------------ waving
+
+    private int waveFrame(int i) {
+        return getResources().getIdentifier(String.format(java.util.Locale.ROOT, "emergy_wave_%02d", i), "drawable", getPackageName());
+    }
+
+    private boolean reducedMotion() {
+        try {
+            return android.provider.Settings.Global.getFloat(getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * A short wave, about 1.3 s, rendered from the felt Emergy model: his right
+     * arm comes up, waves twice and settles. Played when he appears and when a
+     * new message or nudge arrives. Skipped when animations are turned off.
+     */
+    private void wave() {
+        if (face == null || head == null) return;
+        if (reducedMotion()) { settleWave(); return; }
+        try {
+            android.graphics.drawable.AnimationDrawable anim = new android.graphics.drawable.AnimationDrawable();
+            anim.setOneShot(true);
+            int total = 0;
+            for (int i = 0; i < WAVE_FRAMES; i++) {
+                int id = waveFrame(i);
+                if (id == 0) { settleWave(); return; }
+                anim.addFrame(getDrawable(id), WAVE_FRAME_MS);
+                total += WAVE_FRAME_MS;
+            }
+            main.removeCallbacks(endWave);
+            face.setImageDrawable(anim);
+            anim.start();
+            main.postDelayed(endWave, total + 40);
+        } catch (Exception e) {
+            settleWave();
+        }
+    }
+
+    private void settleWave() {
+        if (face == null) return;
+        android.graphics.drawable.Drawable d = face.getDrawable();
+        if (d instanceof android.graphics.drawable.AnimationDrawable) {
+            ((android.graphics.drawable.AnimationDrawable) d).stop();
+        }
+        int idle = waveFrame(0);
+        // The generated app icon stays the fallback if the frames are missing.
+        if (idle != 0) face.setImageResource(idle);
+        else face.setImageResource(R.drawable.ic_emergy_large);
+    }
+
+    /**
+     * A system bubble left over from before the head was turned on would sit
+     * beside or on top of him, badged with the app icon. Take it down.
+     */
+    private void dismissSystemBubble() {
+        try {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) nm.cancel(EmergyChat.NOTIFICATION_ID);
+        } catch (Exception ignored) {}
     }
 
     /** Emoji never reach the speech bubble, even from an alarm armed by an older build. */
@@ -96,6 +163,11 @@ public class EmergyHeadService extends Service {
     private View speech;
     private View dropTarget;
     private TextView badge;
+    /** The picture of Emergy inside the head; the wave animation plays here. */
+    private ImageView face;
+    private final Runnable endWave = new Runnable() {
+        @Override public void run() { settleWave(); }
+    };
     private EmergyChatView chatPanel;
     private View panelScrim;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -172,7 +244,12 @@ public class EmergyHeadService extends Service {
 
     private void addHead() {
         ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.ic_emergy_large);
+        // Frame 0 of the wave is the same render at rest, so starting and
+        // ending the wave never swaps him for a different picture.
+        int rest = waveFrame(0);
+        if (rest != 0) icon.setImageResource(rest);
+        else icon.setImageResource(R.drawable.ic_emergy_large);
+        face = icon;
         icon.setContentDescription("Emergy");
 
         FrameLayout wrap = new FrameLayout(this);
@@ -212,6 +289,8 @@ public class EmergyHeadService extends Service {
         head = holder;
         refreshBadge();
         windows.addView(head, headParams);
+        dismissSystemBubble();
+        wave();
     }
 
     /** Drag to move, tap to open. Told apart by distance, not by guesswork. */
@@ -606,6 +685,7 @@ public class EmergyHeadService extends Service {
 
     @Override
     public void onDestroy() {
+        main.removeCallbacks(endWave);
         closePanel();
         removeSpeech();
         hideDropTarget();
