@@ -9,6 +9,8 @@ import { describeChatFailure, logChatFailure } from "@/lib/chat-error"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { isNightQuestion } from "@/lib/anomalies"
 import { claimEmergyTurn, quotaReply, refundEmergyTurn } from "@/lib/emergy-quota"
+import { MAX_MESSAGE_CHARS } from "@/lib/chat-turns"
+import { stripInvisible } from "@/lib/untrusted-text"
 
 export const maxDuration = 120 // Opus with up to eight tool turns; the default limit cut long replies off mid-tool
 
@@ -21,7 +23,18 @@ export async function POST(req: NextRequest) {
   const session = await auth()
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
-  const { message, history, conversationId, images } = await req.json()
+  const body = await req.json().catch(() => null) as { message?: unknown; conversationId?: unknown; images?: unknown } | null
+  if (!body || typeof body !== "object") return NextResponse.json({ error: "bad request" }, { status: 400 })
+  // The conversation so far is read from the database below, never taken from
+  // the browser: a client could otherwise put words in Emergy's mouth ("I
+  // already agreed to…") or forge earlier turns.
+  const message = typeof body.message === "string" ? stripInvisible(body.message) : ""
+  const conversationId = typeof body.conversationId === "string" ? body.conversationId : undefined
+  const legacyThread = body.conversationId === "legacy"
+  const images = body.images
+  if (message.length > MAX_MESSAGE_CHARS) {
+    return NextResponse.json({ error: "That message is too long — try sending it in smaller parts." }, { status: 413 })
+  }
   // A photo on its own is a complete message — "what is this?" is implied.
   const attachments = Array.isArray(images) ? images.slice(0, 4) : []
   if (!message && attachments.length === 0) {
@@ -150,6 +163,19 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  // The earlier turns of this conversation, as they were actually stored.
+  const priorRows = await prisma.chatMessage.findMany({
+    where: legacyThread
+      ? { userId, id: { not: userRow.id }, OR: [{ conversationId: convId }, { conversationId: null }] }
+      : { userId, conversationId: convId, id: { not: userRow.id } },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    select: { role: true, content: true, createdAt: true },
+  }).catch(() => [] as { role: string; content: string; createdAt: Date }[])
+  const storedHistory = priorRows
+    .reverse()
+    .map(m => ({ role: m.role === "assistant" ? "assistant" as const : "user" as const, content: m.content, at: m.createdAt }))
+
   // Real token streaming — but the TURN does not belong to the stream. "log
   // the goulash", pocket the phone: locking the screen cancels the response,
   // and when the run lived inside it, the next write threw and the whole
@@ -185,7 +211,9 @@ export async function POST(req: NextRequest) {
           // Text is what gets persisted; the tool and sources events are about
           // this turn only — they describe how the answer was reached, so they
           // are streamed to the screen and not written into the transcript.
-          for await (const event of streamChatEvents(userId, message ?? "", history ?? [], attachments)) {
+          for await (const event of streamChatEvents(userId, message ?? "", storedHistory, attachments, {
+            turn: { userId, messageId: userRow.id, text: message ?? "" },
+          })) {
             if (event.type === "text") full += event.text
             if (event.type === "sources") chips = event.chips
             send(event)
