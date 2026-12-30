@@ -44,7 +44,13 @@ describe("Health Connect calls settle with a thenable plugin proxy", () => {
     expect(await settles(requestPermissions())).toBe(true)
     expect((await settles(permissionsByType()))?.granted).toHaveLength(8) // an older APK: no extras
     expect((await settles(readLast30Days())).failedTypes).toEqual([])
+    // An empty read is posted now, so days deleted in Health Connect get cleared.
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ synced: 0 }) }))
+    vi.stubGlobal("fetch", fetchMock)
     expect((await settles(syncToServer())).synced).toBe(0)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body)
+    expect(body.coverage.from <= body.coverage.to).toBe(true)
     expect(calls.then).toBe(0)
   })
 

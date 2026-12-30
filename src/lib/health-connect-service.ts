@@ -199,9 +199,9 @@ function avg(arr: number[]): number | undefined {
   return arr.reduce((a, b) => a + b, 0) / arr.length
 }
 
-export async function readLast30Days(): Promise<{ days: DayPayload[]; failedTypes: string[]; workouts: WorkoutPayload[] }> {
+export async function readLast30Days(): Promise<{ days: DayPayload[]; failedTypes: string[]; workouts: WorkoutPayload[]; window: { from: string; to: string } }> {
   const hc = (await getPlugin())?.plugin ?? null
-  if (!hc) return { days: [], failedTypes: [], workouts: [] }
+  if (!hc) return { days: [], failedTypes: [], workouts: [], window: { from: "", to: "" } }
 
   const endTime = new Date()
   // From a local midnight. Starting exactly 30 x 24 h ago cut the oldest day
@@ -285,7 +285,7 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
     })
   }
 
-  return { days, failedTypes, workouts }
+  return { days, failedTypes, workouts, window: { from: firstDay, to: dateStr(endTime) } }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -494,14 +494,19 @@ export async function syncToServer(): Promise<{ synced: number; failedTypes: str
     const read = await readLast30Days()
     failedTypes = read.failedTypes
     const days = read.days
-    if (days.length === 0) {
+    // The days this read covered, and which types it could not read. The
+    // server uses them to drop values deleted in Health Connect since the
+    // last sync: a day or metric that is gone is simply absent from `days`,
+    // which used to leave the old value standing.
+    const coverage = read.window.from ? { from: read.window.from, to: read.window.to, failedTypes } : undefined
+    if (days.length === 0 && !coverage) {
       recordOutcome({ at: Date.now(), ok: true, synced: 0, failedTypes })
       return { synced: 0, failedTypes }
     }
     const res = await fetch("/api/sync/health-connect", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ days, workouts: read.workouts }),
+      body: JSON.stringify({ days, workouts: read.workouts, ...(coverage ? { coverage } : {}) }),
     })
     if (!res.ok) throw new Error(`Sync failed: ${res.status}`)
     const data = await res.json()

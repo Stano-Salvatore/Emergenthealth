@@ -45,6 +45,30 @@ function inRange(v: unknown, min: number, max: number, int = true): number | und
   return int ? Math.round(v) : v
 }
 
+type Coverage = { from: string; to: string; failed: Set<string> }
+
+function readCoverage(v: unknown): Coverage | null {
+  if (!v || typeof v !== "object") return null
+  const c = v as { from?: unknown; to?: unknown; failedTypes?: unknown }
+  if (!isCalendarDay(c.from) || !isCalendarDay(c.to) || c.from > c.to) return null
+  // A phone reads at most its last 30 days; anything wider is not a phone.
+  if (Date.parse(c.to) - Date.parse(c.from) > MAX_DAYS * 86_400_000) return null
+  const failed = new Set(Array.isArray(c.failedTypes) ? c.failedTypes.filter((t): t is string => typeof t === "string") : [])
+  return { from: c.from, to: c.to, failed }
+}
+
+/** Columns each Health Connect record type feeds. */
+const TYPE_COLUMNS: Record<string, string[]> = {
+  Steps: ["steps"],
+  SleepSession: ["sleepDuration", "deepSleep", "remSleep", "lightSleep", "sleepStart", "sleepEnd"],
+  RestingHeartRate: ["restingHR"],
+  HeartRateVariabilityRmssd: ["hrv"],
+  OxygenSaturation: ["spo2"],
+  Weight: ["weight"],
+  ActiveCaloriesBurned: ["caloriesBurned"],
+  TotalCaloriesBurned: ["totalCalories"],
+}
+
 function instant(v: unknown): Date | undefined {
   if (typeof v !== "string") return undefined
   const d = new Date(v)
@@ -86,7 +110,7 @@ export async function POST(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const userId = session.user.id
 
-  let body: { days: DayPayload[]; workouts?: unknown }
+  let body: { days: DayPayload[]; workouts?: unknown; coverage?: unknown }
   try {
     body = await req.json()
   } catch {
@@ -94,7 +118,13 @@ export async function POST(req: NextRequest) {
   }
 
   const { days } = body
-  if (!Array.isArray(days) || days.length === 0) {
+  if (!Array.isArray(days)) {
+    return NextResponse.json({ error: "No data" }, { status: 400 })
+  }
+  // Which days the phone read, and which record types it could not read.
+  // Sent by current apps; without it nothing is ever cleared.
+  const coverage = readCoverage(body.coverage)
+  if (days.length === 0 && !coverage) {
     return NextResponse.json({ error: "No data" }, { status: 400 })
   }
 
@@ -103,35 +133,93 @@ export async function POST(req: NextRequest) {
   for (const d of days) if (d && typeof d === "object" && isCalendarDay(d.date)) byDay.set(d.date, d)
   const valid = [...byDay.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, MAX_DAYS)
 
+  // Days the phone read but sent nothing for were emptied in Health Connect.
+  const covered: string[] = []
+  if (coverage) {
+    for (let t = Date.parse(coverage.from); t <= Date.parse(coverage.to); t += 86_400_000) {
+      const k = new Date(t).toISOString().slice(0, 10)
+      if (!byDay.has(k)) covered.push(k)
+    }
+  }
+  const targets = [
+    ...valid.map(d => ({ key: d.date, day: d as DayPayload | null })),
+    ...covered.map(k => ({ key: k, day: null as DayPayload | null })),
+  ]
+
   // The ring wins where it speaks (lib/health-precedence). This route is the
   // hourly writer, and it used to replace 30 days of ring values each time.
   const existingRows = await prisma.healthLog.findMany({
-    where: { userId, date: { in: valid.map(d => new Date(d.date + "T00:00:00.000Z")) } },
-    select: { date: true, ...PRECEDENCE_SELECT },
+    where: { userId, date: { in: targets.map(d => new Date(d.key + "T00:00:00.000Z")) } },
+    select: { date: true, weight: true, ...PRECEDENCE_SELECT },
   })
   const existingByDay = new Map(existingRows.map(r => [r.date.toISOString().slice(0, 10), r]))
 
-  // Each source's own values are kept, and a source the user chose wins.
-  const sources = await openSourceWrite(userId, valid.map(d => new Date(d.date + "T00:00:00.000Z")))
+  // A weigh-in typed by hand lives in the same column; a deleted Health
+  // Connect weight must not take it with it.
+  const manualWeight = new Set<string>()
+  if (coverage) {
+    const manual = await prisma.bodyMeasurement.findMany({
+      where: { userId, weightKg: { not: null }, date: { gte: new Date(coverage.from + "T00:00:00.000Z"), lte: new Date(coverage.to + "T23:59:59.999Z") } },
+      select: { date: true, source: true },
+    }).catch(() => [])
+    for (const m of manual) if (!m.source || m.source === "manual") manualWeight.add(m.date.toISOString().slice(0, 10))
+  }
 
-  const writes = valid
-    .flatMap(d => {
-      const date = new Date(d.date + "T00:00:00.000Z")
-      const fields = readDay(d)
+  // Each source's own values are kept, and a source the user chose wins.
+  const sources = await openSourceWrite(userId, targets.map(d => new Date(d.key + "T00:00:00.000Z")))
+
+  const writes = targets
+    .flatMap(({ key, day }) => {
+      const date = new Date(key + "T00:00:00.000Z")
+      const existing = existingByDay.get(key) ?? null
+      const fields: Record<string, unknown> = day ? readDay(day) : {}
+      // A night without deep, REM or light stages has none: stages left over
+      // from an earlier, longer night must not stay attached to it.
+      if (fields.sleepDuration !== undefined) {
+        for (const c of ["deepSleep", "remSleep", "lightSleep"]) if (!(c in fields)) fields[c] = null
+      }
+      if (coverage) {
+        // Read in full, so a value missing now was deleted in Health Connect.
+        const gone = (c: string) => !(c in fields) && existing != null && (existing as Record<string, unknown>)[c] != null
+        for (const [type, cols] of Object.entries(TYPE_COLUMNS)) {
+          if (coverage.failed.has(type)) continue
+          for (const c of cols) {
+            if (c === "weight" && manualWeight.has(key)) continue
+            if (gone(c)) fields[c] = null
+          }
+        }
+        if (!coverage.failed.has("Steps") && !coverage.failed.has("ExerciseSession") && gone("activeMinutes")) fields.activeMinutes = null
+      }
+      const present = Object.values(fields).some(v => v !== null && v !== undefined)
       // Absent is not zero, and nothing is not a day: a day with no value
       // left to write makes no row.
-      if (Object.keys(fields).length === 0) return []
-      sources.record(date, "hc", fields)
-      if (d.origins && typeof d.origins === "object") {
-        for (const [pkg, own] of Object.entries(d.origins).slice(0, MAX_ORIGINS)) {
-          if (own && typeof own === "object" && isHcOrigin("hc:" + pkg)) sources.record(date, "hc:" + pkg, readDay(own))
+      if (!present && !Object.values(fields).includes(null)) return []
+      if (!present && !existing) return []
+      if (day) {
+        if (coverage) sources.replace(date, "hc", fields)
+        else sources.record(date, "hc", fields)
+        const seen = new Set<string>()
+        if (day.origins && typeof day.origins === "object") {
+          for (const [pkg, own] of Object.entries(day.origins).slice(0, MAX_ORIGINS)) {
+            if (own && typeof own === "object" && isHcOrigin("hc:" + pkg)) {
+              seen.add("hc:" + pkg)
+              if (coverage) sources.replace(date, "hc:" + pkg, readDay(own))
+              else sources.record(date, "hc:" + pkg, readDay(own))
+            }
+          }
         }
+        if (coverage) for (const o of sources.origins(date)) if (!seen.has(o)) sources.replace(date, o, null)
+      } else if (coverage) {
+        sources.replace(date, "hc", null)
+        for (const o of sources.origins(date)) sources.replace(date, o, null)
       }
-      const allowed = sources.resolve(date, phoneFieldsRespectingRing(sources.existing(date, existingByDay.get(d.date) ?? null), fields))
+      const allowed: Record<string, unknown> = sources.resolve(date, phoneFieldsRespectingRing(sources.existing(date, existing), fields as never))
       const syncedAt = new Date()
+      // Only what the ring rule and the chosen sources allowed is written.
+      const create = Object.fromEntries(Object.entries({ ...fields, ...allowed }).filter(([, v]) => v !== null))
       return [() => prisma.healthLog.upsert({
         where: { userId_date: { userId, date } },
-        create: { userId, date, ...fields, ...allowed, syncedAt },
+        create: { userId, date, ...create, syncedAt },
         update: { ...allowed, syncedAt },
       })]
     })
@@ -142,7 +230,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Extras: a failure here must not cost the daily values already written.
-  const workouts = await importHcWorkouts(userId, body.workouts).catch(e => { console.error("[health-connect] workouts:", e); return 0 })
+  const workouts = await importHcWorkouts(userId, body.workouts ?? (coverage ? [] : undefined), coverage && !coverage.failed.has("ExerciseSession") && Array.isArray(body.workouts) ? { from: coverage.from, to: coverage.to } : undefined).catch(e => { console.error("[health-connect] workouts:", e); return 0 })
   await saveHeartPoints(userId, valid).catch(e => console.error("[health-connect] heart points:", e))
 
   // Record last sync timestamp
