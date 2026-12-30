@@ -42,6 +42,7 @@ import { QuickStart } from "@/components/dashboard/QuickStart"
 import { DailyQuests } from "@/components/dashboard/DailyQuests"
 import { DailyBriefing } from "@/components/dashboard/DailyBriefing"
 import { VitalsCard } from "@/components/dashboard/VitalsCard"
+import { DayNightVitals } from "@/components/vitals/DayNightVitals"
 import { CycleCard } from "@/components/dashboard/CycleCard"
 import { NotesWidget } from "@/components/dashboard/NotesWidget"
 import { ScreenTimeCard } from "@/components/dashboard/ScreenTimeCard"
@@ -501,6 +502,7 @@ export default async function DashboardPage() {
             </Card>
           }>
             <VitalsCard userId={userId} />
+            <DayNightVitals userId={userId} />
           </Suspense>
           {/* TodayStrip — desktop only; the mobile gauge + timeline cover it */}
           <div className="hidden md:block"><TodayStrip /></div>
@@ -924,6 +926,7 @@ export default async function DashboardPage() {
         vitals={
           <Suspense fallback={<p className="text-sm text-muted-foreground">Checking last night against your baselines…</p>}>
             <VitalsCard userId={userId} />
+            <DayNightVitals userId={userId} />
           </Suspense>
         }
         gettingStarted={

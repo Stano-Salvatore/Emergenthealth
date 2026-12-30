@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
+import { loadBreathing } from "@/lib/ringconn-cards-load"
+import { breathingForModel } from "@/lib/breathing-nights"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { ouraExcluded, withAiScope } from "@/lib/ai-data-scope"
@@ -604,6 +606,14 @@ async function briefing(req: NextRequest, userId: string, firstName: string) {
   if (solid.length > 0 && insightsRow) {
     const asOf = formatComputedDate(insightsRow.overallAt ?? insightsRow.yearAt)
     lines.push(`Established patterns for this user (calculated ${asOf}; a "caveat:" stays with its pattern — never state that pattern as settled): ${solid.join(" | ")}.`)
+  }
+
+  // Overnight breathing, only when last night or the last fortnight stands out.
+  try {
+    const breathing = breathingForModel(await loadBreathing(userId))
+    if (breathing) lines.push(breathing)
+  } catch {
+    // Optional context; the brief still goes out without it.
   }
 
   // Anything genuinely unusual for this person today. Population norms are

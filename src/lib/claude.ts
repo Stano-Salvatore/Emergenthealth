@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import Anthropic from "@anthropic-ai/sdk"
+import { loadBreathing } from "@/lib/ringconn-cards-load"
+import { breathingForModel } from "@/lib/breathing-nights"
 import { prisma } from "@/lib/prisma"
 import { loadMoodByDay, loadMoodSeries } from "@/lib/mood-series"
 import { Prisma } from "@prisma/client"
@@ -3223,6 +3225,15 @@ async function buildSystemPromptScoped(
     // A malformed cache must not cost the user their whole prompt.
   }
 
+  // ── Overnight breathing ──────────────────────────────────────────────────
+  // Only when notable: last night looked rough, or several of the last 14 nights did.
+  let breathingStr: string | null = null
+  try {
+    breathingStr = breathingForModel(await loadBreathing(userId))
+  } catch {
+    // A missing reading must not cost the user their whole prompt.
+  }
+
   // ── Wearable coverage ────────────────────────────────────────────────────
   // A missing night is information, not an absence. Emergy saw "?" in the rows
   // and read straight past it, so a ring left on the charger produced a
@@ -3440,6 +3451,7 @@ ${goalsStr ? `## What they're aiming for (their own targets — compare today's 
 ${saidStr ? `## What you told them recently (nudges you sent on your own — they may be replying to one)\n${saidStr}\nIf one of these asked whether something happened on a particular night and they are now answering, log what they say against THAT night, not today: a drink with log_drink, a dose with log_dose, anything else with log_moment — each with the date the question named (the evening before that date for a drink or a late meal). Then say in one line what you filed and where. Never log it as today. If one asked whether they took a scheduled dose ("Your 08:00 Elicea isn't logged yet") and they say they did, log_dose it at that scheduled time — minutesAgo counted from it — unless they name another time; if they say they skipped it, log nothing and leave it there.\n` : ""}
 ${experimentsStr ? `## Experiments running (N-of-1; when it is relevant, say which arm today is)\n${experimentsStr}\n` : ""}
 ${anomaliesStr ? `## Off their own baseline right now (45-day median/MAD scan of their ring data)\n${anomaliesStr}\nBring one up only when it fits what they ask; it is a flag, never a diagnosis.\n` : ""}
+${breathingStr ? `## Overnight breathing\n${breathingStr}\n` : ""}
 ## Today's snapshot
 - Mood: ${todayMood ? `${todayMood.mood}/5 (${moodLabels[todayMood.mood]})` : "not logged yet"}
 - Fluid: ${fluidToday.total}ml (plain water ${fluidToday.water}ml; the water goal counts all fluid)${coffeeToday > 0 ? ` · Coffee: ${coffeeToday}ml` : ""}${alcoholToday > 0 ? ` · Alcohol: ${alcoholToday}ml (≈${alcoholGToday}g ethanol)` : ""}
