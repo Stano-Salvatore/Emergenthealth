@@ -362,7 +362,12 @@ final class EmergyChat {
             b.setStyle(style).setLargeIcon(icon);
         }
 
-        if (bubblesSupported()) {
+        // While the floating chat head is on, it is the only Emergy on screen.
+        // A conversation notification carrying bubble metadata is floated by
+        // the system as its own bubble, and the system stamps that bubble with
+        // the app icon — a second, smaller Emergy in the corner of the first.
+        // So with the head on, the message stays an ordinary notification.
+        if (bubblesSupported() && !EmergyBubblePlugin.keepHead(ctx)) {
             pushShortcut(ctx);
             Intent target = new Intent(ctx, BubbleActivity.class)
                 .setAction(Intent.ACTION_VIEW)

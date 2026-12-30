@@ -397,6 +397,10 @@ widget_copies = [
     (f"{widget_src}/PermissionsRationaleActivity.java", f"{pkg_java_dir}/PermissionsRationaleActivity.java"),
     (f"{widget_src}/head_circle.xml",           f"{res_drawable}/head_circle.xml"),
     (f"{widget_src}/head_panel.xml",            f"{res_drawable}/head_panel.xml"),
+] + [
+    # The chat head's wave: 24 frames rendered from the felt Emergy model.
+    (f"{widget_src}/emergy_wave_{i:02d}.webp", f"{res_drawable}/emergy_wave_{i:02d}.webp")
+    for i in range(24)
 ]
 
 widget_ok = True
