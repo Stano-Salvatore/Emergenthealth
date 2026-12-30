@@ -29,7 +29,7 @@ import { NOTIF_CHOICE_LS, notificationPromptHeld } from "@/lib/onboarding-prefs"
 import { activeOn, packOf } from "@/lib/med-schedule"
 import { scheduleHeadPops } from "@/lib/native/bubble"
 import { chatBubbleStatus, scheduleChatNudges, type ChatNudge } from "@/lib/native/chat-bubbles"
-import { chatLine } from "@/lib/emergy-chat-push"
+import { chatLine, stripEmoji } from "@/lib/emergy-chat-push"
 import { isScheduledOn } from "@/lib/habit-schedule"
 import { normalizeRepeat, occurrencesBetween } from "@/lib/recurrence"
 
@@ -130,8 +130,25 @@ const ACTION_TYPES = [
 // places a notification is built, so none of them can forget him.
 const EMERGY_LARGE_ICON = "ic_emergy_large"
 
+/**
+ * No emoji in anything Emergy shows as a notification or says beside his head.
+ * The daily nudges were written with one ("Hydration check" carried a water
+ * drop), and a phone keeps whatever was scheduled until the next sync, so the
+ * strip happens here, at the one door every local notification goes through,
+ * rather than in each template.
+ */
+function plainText<T>(value: T): T {
+  if (typeof value !== "string") return value
+  return stripEmoji(value).replace(/[\u2713\u2714\u2717\u2718\u2611\u2612]\uFE0F?/gu, "").replace(/\s{2,}/g, " ").trim() as T
+}
+
 function fromEmergy<T extends Record<string, any>>(notifications: T[]): T[] {
-  return notifications.map(n => ({ largeIcon: EMERGY_LARGE_ICON, ...n }))
+  return notifications.map(n => ({
+    largeIcon: EMERGY_LARGE_ICON,
+    ...n,
+    ...(typeof n.title === "string" ? { title: plainText(n.title) } : {}),
+    ...(typeof n.body === "string" ? { body: plainText(n.body) } : {}),
+  }))
 }
 
 const SNOOZE_MINUTES = 30
@@ -354,17 +371,17 @@ export function buildNudges(prefs: NudgePrefs): { id: number; title: string; bod
   // dashboard has asked a question and then hidden the answer.
   const out = [{
     id: 910001,
-    title: "🌅 Morning check-in",
+    title: "Morning check-in",
     body: "Log your energy, mood & focus — takes 10 seconds.",
     hour: Math.max(0, Math.min(23, prefs.morningHour)),
     minute: 0,
     url: "/dashboard/checkin",
   }]
   if (prefs.noon) {
-    out.push({ id: 910002, title: "💧 Hydration check", body: "How's your water intake looking today?", hour: 13, minute: 0, url: "/dashboard/intake" })
+    out.push({ id: 910002, title: "Hydration check", body: "How's your water intake looking today?", hour: 13, minute: 0, url: "/dashboard/intake" })
   }
   if (prefs.evening) {
-    out.push({ id: 910003, title: "✅ Habits", body: "Any habits left to close out before bed?", hour: 20, minute: 0, url: "/dashboard/habits" })
+    out.push({ id: 910003, title: "Habits", body: "Any habits left to close out before bed?", hour: 20, minute: 0, url: "/dashboard/habits" })
   }
   return out
 }
@@ -408,7 +425,9 @@ export function buildPops(
   // to be unique among themselves and nothing more.
   const push = (at: number, title: string, body?: string) => {
     if (!Number.isFinite(at) || at <= now.getTime()) return
-    pops.push({ id: pops.length + 1, at, message: body ? `${title} — ${body}` : title })
+    const t = stripEmoji(title)
+    const b = body ? stripEmoji(body) : ""
+    pops.push({ id: pops.length + 1, at, message: b ? `${t} — ${b}` : t })
   }
 
   for (const n of scheduled) {
@@ -544,7 +563,7 @@ export async function syncNotifications(
         if (!at || at.getTime() <= now) continue
         toSchedule.push({
           id: habitNotifId(habit.id, day),
-          title: "Habit reminder 🔔",
+          title: "Habit reminder",
           body: `Don't forget: ${habit.name}`,
           schedule: { at, allowWhileIdle: true },
           actionTypeId: "HABIT_REMINDER",
@@ -580,7 +599,7 @@ export async function syncNotifications(
           if (!at || at.getTime() <= now) return
           toSchedule.push({
             id: medNotifId(med.id, day, i),
-            title: "💊 Time for your dose",
+            title: "Time for your dose",
             body: med.dose ? `${med.name} (${med.dose})` : med.name,
             schedule: { at, allowWhileIdle: true },
             actionTypeId: "MED_REMINDER",
@@ -603,7 +622,7 @@ export async function syncNotifications(
       const when = new Date(startMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       toSchedule.push({
         id: eventNotifId(e.eventId, e.occurrence),
-        title: `📅 ${e.title}`,
+        title: e.title,
         body: e.alertMinutes === 0 ? `Starting now${e.location ? ` · ${e.location}` : ""}` : `At ${when}${e.location ? ` · ${e.location}` : ""}`,
         schedule: { at, allowWhileIdle: true },
         extra: { kind: "event", id: e.eventId, url: "/dashboard/calendar" },
@@ -629,7 +648,7 @@ export async function syncNotifications(
         if (at.getTime() > now) {
           toSchedule.push({
             id: INTENTION_NUDGE_ID,
-            title: "🌙 How did today go?",
+            title: "How did today go?",
             body: intentionQuestion(openIntention),
             schedule: { at, allowWhileIdle: true },
             extra: { kind: "nudge", id: INTENTION_NUDGE_ID, url: "/dashboard/checkin" },
@@ -995,7 +1014,7 @@ export async function scheduleTestNotification(
       ln.schedule({
         notifications: fromEmergy([{
           id: 999_001,
-          title: "🔔 Test notification",
+          title: "Test notification",
           body: "Nice — notifications work on this phone!",
           schedule: { at: new Date(Date.now() + 3000), allowWhileIdle: true },
           extra: { kind: "test", url: "/dashboard/settings" },
@@ -1129,7 +1148,7 @@ export async function runNotificationSelfTest(): Promise<SelfTestStep[]> {
       () => ln.schedule({
         notifications: fromEmergy([{
           id: 999_002,
-          title: "🔎 Diagnostic probe",
+          title: "Diagnostic probe",
           body: "If you can read this in your tray, scheduling works.",
           schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true },
         }]),

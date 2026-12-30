@@ -75,7 +75,9 @@ export function rewordEmergyMessage(role: string, content: string): string {
   const [body, link] = splitLink(content)
   const cleaned = stripEmoji(body)
   const reworded = rewordBody(cleaned)
-  // Unrecognised messages (including Emergy's AI answers) are left exactly as written.
-  if (reworded === cleaned) return content
+  // Unrecognised messages (including Emergy's AI answers) keep their wording,
+  // but never their emoji: Emergy's answers arrive with drink and food emoji
+  // in the lists, and the rule is none anywhere.
+  if (reworded === cleaned) return cleaned === body ? content : cleaned + link
   return reworded + link
 }

@@ -170,7 +170,7 @@ export function BubbleChat() {
           <Maximize2 className="h-4 w-4" />
         </button>
         {panel && (
-          <button type="button" className={iconBtn} aria-label="Close" onClick={() => bridge()?.close()}>
+          <button type="button" className={iconBtn} aria-label="Minimize" onClick={() => bridge()?.close()}>
             <X className="h-5 w-5" />
           </button>
         )}

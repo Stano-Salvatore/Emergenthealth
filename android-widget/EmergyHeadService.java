@@ -46,6 +46,43 @@ public class EmergyHeadService extends Service {
     private static boolean running = false;
     public static boolean isRunning() { return running; }
 
+    private static EmergyHeadService instance;
+    private static int unread = 0;
+
+    /**
+     * Emergy said something while the chat was closed. The head gets the
+     * little unread dot Messenger puts on a chat head, until it is opened.
+     */
+    static void noteIncoming() {
+        unread++;
+        final EmergyHeadService s = instance;
+        if (s != null) s.main.post(s::refreshBadge);
+    }
+
+    /** Emoji never reach the speech bubble, even from an alarm armed by an older build. */
+    static String stripEmoji(String text) {
+        if (text == null) return null;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            i += Character.charCount(cp);
+            if (isEmoji(cp)) continue;
+            sb.appendCodePoint(cp);
+        }
+        String out = sb.toString().replaceAll("(?U)\\s{2,}", " ").trim();
+        // A title that was only an emoji leaves its dash behind.
+        while (out.startsWith("\u2014")) out = out.substring(1).trim();
+        return out;
+    }
+
+    private static boolean isEmoji(int cp) {
+        return (cp >= 0x1F000 && cp <= 0x1FAFF)
+            || (cp >= 0x2600 && cp <= 0x27BF)
+            || (cp >= 0x2B00 && cp <= 0x2BFF)
+            || (cp >= 0x2300 && cp <= 0x23FF)
+            || cp == 0xFE0F || cp == 0x200D || cp == 0x20E3;
+    }
+
     private WindowManager windows;
     private View head;
     /**
@@ -58,6 +95,7 @@ public class EmergyHeadService extends Service {
     private WindowManager.LayoutParams headParams;
     private View speech;
     private View dropTarget;
+    private TextView badge;
     private EmergyChatView chatPanel;
     private View panelScrim;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -76,6 +114,7 @@ public class EmergyHeadService extends Service {
     public void onCreate() {
         super.onCreate();
         windows = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+        instance = this;
         startForegroundNotice();
         addHead();
         running = true;
@@ -143,8 +182,23 @@ public class EmergyHeadService extends Service {
         wrap.addView(icon, new FrameLayout.LayoutParams(dp(44), dp(44)));
         wrap.setElevation(dp(6));
 
+        badge = new TextView(this);
+        badge.setTextColor(0xFFFFFFFF);
+        badge.setTextSize(10);
+        badge.setGravity(Gravity.CENTER);
+        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dot.setColor(0xFFE0533D);
+        dot.setStroke(dp(2), 0xFF13122B);
+        badge.setBackground(dot);
+        badge.setVisibility(View.GONE);
+        FrameLayout holder = new FrameLayout(this);
+        holder.addView(wrap, new FrameLayout.LayoutParams(dp(56), dp(56)));
+        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP | Gravity.END);
+        holder.addView(badge, blp);
+
         headParams = new WindowManager.LayoutParams(
-            dp(56), dp(56),
+            dp(64), dp(60),
             overlayType(),
             // NOT_FOCUSABLE so the head never steals the keyboard from the app
             // underneath; it only needs to be dragged and tapped.
@@ -154,8 +208,9 @@ public class EmergyHeadService extends Service {
         headParams.x = dp(12);
         headParams.y = dp(160);
 
-        wrap.setOnTouchListener(new HeadTouch());
-        head = wrap;
+        holder.setOnTouchListener(new HeadTouch());
+        head = holder;
+        refreshBadge();
         windows.addView(head, headParams);
     }
 
@@ -187,8 +242,8 @@ public class EmergyHeadService extends Service {
                         // Clamped to the screen. Dragged past the edge the head
                         // would sit under the status bar or off the side with
                         // no way to get it back except killing the app.
-                        headParams.x = clamp(startX + dx, 0, widthPx() - dp(56));
-                        headParams.y = clamp(startY + dy, 0, heightPx() - dp(56));
+                        headParams.x = clamp(startX + dx, 0, widthPx() - dp(64));
+                        headParams.y = clamp(startY + dy, 0, heightPx() - dp(60));
                         windows.updateViewLayout(head, headParams);
                         removeSpeech();
                         showDropTarget();
@@ -270,6 +325,9 @@ public class EmergyHeadService extends Service {
      */
     private void showSpeech(String message) {
         if (head == null) return;
+        message = stripEmoji(message);
+        if (message == null || message.isEmpty()) return;
+        noteIncoming();
         if (chatPanel != null) {
             EmergyChat.remember(this, message, null, false);
             chatPanel.shown();
@@ -374,11 +432,14 @@ public class EmergyHeadService extends Service {
         if (chatPanel != null) { closePanel(); return; }
         boolean said = message != null && !message.trim().isEmpty();
 
-        if (EmergyChat.enabled(this) && !EmergyChat.baseUrl(this).isEmpty()) {
+        // Always the chat panel drawn over whatever is in front, the way a
+        // Messenger chat head opens. This used to hand the tap to Android's
+        // notification bubbles whenever the system said bubbles were allowed,
+        // and on Samsung's One UI that produced nothing to chat in.
+        unread = 0;
+        refreshBadge();
+        if (!EmergyChat.baseUrl(this).isEmpty()) {
             if (said) EmergyChat.remember(this, message.trim(), null, false);
-            if (EmergyChat.willBubble(this)) {
-                try { EmergyChat.openNow(this); return; } catch (Exception ignored) {}
-            }
             try { openPanel(); return; } catch (Exception ignored) { closePanel(); }
         }
 
@@ -416,7 +477,7 @@ public class EmergyHeadService extends Service {
                 return super.dispatchKeyEvent(e);
             }
         };
-        scrim.setBackgroundColor(0x66000000);
+        scrim.setBackgroundColor(0x33000000);
         scrim.setOnClickListener(v -> closePanel());
         scrim.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
@@ -438,9 +499,13 @@ public class EmergyHeadService extends Service {
         });
         card.setClipToOutline(true);
         card.setElevation(dp(10));
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
-        lp.setMargins(dp(12), dp(24), dp(12), dp(16));
+        // A Messenger-style chat window: most of the width, about two thirds
+        // of the height, sitting low so the keyboard has room beneath it and
+        // the app underneath stays visible around it.
+        int panelW = Math.min(widthPx() - dp(16), dp(420));
+        int panelH = Math.min(heightPx() - dp(120), Math.round(heightPx() * 0.68f));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(panelW, panelH, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.setMargins(dp(8), dp(8), dp(8), dp(12));
         scrim.addView(card, lp);
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
@@ -452,8 +517,17 @@ public class EmergyHeadService extends Service {
         if (Build.VERSION.SDK_INT >= 30) params.setFitInsetsTypes(0);
         panelScrim = scrim;
         windows.addView(scrim, params);
-        if (head != null) head.setVisibility(View.GONE);
         chatPanel.shown();
+        // The keyboard needs a focused window; the head itself stays unfocusable.
+        scrim.requestFocus();
+        chatPanel.focusInput();
+    }
+
+    private void refreshBadge() {
+        if (badge == null) return;
+        if (unread <= 0 || chatPanel != null) { badge.setVisibility(View.GONE); return; }
+        badge.setText(unread > 9 ? "9+" : String.valueOf(unread));
+        badge.setVisibility(View.VISIBLE);
     }
 
     private void closePanel() {
@@ -462,7 +536,7 @@ public class EmergyHeadService extends Service {
             panelScrim = null;
         }
         if (chatPanel != null) { chatPanel.destroy(); chatPanel = null; }
-        if (head != null) head.setVisibility(View.VISIBLE);
+        refreshBadge();
     }
 
     private Notification notice(String text) {
@@ -527,6 +601,7 @@ public class EmergyHeadService extends Service {
             head = null;
         }
         running = false;
+        if (instance == this) instance = null;
         super.onDestroy();
     }
 }

@@ -192,6 +192,7 @@ final class EmergyChat {
         if (text == null || text.trim().isEmpty()) return false;
         text = text.trim();
         remember(ctx, text, link, saved);
+        if (!chatVisible) EmergyHeadService.noteIncoming();
         if (chatVisible) {
             Runnable refresh = onNewMessage;
             if (refresh != null) refresh.run();
