@@ -16,7 +16,7 @@
 import webpush from "web-push"
 import { prisma } from "@/lib/prisma"
 import { sendFcm } from "@/lib/fcm"
-import { chatPush } from "@/lib/emergy-chat-push"
+import { chatPush, stripEmoji } from "@/lib/emergy-chat-push"
 import { localCoversNow, parseCoverage, type LocalCoverage } from "@/lib/local-notifications"
 
 export interface PushSub {
@@ -123,6 +123,8 @@ export async function sendToUser(delivery: Delivery | undefined, payload: PushPa
   if (!delivery) return false
   const { subs, fcm } = delivery
   if (subs.length === 0 && fcm.length === 0) return false
+  // No emoji in notifications, whichever cron or template wrote them.
+  payload = { ...payload, title: stripEmoji(payload.title), body: stripEmoji(payload.body) }
   const json = JSON.stringify(payload)
 
   const [webResults, native] = await Promise.all([

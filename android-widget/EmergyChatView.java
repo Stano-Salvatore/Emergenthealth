@@ -118,6 +118,13 @@ final class EmergyChatView {
         if (onLeave != null) onLeave.run();
     }
 
+    /** Put the keyboard's focus into the page, so tapping the field types straight away. */
+    void focusInput() {
+        web.setFocusable(true);
+        web.setFocusableInTouchMode(true);
+        web.requestFocus();
+    }
+
     void shown() {
         EmergyChat.chatVisible = true;
         EmergyChat.onNewMessage = refresh;
