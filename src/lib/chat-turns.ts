@@ -65,3 +65,18 @@ export function stampTurnGaps(
   }
   return { history, current }
 }
+
+/**
+ * The history arrives from the browser, so it can hold anything. A turn whose
+ * role is not "user" or "assistant" (a forged "system" turn, say), or whose
+ * content is not text, made the model API reject the whole request with a 400,
+ * and the person got an error instead of an answer. Such turns are dropped;
+ * real ones pass through unchanged.
+ */
+export function sanitizeHistory(history: unknown): TimedTurn[] {
+  if (!Array.isArray(history)) return []
+  return history.filter((m): m is TimedTurn =>
+    !!m && typeof m === "object" &&
+    ((m as TimedTurn).role === "user" || (m as TimedTurn).role === "assistant") &&
+    typeof (m as TimedTurn).content === "string")
+}

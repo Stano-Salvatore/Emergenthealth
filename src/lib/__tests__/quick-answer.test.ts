@@ -323,3 +323,10 @@ describe("the answers stay in front of the model, and stay honest", () => {
     expect(run).not.toMatch(/label: "Sleep"/)
   })
 })
+
+describe("comparisons go to Emergy", () => {
+  it("does not answer a week-over-week sleep comparison with this week only", () => {
+    expect(parseQuickAsk("How has my sleep changed over the past week compared with the week before?")).toBeNull()
+    expect(parseQuickAsk("How was my sleep this week?")).toEqual({ kind: "sleep", window: "week" })
+  })
+})
