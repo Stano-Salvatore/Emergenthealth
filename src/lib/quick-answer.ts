@@ -57,7 +57,7 @@ export type QuickAsk =
  * Emergy's, however well the rest of it matches — he is the one who can weigh
  * a cause, and a scripted sentence that pretends to is worse than a slow one.
  */
-const NEEDS_JUDGEMENT = /\b(?:why|how come|because|affect|affects|affecting|impact|impacts|influence|cause|causes|correlat\w*|compare|comparison|versus|vs|should|would|could|think|opinion|advice|advise|recommend|suggest|explain|mean|means|meaning|worry|worried|watch for|improve|better|worse|fix|help|best|worst thing|enough|worth|worthwhile|interesting|insight\w*|pattern\w*|trend\w*|predict)\b/
+const NEEDS_JUDGEMENT = /\b(?:why|how come|because|affect|affects|affecting|impact|impacts|influence|cause|causes|correlat\w*|compare|compared|compares|comparing|comparison|versus|vs|changed|change|should|would|could|think|opinion|advice|advise|recommend|suggest|explain|mean|means|meaning|worry|worried|watch for|improve|better|worse|fix|help|best|worst thing|enough|worth|worthwhile|interesting|insight\w*|pattern\w*|trend\w*|predict)\b/
 
 /** A drink type the app stores, with the word people use for it. */
 const INTAKE_WORDS: { re: RegExp; type: string; label: string }[] = [
