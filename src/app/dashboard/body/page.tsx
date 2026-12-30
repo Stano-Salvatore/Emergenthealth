@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import { Trash2, ChevronDown, ChevronUp, TrendingUp, TrendingDown, Ruler, HeartPulse, Activity } from "lucide-react"
 import { WeightGoalCard } from "@/components/body/WeightGoalCard"
 import { WeightOverTimeChart, type WeightEntry } from "@/components/body/WeightOverTimeChart"
+import { BloodPressureTrendCard } from "@/components/vitals/BloodPressureTrendCard"
 import { TableScroll } from "@/components/ui/table-scroll"
 import { isWeightOnlyRow } from "@/lib/body-history"
 import { healthyWeightRange } from "@/lib/targets"
@@ -999,7 +1000,8 @@ export default function BodyPage() {
       <hr className="border-border/40 my-6" />
 
       {/* Blood Pressure section */}
-      <div className="pt-2 border-t border-border/40">
+      <div className="pt-2 border-t border-border/40 space-y-4">
+        <BloodPressureTrendCard />
         <BloodPressureSection />
       </div>
 

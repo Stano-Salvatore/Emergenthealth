@@ -40,6 +40,8 @@ import { InfoNote } from "@/components/ui/info-note"
 import { loadMoodByDay, moodDay } from "@/lib/mood-series"
 import { loadWeightSeries } from "@/lib/weight-series"
 import { RelevantPatterns } from "@/components/insights/RelevantPatterns"
+import { BreathingNightsCard } from "@/components/vitals/BreathingNightsCard"
+import { DayNightVitals } from "@/components/vitals/DayNightVitals"
 
 interface StravaActivityRow {
   id: string
@@ -1047,6 +1049,9 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
           </CardContent>
         </Card>
       )}
+
+      <BreathingNightsCard userId={userId} />
+      <DayNightVitals userId={userId} />
 
       <RelevantPatterns categories={["sleep", "recovery", "heart"]} limit={2} eyebrow="Sleep & recovery patterns" />
     </div>
