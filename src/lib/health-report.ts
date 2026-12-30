@@ -1,5 +1,6 @@
 import { parseInsightsCache } from "@/lib/insights-cache"
 import { prisma } from "@/lib/prisma"
+import { withAiScope } from "@/lib/ai-data-scope"
 import { loadCycle } from "@/lib/cycle-load"
 import { periodsFrom } from "@/lib/cycle"
 import { CONTRACEPTION_GUIDE } from "@/lib/cycle-guide"
@@ -208,6 +209,10 @@ Write 2-3 short paragraphs of plain, factual prose in the third person ("the pat
 - Prefer specific numbers over adjectives. Under 220 words.`
 
 export async function buildHealthReport(userId: string, periodDays = 90): Promise<HealthReport> {
+  return withAiScope(userId, () => buildHealthReportScoped(userId, periodDays))
+}
+
+async function buildHealthReportScoped(userId: string, periodDays: number): Promise<HealthReport> {
   const days = Math.min(365, Math.max(7, Math.round(periodDays)))
   const tz = await getUserTimezone(userId)
   const reportDayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: tz })

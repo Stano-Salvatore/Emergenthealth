@@ -2,7 +2,7 @@ import { google } from "googleapis"
 import { prisma } from "@/lib/prisma"
 import { zonedDayRange } from "@/lib/local-date"
 import { getUserTimezone } from "@/lib/user-timezone"
-import { mergeDayEvents } from "@/lib/day-events"
+import { dropGmailMirrors, mergeDayEvents } from "@/lib/day-events"
 
 async function buildCalendarClient(userId: string) {
   const account = await prisma.account.findFirst({
@@ -115,7 +115,7 @@ async function getDeviceEvents(
 // spell the same instant with different offsets, so both the match and the
 // order go by instant — see lib/day-events.
 function mergeEvents(google: CalendarEvent[], device: CalendarEvent[]): CalendarEvent[] {
-  return mergeDayEvents(google, device)
+  return mergeDayEvents(google, dropGmailMirrors(google, device))
 }
 
 export async function getTodayEvents(userId: string): Promise<CalendarEvent[]> {

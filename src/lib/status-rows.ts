@@ -117,6 +117,7 @@ const HASH_SECTION: Record<string, string> = {
   "health-connect": "health",
   "apple-health": "health",
   goals: "health",
+  "data-sources": "health",
   samsung: "health",
   lastfm: "connected",
   rescuetime: "connected",

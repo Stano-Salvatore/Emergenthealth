@@ -22,6 +22,9 @@ model User {
   accounts             Account[]
   sessions             Session[]
   healthLogs           HealthLog[]
+  healthSourceSamples  HealthSourceSample[]
+  healthSourceChoices  HealthSourceChoice[]
+  healthSourceSettings HealthSourceSettings?
   transactions         Transaction[]
   habits               Habit[]
   reminders            Reminder[]
@@ -1525,4 +1528,47 @@ model PhoneSleepSegment {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, start])
+}
+
+// ─── Per-metric data sources (lib/data-sources) ──────────────────────────────
+
+/// What one source said about one day, kept beside HealthLog whether or not it
+/// won, so changing the chosen source re-resolves history without a re-sync.
+/// source: "oura" | "hc" | "hc:<app package>" | "apple" | "manual" | "import".
+/// "_before" is the row as it stood before sources were tracked; "_auto" is
+/// what the automatic rule would hold while a chosen source overrides it.
+model HealthSourceSample {
+  userId     String
+  date       DateTime @db.Date
+  source     String
+  values     Json
+  recordedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, date, source])
+  @@index([userId, source, date])
+}
+
+/// The source the user picked for one metric. No row means Automatic.
+model HealthSourceChoice {
+  userId    String
+  metric    String
+  source    String
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, metric])
+}
+
+model HealthSourceSettings {
+  userId            String    @id
+  /// Keep values that came from the Oura API out of every Emergy AI prompt
+  /// (lib/ai-data-scope). Off unless the user turns it on.
+  excludeOuraFromAi Boolean   @default(false)
+  /// When it was last turned on; chat turns from before then are not resent.
+  excludeOuraSince  DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

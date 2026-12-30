@@ -250,7 +250,9 @@ export function pillBudget(rowHeight: number, laneCount: number, eventCount: num
 function boundKey(value: string | null, isAllDay: boolean): string {
   if (!value) return ""
   if (isAllDay || !value.includes("T")) return value.slice(0, 10)
-  return value
+  // One instant, however its offset is spelled.
+  const ms = Date.parse(value)
+  return Number.isNaN(ms) ? value : String(Math.floor(ms / 60_000))
 }
 
 /**

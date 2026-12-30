@@ -51,6 +51,34 @@ export function eventInstant(e: DayEvent): number {
   return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t
 }
 
+type Mirrored = DayEvent & { end?: string | null; description?: string | null }
+
+const fromGmail = (e: Mirrored) => /g\.co\/calendar|created from an email you received in Gmail/i.test(e.description ?? "")
+
+/**
+ * Google's copy of an event Gmail created (a hotel stay) is all-day, while the
+ * phone's copy of that same event carries check-in and check-out times, so
+ * eventKey never matched them and "Stay at Erika" was drawn twice. Same title,
+ * the phone's copy inside the all-day span, and Gmail's mark on either.
+ */
+export function dropGmailMirrors<G extends Mirrored, D extends Mirrored>(google: G[], device: D[]): D[] {
+  const spans = google.filter(e => e.isAllDay && e.start).map(e => {
+    const from = Date.parse(e.start!.slice(0, 10) + "T00:00:00Z")
+    const to = e.end ? Date.parse(e.end.slice(0, 10) + "T00:00:00Z") : from + 86_400_000
+    return { e, title: e.title.trim().toLowerCase(), from, to }
+  })
+  if (!spans.length) return device
+  const slack = 14 * 3_600_000 // the widest gap between a local day and UTC
+  return device.filter(d => {
+    if (d.isAllDay || !d.start) return true
+    const start = Date.parse(d.start)
+    const end = d.end ? Date.parse(d.end) : start
+    const title = d.title.trim().toLowerCase()
+    return !spans.some(s => s.title === title && (fromGmail(s.e) || fromGmail(d))
+      && start >= s.from - slack && start < s.from + 86_400_000 + slack && end <= s.to + slack)
+  })
+}
+
 /**
  * Calendar events first, then the app's own where they are not already there,
  * the whole list in time order. Ordering per source was the old behaviour, and

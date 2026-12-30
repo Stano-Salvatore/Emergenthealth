@@ -3,6 +3,8 @@ import { plausibleHeartRate, plausibleHrv, plausibleSpo2 } from "@/lib/vitals"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { phoneFieldsRespectingRing, PRECEDENCE_SELECT } from "@/lib/health-precedence"
+import { openSourceWrite } from "@/lib/data-sources-store"
+import { isHcOrigin } from "@/lib/data-sources"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -23,7 +25,11 @@ type DayPayload = {
   caloriesBurned?: number
   totalCalories?: number
   activeMinutes?: number
+  /** The same day per app that wrote into Health Connect, keyed by package. */
+  origins?: Record<string, DayPayload>
 }
+
+const MAX_ORIGINS = 12
 
 // The phone posts its last 30 days every hour. Twice that is room for a
 // catch-up, and anything past it is not a phone — only the newest days are
@@ -47,6 +53,30 @@ function isCalendarDay(s: unknown): s is string {
   if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
   const d = new Date(s + "T00:00:00.000Z")
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s
+}
+
+function readDay(d: DayPayload) {
+  const v = {
+    steps: inRange(d.steps, 0, 200_000),
+    sleepDuration: inRange(d.sleepDurationMin, 0, 1440),
+    deepSleep: inRange(d.deepSleepMin, 0, 1440),
+    remSleep: inRange(d.remSleepMin, 0, 1440),
+    lightSleep: inRange(d.lightSleepMin, 0, 1440),
+    sleepStart: instant(d.sleepStart),
+    sleepEnd: instant(d.sleepEnd),
+    // Plausibility, not just presence: a device that reports a reading
+    // with no value has had it turned into 0 upstream more than once.
+    restingHR: plausibleHeartRate(typeof d.restingHR === "number" ? d.restingHR : null) ?? undefined,
+    hrv: plausibleHrv(typeof d.hrv === "number" ? d.hrv : null) ?? undefined,
+    spo2: plausibleSpo2(typeof d.spo2 === "number" ? d.spo2 : null) ?? undefined,
+    weight: inRange(d.weight, 20, 400, false),
+    caloriesBurned: inRange(d.caloriesBurned, 0, 20_000),
+    totalCalories: inRange(d.totalCalories, 0, 30_000),
+    activeMinutes: inRange(d.activeMinutes, 0, 1440),
+  }
+  const fields = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Partial<typeof v>
+  if (fields.restingHR !== undefined) fields.restingHR = Math.round(fields.restingHR)
+  return fields
 }
 
 export async function POST(req: NextRequest) {
@@ -79,41 +109,32 @@ export async function POST(req: NextRequest) {
   })
   const existingByDay = new Map(existingRows.map(r => [r.date.toISOString().slice(0, 10), r]))
 
+  // Each source's own values are kept, and a source the user chose wins.
+  const sources = await openSourceWrite(userId, valid.map(d => new Date(d.date + "T00:00:00.000Z")))
+
   const writes = valid
     .flatMap(d => {
       const date = new Date(d.date + "T00:00:00.000Z")
-      const v = {
-        steps: inRange(d.steps, 0, 200_000),
-        sleepDuration: inRange(d.sleepDurationMin, 0, 1440),
-        deepSleep: inRange(d.deepSleepMin, 0, 1440),
-        remSleep: inRange(d.remSleepMin, 0, 1440),
-        lightSleep: inRange(d.lightSleepMin, 0, 1440),
-        sleepStart: instant(d.sleepStart),
-        sleepEnd: instant(d.sleepEnd),
-        // Plausibility, not just presence: a device that reports a reading
-        // with no value has had it turned into 0 upstream more than once.
-        restingHR: plausibleHeartRate(typeof d.restingHR === "number" ? d.restingHR : null) ?? undefined,
-        hrv: plausibleHrv(typeof d.hrv === "number" ? d.hrv : null) ?? undefined,
-        spo2: plausibleSpo2(typeof d.spo2 === "number" ? d.spo2 : null) ?? undefined,
-        weight: inRange(d.weight, 20, 400, false),
-        caloriesBurned: inRange(d.caloriesBurned, 0, 20_000),
-        totalCalories: inRange(d.totalCalories, 0, 30_000),
-        activeMinutes: inRange(d.activeMinutes, 0, 1440),
-      }
-      const fields = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Partial<typeof v>
-      if (fields.restingHR !== undefined) fields.restingHR = Math.round(fields.restingHR)
+      const fields = readDay(d)
       // Absent is not zero, and nothing is not a day: a day with no value
       // left to write makes no row.
       if (Object.keys(fields).length === 0) return []
-      const allowed = phoneFieldsRespectingRing(existingByDay.get(d.date) ?? null, fields)
+      sources.record(date, "hc", fields)
+      if (d.origins && typeof d.origins === "object") {
+        for (const [pkg, own] of Object.entries(d.origins).slice(0, MAX_ORIGINS)) {
+          if (own && typeof own === "object" && isHcOrigin("hc:" + pkg)) sources.record(date, "hc:" + pkg, readDay(own))
+        }
+      }
+      const allowed = sources.resolve(date, phoneFieldsRespectingRing(sources.existing(date, existingByDay.get(d.date) ?? null), fields))
       const syncedAt = new Date()
       return [() => prisma.healthLog.upsert({
         where: { userId_date: { userId, date } },
-        create: { userId, date, ...fields, syncedAt },
+        create: { userId, date, ...fields, ...allowed, syncedAt },
         update: { ...allowed, syncedAt },
       })]
     })
 
+  await sources.flush()
   for (let i = 0; i < writes.length; i += WRITE_BATCH) {
     await Promise.all(writes.slice(i, i + WRITE_BATCH).map(w => w()))
   }

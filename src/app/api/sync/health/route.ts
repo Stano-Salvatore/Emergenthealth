@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import { openSourceWrite } from "@/lib/data-sources-store"
 import { phoneFieldsRespectingRing, PRECEDENCE_SELECT } from "@/lib/health-precedence"
 
 export const maxDuration = 60 // Health Connect batches
@@ -84,11 +85,15 @@ export async function POST(req: NextRequest) {
     where: { userId_date: { userId: session.user.id, date: dateObj } },
     select: PRECEDENCE_SELECT,
   }).catch(() => null)
-  const allowed = phoneFieldsRespectingRing(existing, incoming)
+  const sources = await openSourceWrite(session.user.id, [dateObj])
+  sources.record(dateObj, "manual", incoming)
+  const allowed = sources.resolve(dateObj, phoneFieldsRespectingRing(sources.existing(dateObj, existing), incoming))
+  await sources.flush()
   // The form reports these, so it never closes as if a refused field saved.
   const sent = (Object.keys(incoming) as (keyof typeof incoming)[]).filter(k => incoming[k] !== undefined)
-  const written = sent.filter(k => k in allowed)
-  const kept = sent.filter(k => !(k in allowed))
+  const landed = (k: keyof typeof incoming) => k in allowed && (!sources.held(dateObj, k) || allowed[k] === incoming[k])
+  const written = sent.filter(landed)
+  const kept = sent.filter(k => !landed(k))
 
   const log = await prisma.healthLog.upsert({
     where: { userId_date: { userId: session.user.id, date: dateObj } },
@@ -96,6 +101,7 @@ export async function POST(req: NextRequest) {
       userId: session.user.id,
       date: dateObj,
       ...incoming,
+      ...allowed,
       workouts: workouts ?? undefined,
     },
     update: {

@@ -28,6 +28,8 @@ import {
 import { addDaysISO, localDateStr, localTimeStr, zonedDateTime, zonedDayRange } from "@/lib/local-date"
 import { getUserTimezone, userDay } from "@/lib/user-timezone"
 import { phoneNights, hoursLabel } from "@/lib/phone-sleep"
+import { ouraExcluded, withAiScope, withAiScopeStream } from "@/lib/ai-data-scope"
+import { resolveManualWeight } from "@/lib/data-sources-store"
 import { phoneDaySummary } from "@/lib/phone-day"
 import { parseInsightsCache, insightForModel } from "@/lib/insights-cache"
 import { musicRange } from "@/lib/music-days"
@@ -1079,6 +1081,10 @@ async function drinkDayTotals(userId: string): Promise<string> {
 }
 
 export async function executeTool(name: string, input: Record<string, string>, userId: string): Promise<string> {
+  return withAiScope(userId, () => executeToolScoped(name, input, userId))
+}
+
+async function executeToolScoped(name: string, input: Record<string, string>, userId: string): Promise<string> {
   if (name === "create_habit") {
     const schedule = normalizeSchedule({ scheduleDays: input.scheduleDays, timesPerWeek: input.timesPerWeek })
     const reminderTime = typeof input.reminderTime === "string" && parseHhMm(input.reminderTime) != null ? input.reminderTime : null
@@ -1328,10 +1334,11 @@ export async function executeTool(name: string, input: Record<string, string>, u
   if (name === "log_weight") {
     const weight = parseFloat(String(input.weightKg))
     const { dateColumn: today } = await userDay(userId)
+    const resolved = await resolveManualWeight(userId, today, weight).catch(() => weight)
     const savedWeight = await prisma.healthLog.upsert({
       where: { userId_date: { userId, date: today } },
-      create: { userId, date: today, weight },
-      update: { weight },
+      create: { userId, date: today, weight: resolved },
+      update: { weight: resolved },
     }).catch(writeFailed("weight"))
     if (!savedWeight) return "Couldn't save that weight — the log didn't write. Worth retrying."
     return `Logged weight: ${weight}kg for today.`
@@ -2633,6 +2640,12 @@ const CALENDAR_DAYS_AHEAD = 14
 export async function buildSystemPrompt(
   userId: string,
 ): Promise<{ prompt: string; manifest: SourceManifest; live: string }> {
+  return withAiScope(userId, () => buildSystemPromptScoped(userId))
+}
+
+async function buildSystemPromptScoped(
+  userId: string,
+): Promise<{ prompt: string; manifest: SourceManifest; live: string }> {
   const today = new Date()
 
   // The user's IANA timezone (captured by TimezoneDetector into UserPreference).
@@ -3418,7 +3431,7 @@ ${routinesStr ? `## Habit routines (groups they've built)\n${routinesStr}\n` : "
 ${habitsWithStreaks.length === 0 ? "No habits set up yet." : habitsWithStreaks.map((h) => `- ${h.name}: ${h.streak}-${h.unit === "weeks" ? "week" : "day"} streak, ${h.completedToday ? "✓ done today" : h.skippedToday ? "skipped today (streak holds)" : h.dueToday ? "not done yet today" : "not due today"}`).join("\n")}
 
 ## Reminders
-${upcomingReminders.length === 0 ? "No pending reminders." : upcomingReminders.map((r) => `- [${r.priority}] ${r.title}${r.dueDate ? ` — due ${r.dueDate.toISOString().split("T")[0]}` : ""}`).join("\n")}
+${upcomingReminders.length === 0 ? "No pending reminders." : upcomingReminders.map((r) => `- [${r.priority}] ${r.title}${r.dueDate ? ` — due ${r.dueDate.toISOString().split("T")[0]}` : ""}${r.reminderTime ? ` at ${r.reminderTime}` : ""}`).join("\n")}
 
 Be concise, reference real data, and use tools when asked to create or complete things.`
 
@@ -3430,6 +3443,7 @@ Be concise, reference real data, and use tools when asked to create or complete 
   else if (placeAwareness.last) liveLines.push(`Last at ${placeAwareness.last.name}.`)
   if (activeCaffeineMg > 0) liveLines.push(`≈${activeCaffeineMg}mg of caffeine is still active in their system.`)
   if (fastingLive) liveLines.push(fastingLive)
+  if (ouraExcluded()) liveLines.push("The user chose not to share Oura data with you. Health figures here come only from their other sources; if something is missing, say so plainly and do not guess.")
   const live = `LIVE — changes minute to minute, which is why it sits outside the cached prompt above:\n${liveLines.join("\n")}`
 
   return { prompt, manifest, live }
@@ -3513,7 +3527,12 @@ const SUPPORTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "
  * place that knows both halves of the truth: which tools genuinely ran, and
  * what the prompt genuinely contained.
  */
-export async function* streamChatEvents(
+export async function* streamChatEvents(...args: Parameters<typeof streamChatEventsScoped>): AsyncGenerator<ChatEvent> {
+  const [userId, userMessage, messageHistory, images, opts] = args
+  yield* withAiScopeStream(userId, messageHistory, history => streamChatEventsScoped(userId, userMessage, history, images, opts))
+}
+
+async function* streamChatEventsScoped(
   userId: string,
   userMessage: string,
   messageHistory: Array<{ role: "user" | "assistant"; content: string; at?: string | Date | null }>,

@@ -1,5 +1,6 @@
 "use client"
 
+import { SYNC_OVERDUE_HOURS } from "@/lib/sync-status"
 import { useEffect, useState } from "react"
 import { weatherEmoji, weatherLabel } from "@/lib/weather-codes"
 import Link from "next/link"
@@ -60,7 +61,8 @@ function syncedLabel(iso: string | null): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ""
   const sameDay = d.toDateString() === new Date().toDateString()
-  return `Last synced ${sameDay ? "" : d.toLocaleDateString([], { day: "numeric", month: "short" }) + " "}${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+  const late = Date.now() - d.getTime() > SYNC_OVERDUE_HOURS * 3_600_000
+  return `Last synced ${sameDay ? "" : d.toLocaleDateString([], { day: "numeric", month: "short" }) + " "}${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${late ? ", may be out of date" : ""}`
 }
 interface CheckIn { energy: number; mood: number; intention: string | null; waterGoalMl: number }
 

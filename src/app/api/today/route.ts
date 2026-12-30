@@ -152,9 +152,20 @@ export async function GET() {
       due++
       if (days.has(todayStr) || skipDays.has(todayStr)) done++
     }
+    // Health Connect and Apple Health stamp their own keys, not sync_status,
+    // so without these a phone-only account always read "Not synced yet today".
+    const deviceSyncs = await Promise.resolve().then(() => prisma.userPreference.findMany({
+      where: { userId, key: { in: ["health_connect_last_sync", "apple_health_last_sync"] } },
+      select: { value: true },
+    })).catch(() => [] as { value: string }[])
+    const deviceAt = deviceSyncs.map(p => {
+      if (!p.value.startsWith("{")) return p.value
+      try { return String((JSON.parse(p.value) as { at?: string }).at ?? "") } catch { return "" }
+    }).filter(at => !Number.isNaN(Date.parse(at)))
     const syncs = [status["oura"], status["health-connect"]]
       .filter((r): r is NonNullable<typeof r> => !!r && r.ok)
       .map(r => r.at)
+      .concat(deviceAt)
       .sort()
     targets = {
       steps: { value: todayLog?.steps ?? null, goal: goals.steps },

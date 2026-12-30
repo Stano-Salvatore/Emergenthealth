@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma"
 import { Card, CardContent } from "@/components/ui/card"
 import { FitKeyManager } from "@/components/settings/FitKeyManager"
 import { OuraManager } from "@/components/settings/OuraManager"
+import { DataSourcesCard } from "@/components/settings/DataSourcesCard"
 import { HealthConnectManager } from "@/components/settings/HealthConnectManager"
 import { DeviceCalendarManager } from "@/components/settings/DeviceCalendarManager"
 import { DeviceCalendarColors } from "@/components/settings/DeviceCalendarColors"
@@ -339,6 +340,7 @@ export default async function SettingsPage({
         </div>
       )}
       <AppleHealthManager shortcutUrl={readyShortcutUrl()} />
+      <div id="data-sources" className="scroll-mt-4"><DataSourcesCard /></div>
       <div id="goals" className="scroll-mt-4"><GoalsEditor /></div>
       <Link href="/dashboard/cycle" className="block">
         <Card className="hover:bg-muted/30 transition-colors">

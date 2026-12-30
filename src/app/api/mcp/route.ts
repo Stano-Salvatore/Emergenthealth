@@ -1069,6 +1069,8 @@ function buildMcpServer(userId: string): McpServer {
           : []
       })
       const moodLabels = ["", "Awful", "Bad", "Okay", "Good", "Great"]
+      // Both mood tables, the check-in first (lib/mood-series).
+      const dayMood = checkin?.mood ?? moodLog?.mood ?? null
 
       return ok({
         date: d,
@@ -1084,7 +1086,7 @@ function buildMcpServer(userId: string): McpServer {
           distance_km: healthLog.distanceKm,
           active_min: healthLog.activeMinutes,
         } : null,
-        mood: moodLog ? { score: moodLog.mood, label: moodLabels[moodLog.mood], note: moodLog.note } : null,
+        mood: dayMood != null ? { score: dayMood, label: moodLabels[dayMood], note: moodLog?.note ?? null } : null,
         morning_checkin: checkin ? { energy: checkin.energy, mood: checkin.mood, intention: checkin.intention } : null,
         oura_tags: ouraTags
           .map(tag => ({ time: localTimeStr(tz, tag.timestamp), tag: (tag.tagName ?? tag.text ?? "").trim() }))
@@ -1095,7 +1097,7 @@ function buildMcpServer(userId: string): McpServer {
         habits: { completed: habitList.filter(h => h.done).length, skipped: habitList.filter(h => h.skipped).length, total: habitList.length, list: habitList },
         intake: { water_ml: waterMl, water_glasses: Math.round(waterMl / 250 * 10) / 10, coffee_cups: coffeeCups },
         focus: { total_min: focusMin, sessions: focusSessions.length },
-        upcoming_reminders: reminders.map(r => ({ title: r.title, due: r.dueDate?.toISOString().slice(0, 10) })),
+        upcoming_reminders: reminders.map(r => ({ title: r.title, due: r.dueDate?.toISOString().slice(0, 10), reminder_time: r.reminderTime ?? null })),
       })
     },
   )

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import { openSourceWrite } from "@/lib/data-sources-store"
 import {
   parseCsv, combinedFields, importFieldsOverExisting, moodByDay, ISO_DAY, IMPORT_SELECT,
 } from "@/lib/samsung-health-import"
@@ -59,14 +60,17 @@ export async function POST(req: NextRequest) {
   })
   const existingByDay = new Map(existingRows.map(r => [r.date.toISOString().slice(0, 10), r]))
 
+  const sources = await openSourceWrite(userId, usable.map(r => new Date(r.day + "T00:00:00.000Z")))
+  for (const { day, fields } of usable) sources.record(new Date(day + "T00:00:00.000Z"), "import", fields)
+
   let imported = 0
   let unchanged = 0
   let failed = 0
   const writes: (() => Promise<unknown>)[] = []
   for (const { day, fields } of usable) {
-    const allowed = importFieldsOverExisting(existingByDay.get(day) ?? null, fields)
-    if (Object.keys(allowed).length === 0) { unchanged++; continue }
     const date = new Date(day + "T00:00:00.000Z")
+    const allowed = sources.resolve(date, importFieldsOverExisting(sources.existing(date, existingByDay.get(day) ?? null), fields))
+    if (Object.keys(allowed).length === 0) { unchanged++; continue }
     const syncedAt = new Date()
     writes.push(() => prisma.healthLog.upsert({
       where: { userId_date: { userId, date } },
@@ -74,6 +78,7 @@ export async function POST(req: NextRequest) {
       update: { ...allowed, syncedAt },
     }))
   }
+  await sources.flush()
   for (let i = 0; i < writes.length; i += CHUNK) {
     const results = await Promise.allSettled(writes.slice(i, i + CHUNK).map(w => w()))
     for (const r of results) {
