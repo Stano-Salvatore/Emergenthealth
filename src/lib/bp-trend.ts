@@ -89,7 +89,8 @@ export function bpTrendSentence(r: BpTrendResult): string {
     return `Not enough readings to compare yet. The trend needs at least ${MIN_READINGS} readings in the last 14 days and ${MIN_READINGS} in the 30 days before.`
   }
   const s = r.systolicChange!, d = r.diastolicChange!
-  const fmt = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(Math.round(v))
+  // Round first, so a change of -0.4 reads "0" rather than "−0".
+  const fmt = (v: number) => { const n = Math.round(v); return (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n) }
   const change = `${fmt(s)} / ${fmt(d)} mmHg`
   if (r.trend === "stable") return `Stable: the last 14 days are close to the 30 days before (${change}).`
   return `${r.trend === "rising" ? "Rising" : "Falling"}: the last 14 days are ${change} compared with the 30 days before.`

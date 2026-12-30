@@ -14,6 +14,7 @@ import { ALCOHOL_TYPES, ethanolGrams } from "@/lib/body-load"
 import { localDateStr } from "@/lib/local-date"
 import { CONFIDENT_N, MIN_GROUP_DAYS, PERIOD_DAYS } from "@/lib/pattern-rules"
 import { rankPatterns } from "@/lib/pattern-ranking"
+import { judgeNights, type BreathNight } from "@/lib/breathing-nights"
 
 // Shared correlation engine, used by both the /api/insights/correlations route
 // (interactive dashboard) and the correlation-watch cron (pin & watch alerts).
@@ -107,6 +108,8 @@ type DayData = {
   weightKg?: number        // a weigh-in recorded on this day (BodyMeasurement)
   waistCm?: number
   breathingDisturbance?: number // Oura's sleep breathing disturbance index for the night ending this morning
+  /** A workout of 20+ min that was hard (45+ min, or effort 7+/10) or started at 19:00 or later. */
+  hardOrLateWorkout?: boolean
   /**
    * Screen-ons and unlocks between 22:00 and the phone going down, for the
    * night ENDING this morning (lib/phone-day). Absent — never zero — on
@@ -193,7 +196,7 @@ export { PERIOD_DAYS }
  * instead of served, so the change appears immediately rather than after the
  * cache TTL happens to expire.
  */
-export const ENGINE_VERSION = 25
+export const ENGINE_VERSION = 28
 
 /**
  * Both sides need CONFIDENT_N days before a card is called confident, and
@@ -864,8 +867,8 @@ export async function computeCorrelations(
 
     prisma.stravaActivity.findMany({
       where: { userId, day: { gte: since60str } },
-      select: { day: true, movingTimeSec: true },
-    }).catch(() => [] as { day: string; movingTimeSec: number }[]),
+      select: { day: true, movingTimeSec: true, startDate: true, rpe: true },
+    }).catch(() => [] as { day: string; movingTimeSec: number; startDate: Date; rpe: number | null }[]),
 
     prisma.focusSession.findMany({
       where: { userId, type: "focus", endedAt: { gte: since60 } },
@@ -1216,6 +1219,10 @@ export async function computeCorrelations(
   for (const a of stravaRows) {
     const d = getOrCreate(a.day)
     d.workoutMin = (d.workoutMin ?? 0) + Math.round(a.movingTimeSec / 60)
+    const mins = Math.round(a.movingTimeSec / 60)
+    const hard = mins >= 45 || (a.rpe != null && a.rpe >= 7)
+    const late = a.startDate != null && localMinutes(a.startDate) >= 19 * 60
+    if (mins >= 20 && (hard || late)) d.hardOrLateWorkout = true
   }
 
   for (const f of focusRows) {
@@ -1330,6 +1337,25 @@ export async function computeCorrelations(
     if (dateStr < since60str) continue
     getOrCreate(dateStr).waistCm = b.waistCm
   }
+
+  // Overnight breathing, for the breathing patterns below. The rough-night
+  // flag compares each night with the nights before it, so this reaches 45
+  // days further back than the window: otherwise the first week of the
+  // window would have no "usual" to compare against. HealthLog already holds
+  // the source chosen for blood oxygen and breathing rate in Settings.
+  const breathHistory = await prisma.healthLog.findMany({
+    where: { userId, date: { gte: subDays(since60, 45) } },
+    orderBy: { date: "asc" },
+    select: { date: true, spo2: true, breathingRate: true, breathingDisturbance: true, sleepDuration: true },
+  }).catch(() => [] as { date: Date; spo2: number | null; breathingRate: number | null; breathingDisturbance: number | null; sleepDuration: number | null }[])
+  const judgedBreath = judgeNights(breathHistory.map((r): BreathNight => ({
+    date: r.date.toISOString().slice(0, 10),
+    spo2: r.spo2,
+    breathingRate: r.breathingRate,
+    disturbance: r.breathingDisturbance,
+    sleepMinutes: r.sleepDuration,
+  })))
+  const breathByDate = new Map(judgedBreath.map(n => [n.date, n]))
 
   const allDays = [...dayMap.values()].sort((a, b) => a.date.localeCompare(b.date))
   const totalDays = allDays.length
@@ -3596,6 +3622,176 @@ export async function computeCorrelations(
     if (insMood) insights.push(insMood)
   }
 
+  // ── Overnight breathing: what the day before does to the night ───────────
+  //
+  // Three outcomes for the night: blood oxygen (nightly average), breathing
+  // rate (nightly average) and whether it was a rough breathing night — the
+  // same flag the overnight breathing card shows, from the same function
+  // (lib/breathing-nights), so the two can never disagree.
+  //
+  // Only causes with a plausible link to breathing are asked, and each is
+  // read the way the rest of the engine reads it: a silent diary day is not a
+  // sober or caffeine-free day, and a day before a source existed is unknown.
+  {
+    type BreathCause = {
+      key: string
+      title: string
+      high: { chip: string; phrase: string }
+      low: { chip: string; phrase: string }
+      coverage?: string
+      /** How the finding names each side: "after a drink", or "on nights begun after 00:45". */
+      prep: "after" | "on"
+      /** true = exposed, false = not, null = unknown. `night` is the night that follows. */
+      test: (d: DayData, night: DayData) => boolean | null
+    }
+    const pickupVals = allDays.map(d => d.nightPickups).filter((v): v is number => v != null)
+    // Hot means the engine's own heat cut, but never below 25°C: in winter the
+    // personal cut slides down to single digits, and a 9°C day is not hot.
+    const hotDayAt = Math.max(25, cuts.heat.at)
+    const pickupMedian = pickupVals.length >= 10 ? Math.max(1, median(pickupVals)) : null
+
+    const causes: BreathCause[] = [
+      {
+        key: "alcohol", title: "Alcohol", prep: "after",
+        high: { chip: "days with a drink", phrase: "a drink" },
+        low: { chip: "days without", phrase: "a day without" },
+        coverage: coverageNote("a drink"),
+        test: d => drankDay(d),
+      },
+      {
+        key: "caffeine", prep: "after", title: "Heavy Caffeine",
+        high: { chip: `${cafLabel} of caffeine`, phrase: `${cafLabel} of caffeine` },
+        low: { chip: cafUnderLabel, phrase: "less caffeine" },
+        coverage: coverageNote("caffeine"),
+        test: d => (d.logged ? (d.caffeineMg ?? 0) >= cuts.caffeine.at : null),
+      },
+      {
+        key: "late_caffeine", prep: "after", title: "Caffeine After 16:00",
+        high: { chip: "caffeine after 16:00", phrase: "caffeine taken after 16:00" },
+        low: { chip: "all caffeine before 16:00", phrase: "caffeine only before 16:00" },
+        test: d => ((d.caffeineMg ?? 0) <= 0 ? null : (d.lateCaffeineMg ?? 0) > 0),
+      },
+      {
+        key: "late_meal", prep: "after", title: "Late Meals",
+        high: { chip: "last meal after 21:00", phrase: "a last meal after 21:00" },
+        low: { chip: "last meal before 21:00", phrase: "an earlier last meal" },
+        test: d => (d.lastMealMin == null ? null : d.lastMealMin >= 21 * 60),
+      },
+      {
+        // The bedtime belongs to the night itself, not to the day before.
+        key: "bedtime", prep: "on", title: "Late Bedtime",
+        high: { chip: `nights begun after ${bedtimeLabel}`, phrase: `nights begun after ${bedtimeLabel}` },
+        low: { chip: `nights begun before ${bedtimeLabel}`, phrase: `nights begun before ${bedtimeLabel}` },
+        test: (_d, night) => (night.bedtimeMin == null ? null : night.bedtimeMin >= cuts.bedtime.at),
+      },
+      {
+        key: "slept_away", prep: "on", title: "Sleeping Away",
+        high: { chip: "nights away from home", phrase: "nights away from home" },
+        low: { chip: "nights at home", phrase: "nights at home" },
+        test: (_d, night) => night.sleptAway ?? null,
+      },
+      {
+        key: "workout", prep: "after", title: "Hard or Late Workouts",
+        high: { chip: "hard or late workouts", phrase: "a hard or late workout" },
+        low: { chip: "days without a workout", phrase: "a day without a workout" },
+        // Easy, early workouts are left out: neither hard or late, nor a rest day.
+        test: d => {
+          if (!sourceCovers("workout", d.date)) return null
+          if (d.hardOrLateWorkout) return true
+          return (d.workoutMin ?? 0) === 0 ? false : null
+        },
+      },
+      {
+        key: "stress", prep: "after", title: "High Stress",
+        high: { chip: stressLabel, phrase: stressLabel },
+        low: { chip: "less high stress", phrase: "less high stress" },
+        test: d => (d.stressHighMin == null ? null : d.stressHighMin >= cuts.stress.at),
+      },
+      {
+        key: "illness", prep: "after", title: "Illness Symptoms",
+        high: { chip: "days with a symptom logged", phrase: "a day with a symptom logged" },
+        low: { chip: "days without", phrase: "a day without one" },
+        test: d => (sourceCovers("symptoms", d.date) ? Object.keys(d.symptoms ?? {}).length > 0 : null),
+      },
+      {
+        key: "heat", prep: "after", title: "Hot Days",
+        high: { chip: `hot days (${Math.round(hotDayAt)}°C+)`, phrase: `a hot day (${Math.round(hotDayAt)}°C+)` },
+        low: { chip: "cooler days", phrase: "a cooler day" },
+        // The heat cut, never below 25°C: in winter the personal cut
+        // slides down to single digits, and a 9°C day is not a hot day.
+        test: d => (d.tempMaxC == null ? null : d.tempMaxC >= hotDayAt),
+      },
+      {
+        // Phone pickups after 22:00, on the night itself — the engine's
+        // existing measure of late phone use.
+        key: "late_screen", prep: "on", title: "Late Phone Use",
+        high: { chip: "more phone pickups after 22:00", phrase: "nights with more phone pickups after 22:00" },
+        low: { chip: "fewer pickups after 22:00", phrase: "nights with fewer" },
+        test: (_d, night) => (pickupMedian == null || night.nightPickups == null
+          ? null
+          : night.nightPickups >= pickupMedian && night.nightPickups > 0),
+      },
+    ]
+
+    const outcomes = [
+      { key: "spo2", label: "Blood Oxygen", higherIsBetter: true,
+        value: (n: typeof judgedBreath[number]) => n.spo2,
+        say: (hi: number, lo: number, h: string, l: string, prep: string) =>
+          `${cap(prep)} ${h}, overnight blood oxygen averages ${hi}%; ${prep} ${l}, ${lo}%` },
+      { key: "rate", label: "Breathing Rate", higherIsBetter: false,
+        value: (n: typeof judgedBreath[number]) => n.breathingRate,
+        say: (hi: number, lo: number, h: string, l: string, prep: string) =>
+          `${cap(prep)} ${h}, you breathe ${hi} times a minute overnight; ${prep} ${l}, ${lo}` },
+      { key: "rough", label: "Rough Breathing Nights", higherIsBetter: false,
+        value: (n: typeof judgedBreath[number]) =>
+          (n.spo2 == null && n.breathingRate == null && n.disturbance == null ? null : n.rough ? 100 : 0),
+        say: (hi: number, lo: number, h: string, l: string, prep: string) =>
+          (prep === "on"
+            ? `${hi}% of ${h} were rough breathing nights; of ${l}, ${lo}%`
+            : `${hi}% of nights after ${h} were rough breathing nights; after ${l}, ${lo}%`) },
+    ]
+
+    const cap = (w: string) => w[0].toUpperCase() + w.slice(1)
+
+    for (const cause of causes) {
+      for (const outcome of outcomes) {
+        const series = new Split()
+        for (const d of days) {
+          // Bedtime, sleeping away and late phone use describe the night
+          // itself; everything else happened on the day before it.
+          const sameNight = cause.key === "bedtime" || cause.key === "slept_away" || cause.key === "late_screen"
+          const night = sameNight ? d : tonight(d)
+          if (!night) continue
+          const judged = breathByDate.get(night.date)
+          if (!judged) continue
+          // A night under 3 hours is too thin to judge, as on the breathing card.
+          if (judged.sleepMinutes != null && judged.sleepMinutes < 180) continue
+          const side = cause.test(d, night)
+          if (side == null) continue
+          const v = outcome.value(judged)
+          if (v == null) continue
+          series.add(side, v)
+        }
+        // Rough nights are rare, so a rate comparison needs a few of them at all.
+        if (outcome.key === "rough" && series.obs.filter(o => o.v > 0).length < 4) continue
+        const ins = compareGroups({
+          id: `breath_${cause.key}_${outcome.key}`,
+          category: "recovery",
+          emoji: "",
+          title: `${cause.title} & ${outcome.label}`,
+          highGroupLabel: cause.high,
+          lowGroupLabel: cause.low,
+          series,
+          higherIsBetter: outcome.higherIsBetter,
+          findingTemplate: (hi, lo, l) => outcome.say(hi, lo, l.high, l.low, cause.prep),
+        })
+        if (!ins) continue
+        if (cause.coverage) ins.coverage = cause.coverage
+        insights.push(ins)
+      }
+    }
+  }
+
   return insights
   } // end deriveInsights
 
@@ -4523,6 +4719,7 @@ export async function computeCorrelations(
       }
     }
   }
+
 
   // Re-tier once the lag families are folded in, so FDR is fair across all.
   assignTiers(insights)
