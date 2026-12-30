@@ -282,8 +282,7 @@ public class EmergyHeadService extends Service {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT);
         headParams.gravity = Gravity.TOP | Gravity.START;
-        headParams.x = dp(12);
-        headParams.y = dp(160);
+        placeHead();
 
         holder.setOnTouchListener(new HeadTouch());
         head = holder;
@@ -321,8 +320,9 @@ public class EmergyHeadService extends Service {
                         // Clamped to the screen. Dragged past the edge the head
                         // would sit under the status bar or off the side with
                         // no way to get it back except killing the app.
-                        headParams.x = clamp(startX + dx, 0, widthPx() - dp(64));
-                        headParams.y = clamp(startY + dy, 0, heightPx() - dp(60));
+                        android.graphics.Point area = usableArea();
+                        headParams.x = clamp(startX + dx, 0, area.x - dp(64));
+                        headParams.y = clamp(startY + dy, 0, area.y - dp(60));
                         windows.updateViewLayout(head, headParams);
                         removeSpeech();
                         showDropTarget();
@@ -342,8 +342,13 @@ public class EmergyHeadService extends Service {
                         return true;
                     }
                     if (!dragged) { v.performClick(); openApp(); }
+                    else savePosition();
                     return true;
                 }
+                case MotionEvent.ACTION_CANCEL:
+                    hideDropTarget();
+                    if (dragged) savePosition();
+                    return true;
                 default:
                     return false;
             }
@@ -447,11 +452,28 @@ public class EmergyHeadService extends Service {
                 | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
-        // Beside the head, flipping to its other side when there is no room —
-        // otherwise the text runs off the screen on a head parked at the right.
-        boolean rightSide = headParams.x + dp(60) + dp(220) <= widthPx();
-        params.x = rightSide ? headParams.x + dp(60) : Math.max(dp(8), headParams.x - dp(228));
-        params.y = clamp(headParams.y, dp(8), heightPx() - dp(120));
+        // Beside the head when there is room. A head in the middle has no
+        // room on either side, so he speaks just below himself (or above,
+        // when he is near the bottom), without covering his face.
+        android.graphics.Point area = usableArea();
+        params.width = Math.min(dp(220), Math.max(1, area.x - dp(16)));
+        params.y = clamp(headParams.y, dp(8), area.y - dp(120));
+        if (headParams.x + dp(60) + params.width <= area.x) {
+            params.x = headParams.x + dp(60);
+        } else if (headParams.x - params.width - dp(8) >= dp(8)) {
+            params.x = headParams.x - params.width - dp(8);
+        } else {
+            params.x = clamp(headParams.x + dp(28) - params.width / 2,
+                dp(8), area.x - params.width - dp(8));
+            bubble.measure(
+                View.MeasureSpec.makeMeasureSpec(params.width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int bubbleH = bubble.getMeasuredHeight();
+            int below = headParams.y + dp(64);
+            params.y = below + bubbleH <= area.y
+                ? below
+                : clamp(headParams.y - bubbleH - dp(4), 0, area.y - bubbleH);
+        }
 
         speech = bubble;
         spokenMessage = message;
@@ -497,6 +519,75 @@ public class EmergyHeadService extends Service {
         return getResources().getDisplayMetrics().heightPixels;
     }
 
+
+    /** The area the head's window can occupy: between the system bars. */
+    @SuppressWarnings("deprecation")
+    private android.graphics.Point usableArea() {
+        int w, h;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowMetrics metrics = windows.getCurrentWindowMetrics();
+            android.graphics.Rect bounds = metrics.getBounds();
+            android.graphics.Insets insets = metrics.getWindowInsets().getInsetsIgnoringVisibility(
+                android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout());
+            w = bounds.width() - insets.left - insets.right;
+            h = bounds.height() - insets.top - insets.bottom;
+        } else {
+            android.util.DisplayMetrics real = new android.util.DisplayMetrics();
+            windows.getDefaultDisplay().getRealMetrics(real);
+            w = real.widthPixels;
+            h = real.heightPixels;
+            int status = systemDimension("status_bar_height");
+            int nav = systemDimension("navigation_bar_height");
+            if (real.widthPixels <= real.heightPixels) h -= status + nav;
+            else { h -= status; w -= nav; }
+        }
+        if (w <= 0 || h <= 0) {
+            w = widthPx();
+            h = heightPx();
+        }
+        return new android.graphics.Point(w, h);
+    }
+
+    private int systemDimension(String name) {
+        int id = getResources().getIdentifier(name, "dimen", "android");
+        return id != 0 ? getResources().getDimensionPixelSize(id) : 0;
+    }
+
+    /** Centered near the top until the user drops him somewhere; then there. */
+    private void placeHead() {
+        android.graphics.Point area = usableArea();
+        android.content.SharedPreferences prefs =
+            getSharedPreferences(EmergyBubblePlugin.HEAD_PREFS, Context.MODE_PRIVATE);
+        // Center the visible circle, not the extra strip that holds his badge.
+        int x = (area.x - dp(56)) / 2;
+        int y = dp(160);
+        if (prefs.contains(EmergyBubblePlugin.POSITION_X) && prefs.contains(EmergyBubblePlugin.POSITION_Y)) {
+            x = prefs.getInt(EmergyBubblePlugin.POSITION_X, x);
+            y = prefs.getInt(EmergyBubblePlugin.POSITION_Y, y);
+        }
+        headParams.x = clamp(x, 0, area.x - dp(64));
+        headParams.y = clamp(y, 0, area.y - dp(60));
+    }
+
+    /** Stay where he was dropped. Only putting him away forgets this spot. */
+    private void savePosition() {
+        getSharedPreferences(EmergyBubblePlugin.HEAD_PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(EmergyBubblePlugin.POSITION_X, headParams.x)
+            .putInt(EmergyBubblePlugin.POSITION_Y, headParams.y)
+            .apply();
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        main.post(() -> {
+            if (head == null || !head.isAttachedToWindow()) return;
+            removeSpeech();
+            placeHead();
+            windows.updateViewLayout(head, headParams);
+        });
+    }
 
     private static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(value, Math.max(min, max)));
