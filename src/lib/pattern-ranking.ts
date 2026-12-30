@@ -99,6 +99,7 @@ export function rankPatterns<T extends RankableInsight>(insights: readonly T[]):
 
 const SLEEP_PANEL_ASPECT_RE = /^sleep_panel_(.+)_(duration|latency|efficiency|deep|rem|restless)$/
 const SLEEP_PANEL_GATE_RE = /^sleep_panel_(.+)$/
+const BREATH_CAUSE_RE = /^breath_(.+)_(spo2|rate|rough)$/
 
 /**
  * Group key for findings that share the exact same cause and closely related
@@ -112,6 +113,15 @@ export function causeGroupKey(ins: RankableInsight): string | null {
   const gateMatch = SLEEP_PANEL_GATE_RE.exec(id)
   if (gateMatch) return `sleep_panel:${gateMatch[1]}`
   if (id === "slept_away_sleep" || id === "slept_away_duration") return "slept_away:sleep"
+  // Overnight breathing cards join the card for the same cause, so e.g.
+  // "Alcohol & Breathing Rate" is listed under the Alcohol sleep card.
+  const breath = BREATH_CAUSE_RE.exec(id)
+  if (breath) {
+    const cause = breath[1]
+    if (cause === "alcohol" || cause === "caffeine" || cause === "late_caffeine" || cause === "bedtime") return `sleep_panel:${cause}`
+    if (cause === "slept_away") return "slept_away:sleep"
+    return `breath:${cause}`
+  }
   return null
 }
 
