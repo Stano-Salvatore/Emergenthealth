@@ -344,8 +344,21 @@ public class EmergyHeadService extends Service {
         bubble.setPadding(dp(12), dp(10), dp(12), dp(10));
         bubble.setMaxLines(4);
         bubble.setElevation(dp(8));
-        bubble.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openApp(); }
+        bubble.setClickable(true);
+        // A touch listener rather than a click listener: on some phones a
+        // click on a non-focusable overlay never completes, and the bubble
+        // just sat there. A press that lifts without moving opens the chat.
+        bubble.setOnTouchListener(new View.OnTouchListener() {
+            private float sx, sy;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                if (e.getAction() == MotionEvent.ACTION_DOWN) { sx = e.getRawX(); sy = e.getRawY(); return true; }
+                if (e.getAction() == MotionEvent.ACTION_UP
+                    && Math.abs(e.getRawX() - sx) < dp(12) && Math.abs(e.getRawY() - sy) < dp(12)) {
+                    v.performClick();
+                    openApp();
+                }
+                return true;
+            }
         });
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
