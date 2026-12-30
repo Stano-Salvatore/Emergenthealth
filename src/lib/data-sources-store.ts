@@ -138,6 +138,14 @@ class Batch {
     this.put(k, BEFORE, this.rows.get(k)?.ringAt != null ? { ...values, ring: 1 } : values)
   }
 
+  /** A source's values exactly as read now; columns missing from it are gone. */
+  replace(k: string, source: string, incoming: object) {
+    const values = toValues(incoming, true)
+    if (!Object.keys(values).length) { this.put(k, source, null); return }
+    this.remember(k)
+    this.put(k, source, values)
+  }
+
   record(k: string, source: string, incoming: object) {
     const values = toValues(incoming, true)
     if (!Object.keys(values).length) return
@@ -180,6 +188,13 @@ export interface SourceWrite {
   existing<T extends object | null | undefined>(date: Date, row: T): T
   /** Keep one source's own values for the day. */
   record(date: Date, source: string, incoming: object): void
+  /**
+   * Replace one source's values for the day with what was just read. Unlike
+   * record(), a column the source no longer has is dropped, not kept.
+   */
+  replace(date: Date, source: string, incoming: object | null): void
+  /** The Health Connect apps that have a sample for the day. */
+  origins(date: Date): string[]
   /** Adjust what a writer's automatic rule allowed. */
   resolve<T extends object>(date: Date, allowed: T): T
   /** True when a chosen source holds this column on that day. */
@@ -192,6 +207,8 @@ export interface SourceWrite {
 const NOOP: SourceWrite = {
   existing: (_d, row) => row,
   record: () => {},
+  replace: () => {},
+  origins: () => [],
   resolve: (_d, allowed) => allowed,
   held: () => false,
   chosen: () => undefined,
@@ -222,6 +239,12 @@ export async function openSourceWrite(userId: string, dates: Date[]): Promise<So
       return row && snap ? { ...row, ...toColumns(snap) } : row
     },
     record(date, source, incoming) { batch.record(dayKey(date), source, incoming) },
+    replace(date, source, incoming) {
+      const k = dayKey(date)
+      if (incoming) batch.replace(k, source, incoming)
+      else batch.put(k, source, null)
+    },
+    origins(date) { return Object.keys(batch.samples.get(dayKey(date)) ?? {}).filter(s => s.startsWith("hc:")) },
     resolve(date, allowed) {
       const k = dayKey(date)
       const before = batch.auto(k)
