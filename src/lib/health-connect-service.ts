@@ -137,6 +137,7 @@ export type DayPayload = {
   weight?: number        // kg
   caloriesBurned?: number
   totalCalories?: number
+  origins?: Record<string, DayPayload>
 }
 
 /**
@@ -165,18 +166,13 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
   if (!hc) return { days: [], failedTypes: [] }
 
   const endTime = new Date()
-  const startTime = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+  // From a local midnight. Starting exactly 30 x 24 h ago cut the oldest day
+  // in two, and each sync overwrote that day's full count with the remainder.
+  const startTime = new Date(endTime)
+  startTime.setDate(startTime.getDate() - 29)
+  startTime.setHours(0, 0, 0, 0)
+  const firstDay = dateStr(startTime)
   const timeRangeFilter = { type: "between" as const, startTime, endTime }
-
-  const dayMap = new Map<string, DayPayload>()
-  const getDay = (d: string) => {
-    if (!dayMap.has(d)) dayMap.set(d, { date: d })
-    return dayMap.get(d)!
-  }
-
-  const hrMap = new Map<string, number[]>()
-  const hrvMap = new Map<string, number[]>()
-  const spo2Map = new Map<string, number[]>()
 
   // A refused type still reads as an empty list downstream — but its NAME is
   // collected now, so the sync outcome can say which reads failed this run
@@ -200,6 +196,45 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
     }
   }
 
+  const all: Record<string, HcRecord[]> = {}
+  for (const type of ["Steps","SleepSession","RestingHeartRate","HeartRateVariabilityRmssd","OxygenSaturation","Weight","ActiveCaloriesBurned","TotalCaloriesBurned"]) all[type] = await safeRead(type)
+  // A night that began before the window was cut off by it.
+  all.SleepSession = all.SleepSession.filter(r => dateStr(new Date(r.endTime)) > firstDay)
+  const days = aggregateDays(all).filter(d => d.date >= firstDay)
+
+  // The same days per app, so one app can be chosen in Data sources.
+  const origins = new Set<string>()
+  for (const list of Object.values(all)) for (const r of list) {
+    const o = r.metadata?.dataOrigin
+    if (typeof o === "string" && o) origins.add(o)
+  }
+  const byDate = new Map(days.map(d => [d.date, d]))
+  for (const origin of origins) {
+    const own = Object.fromEntries(Object.entries(all).map(([t, list]) => [t, list.filter(r => r.metadata?.dataOrigin === origin)]))
+    for (const d of aggregateDays(own)) {
+      const day = byDate.get(d.date)
+      if (day) (day.origins ??= {})[origin] = d
+    }
+  }
+
+  return { days, failedTypes }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type HcRecord = any
+
+function aggregateDays(records: Record<string, HcRecord[]>): DayPayload[] {
+  const recs = (type: string) => records[type] ?? []
+  const dayMap = new Map<string, DayPayload>()
+  const getDay = (d: string) => {
+    if (!dayMap.has(d)) dayMap.set(d, { date: d })
+    return dayMap.get(d)!
+  }
+
+  const hrMap = new Map<string, number[]>()
+  const hrvMap = new Map<string, number[]>()
+  const spo2Map = new Map<string, number[]>()
+
   // Steps and calories: summed per app, then the largest single app's total
   // kept. Two apps writing the same walk (Samsung Health's pedometer and the
   // Oura app) both come back from readRecords — Health Connect de-duplicates
@@ -214,12 +249,12 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
   }
 
   // ── Steps ─────────────────────────────────────────────────────────────────
-  for (const r of await safeRead("Steps")) {
+  for (const r of recs("Steps")) {
     addByOrigin("steps", dateStr(new Date(r.startTime)), r, r.count ?? 0)
   }
 
   // ── Sleep (longest session wins; stages summed) ───────────────────────────
-  for (const r of await safeRead("SleepSession")) {
+  for (const r of recs("SleepSession")) {
     const start = new Date(r.startTime)
     const end = new Date(r.endTime)
     const d = dateStr(end) // attribute sleep to wake-up day
@@ -238,6 +273,8 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
         else if (stage.stage === 5) deep += dur
         else if (stage.stage === 6) rem += dur
       }
+      // A shorter session's stages must not stay attached to this one.
+      delete day.deepSleepMin; delete day.remSleepMin; delete day.lightSleepMin
       if (deep > 0) day.deepSleepMin = deep
       if (rem > 0) day.remSleepMin = rem
       if (light > 0) day.lightSleepMin = light
@@ -245,7 +282,7 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
   }
 
   // ── Resting HR (average per day) ─────────────────────────────────────────
-  for (const r of await safeRead("RestingHeartRate")) {
+  for (const r of recs("RestingHeartRate")) {
     const d = dateStr(new Date(r.time))
     if (!hrMap.has(d)) hrMap.set(d, [])
     // Skipped when absent, not counted as zero. These lists are averaged, so a
@@ -256,21 +293,21 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
   }
 
   // ── HRV (average per day) ─────────────────────────────────────────────────
-  for (const r of await safeRead("HeartRateVariabilityRmssd")) {
+  for (const r of recs("HeartRateVariabilityRmssd")) {
     const d = dateStr(new Date(r.time))
     if (!hrvMap.has(d)) hrvMap.set(d, [])
     if (r.heartRateVariabilityMillis != null) hrvMap.get(d)!.push(r.heartRateVariabilityMillis)
   }
 
   // ── SpO₂ (average per day) ───────────────────────────────────────────────
-  for (const r of await safeRead("OxygenSaturation")) {
+  for (const r of recs("OxygenSaturation")) {
     const d = dateStr(new Date(r.time))
     if (!spo2Map.has(d)) spo2Map.set(d, [])
     if (r.percentage?.value != null) spo2Map.get(d)!.push(r.percentage.value)
   }
 
   // ── Weight (latest per day) ───────────────────────────────────────────────
-  for (const r of await safeRead("Weight")) {
+  for (const r of recs("Weight")) {
     const d = dateStr(new Date(r.time))
     const kg = r.weight?.unit === "kilogram"
       ? r.weight.value
@@ -283,12 +320,12 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
   }
 
   // ── Active calories ───────────────────────────────────────────────────────
-  for (const r of await safeRead("ActiveCaloriesBurned")) {
+  for (const r of recs("ActiveCaloriesBurned")) {
     addByOrigin("active", dateStr(new Date(r.startTime)), r, toKcal(r.energy))
   }
 
   // ── Total calories ────────────────────────────────────────────────────────
-  for (const r of await safeRead("TotalCaloriesBurned")) {
+  for (const r of recs("TotalCaloriesBurned")) {
     addByOrigin("total", dateStr(new Date(r.startTime)), r, toKcal(r.energy))
   }
 
@@ -312,7 +349,7 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
     const a = avg(vals); if (a != null) getDay(d).spo2 = Math.round(a * 10) / 10
   }
 
-  return { days: [...dayMap.values()], failedTypes }
+  return [...dayMap.values()]
 }
 
 function toKcal(energy: { unit: string; value: number } | null | undefined): number {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import { ouraExcluded, withAiScope } from "@/lib/ai-data-scope"
 import Anthropic from "@anthropic-ai/sdk"
 import { addDaysISO, localDateStr, localTimeStr, zonedDayRange } from "@/lib/local-date"
 import { parseInsightsCache, insightForModel } from "@/lib/insights-cache"
@@ -57,6 +58,10 @@ export async function GET(req: NextRequest) {
 
   const userId = session.user.id
   const firstName = session.user.name?.split(" ")[0] ?? "there"
+  return withAiScope(userId, () => briefing(req, userId, firstName))
+}
+
+async function briefing(req: NextRequest, userId: string, firstName: string) {
 
   // Cache one brief per *user's* day. Keying on the server's UTC date meant
   // that around midnight the brief could be served for the wrong day, or
@@ -66,7 +71,8 @@ export async function GET(req: NextRequest) {
   // v2: the brief's shape changed to sleep first, then the day ahead. A
   // brief cached that morning in the old shape would otherwise be served
   // until the period turned.
-  const cacheKey = `daily_briefing_v2_${todayStr}`
+  // A brief written with Oura data is never reused once Oura is excluded.
+  const cacheKey = `daily_briefing_v2_${ouraExcluded() ? "nooura_" : ""}${todayStr}`
 
   // The brief reads differently at 07:00 than at 19:00 — a morning text plans
   // the day, an evening one reads back over it. Boundaries match periodFor()

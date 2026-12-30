@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { openSourceWrite } from "@/lib/data-sources-store"
 import { appleHealthKeyUser, hashKey } from "@/lib/apple-health-key"
 import { readAppleHealthDay } from "@/lib/apple-health"
 import { phoneFieldsRespectingRing, PRECEDENCE_SELECT } from "@/lib/health-precedence"
@@ -56,11 +57,13 @@ export async function POST(req: NextRequest) {
   const { date, ignored, location } = read
   let fields = read.fields
   const kept: string[] = []
+  const sources = await openSourceWrite(userId, [new Date(`${date}T00:00:00.000Z`)])
+  sources.record(new Date(`${date}T00:00:00.000Z`), "apple", read.fields)
 
   // Apple's HRV is SDNN; the ring's, and the column's, is RMSSD. With a ring
   // connected, Apple's would fill the days the ring was off with a different
   // measure on the same chart — so it stays out.
-  if (fields.hrv !== undefined && await prisma.ouraToken.findUnique({ where: { userId }, select: { userId: true } }).catch(() => null)) {
+  if (fields.hrv !== undefined && sources.chosen("hrv") !== "apple" && await prisma.ouraToken.findUnique({ where: { userId }, select: { userId: true } }).catch(() => null)) {
     const { hrv: _sdnn, ...rest } = fields
     void _sdnn
     fields = rest
@@ -85,18 +88,21 @@ export async function POST(req: NextRequest) {
       where: { userId_date: { userId, date: day } },
       select: PRECEDENCE_SELECT,
     })
-    allowed = phoneFieldsRespectingRing(existing, fields)
+    allowed = sources.resolve(day, phoneFieldsRespectingRing(sources.existing(day, existing), fields))
+    await sources.flush()
     await prisma.healthLog.upsert({
       where: { userId_date: { userId, date: day } },
-      create: { userId, date: day, ...fields, syncedAt },
+      create: { userId, date: day, ...fields, ...allowed, syncedAt },
       update: { ...allowed, syncedAt },
     })
   }
 
+  if (Object.keys(fields).length === 0) await sources.flush()
+  const landed = Object.entries(allowed).filter(([k, v]) => k in fields && (!sources.held(day, k) || String(v) === String((fields as Record<string, unknown>)[k])))
   const saved = Object.fromEntries(
-    Object.entries(allowed).map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v]),
+    landed.map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v]),
   )
-  kept.push(...Object.keys(fields).filter(k => !(k in allowed)))
+  kept.push(...Object.keys(fields).filter(k => !(k in saved)))
 
   // The phone's position as this run saw it, stored as the phone's own
   // tracking stores it — the same rows, ids and visit detection — since on an

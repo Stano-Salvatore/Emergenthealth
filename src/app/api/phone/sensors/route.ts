@@ -16,6 +16,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createHash } from "node:crypto"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import { afterPhoneNights } from "@/lib/data-sources-store"
 
 export const runtime = "nodejs"
 
@@ -135,6 +136,8 @@ export async function POST(req: NextRequest) {
     `[phone-sensors] user=${userId} ambient=${a.count}/${received(body.ambient)} ` +
     `events=${e.count}/${received(body.phoneEvents)} sleep=${s.count}/${received(body.sleep)} (new/received)`,
   )
+
+  if (s.count > 0) await afterPhoneNights(userId)
 
   return NextResponse.json({ ok: true, ambient: a.count, phoneEvents: e.count, sleep: s.count })
 }

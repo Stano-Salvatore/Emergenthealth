@@ -148,6 +148,8 @@ const MIDNIGHT_ALLOWED: string[] = [
   "src/app/api/strava/activities/route.ts",
   // The no-timezone fallback branch, documented at the call.
   "src/lib/day-location.ts",
+  // Runs only inside the Android app, so this is the phone's own midnight.
+  "src/lib/health-connect-service.ts",
 ]
 
 describe("midnight is the user's midnight, not the server's", () => {

@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client"
 import { PrismaNeon } from "@prisma/adapter-neon"
 import { neonConfig } from "@neondatabase/serverless"
+import { currentAiScope, scopeQuery } from "@/lib/ai-scope-filter"
 
 // Local development against a plain Postgres.
 //
@@ -37,6 +38,31 @@ function createPrismaClient() {
   })
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient()
+const basePrisma = globalForPrisma.prisma ?? createPrismaClient()
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma
+if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = basePrisma
+
+// While an AI prompt is built with Oura data excluded (lib/ai-data-scope),
+// queries go through a filtering client. Everywhere else this is the plain one.
+let scopedPrisma: PrismaClient | null = null
+function scoped(): PrismaClient {
+  scopedPrisma ??= basePrisma.$extends({
+    query: {
+      $allOperations({ model, operation, args, query }) {
+        const scope = currentAiScope()
+        if (!scope) return query(args)
+        const delegate = model ? (basePrisma as unknown as Record<string, Record<string, (a: unknown) => Promise<unknown>>>)[model[0].toLowerCase() + model.slice(1)] : null
+        return scopeQuery(scope, model, operation, args, (a, op) => (delegate ? delegate[op ?? operation](a) : query(a)))
+      },
+    },
+  }) as unknown as PrismaClient
+  return scopedPrisma
+}
+
+export const prisma = new Proxy(basePrisma, {
+  get(target, prop) {
+    const client = currentAiScope() ? scoped() : target
+    const value = Reflect.get(client, prop)
+    return typeof value === "function" && typeof prop === "string" && prop.startsWith("$") ? value.bind(client) : value
+  },
+})

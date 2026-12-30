@@ -1,3 +1,4 @@
+import { agoLabel } from "@/lib/sync-status"
 import { Suspense } from "react"
 import { auth } from "@/auth"
 import { scoreHex, scoreText } from "@/lib/score-color"
@@ -620,7 +621,7 @@ export default async function DashboardPage() {
                   <p className="text-xs text-muted-foreground">Latest · {format(latestHealth.date,"EEE MMM d")}</p>
                   {latestHealth.syncedAt && (
                     <p className="text-[10px] text-muted-foreground/50">
-                      Synced {Math.round((Date.now() - new Date(latestHealth.syncedAt).getTime()) / 60000)}m ago
+                      Last synced {agoLabel(new Date(latestHealth.syncedAt).toISOString())}
                     </p>
                   )}
                 </div>

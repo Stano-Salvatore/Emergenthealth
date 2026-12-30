@@ -10,6 +10,7 @@ import { estimateCaffeine } from "@/lib/caffeine"
 import { userToday } from "@/lib/user-timezone"
 import { addDaysISO } from "@/lib/local-date"
 import { isMeasuredNight } from "@/lib/sleep-quality"
+import { openSourceWrite } from "@/lib/data-sources-store"
 import type { EndpointOutcome } from "@/lib/sync-status"
 
 type OuraActivity = {
@@ -152,6 +153,16 @@ export async function syncOuraForUser(userId: string): Promise<OuraSyncResult> {
       ...Object.keys(resilience),
     ])
 
+    // Every endpoint failing is a failed sync (a revoked token, an outage),
+    // not a quiet month. Reporting success kept "last synced" fresh over it.
+    const outcomes = Object.values(endpoints)
+    const failure = outcomes.find(o => o.state === "failed")
+    if (failure?.state === "failed" && outcomes.every(o => o.state === "failed")) {
+      return { ok: false, error: `Oura sync failed: ${failure.reason}` }
+    }
+
+    const sources = await openSourceWrite(userId, Array.from(allDates).map(d => new Date(d + "T00:00:00.000Z")))
+
     const upserts = Array.from(allDates).map(async dateStr => {
       const date = new Date(dateStr + "T00:00:00.000Z")
       // A session the ring wasn't awake for isn't a night. Dropping it here
@@ -246,10 +257,14 @@ export async function syncOuraForUser(userId: string): Promise<OuraSyncResult> {
         ringAt: new Date(),
       }
 
+      sources.record(date, "oura", unworn
+        ? { ...fields, ...Object.fromEntries(Object.keys(activityFields(a)).map(c => [c, null])) }
+        : fields)
+      const resolved = sources.resolve(date, fields)
       const written = await prisma.healthLog.upsert({
         where: { userId_date: { userId, date } },
-        create: { userId, date, ...fields },
-        update: fields,
+        create: { userId, date, ...resolved },
+        update: resolved,
       })
       // Syncs before this one stored the unworn day's zeros. Cleared only where
       // the column still holds exactly what the ring sent: a Health Connect
@@ -257,6 +272,7 @@ export async function syncOuraForUser(userId: string): Promise<OuraSyncResult> {
       // every sync.
       if (unworn) {
         for (const [col, value] of Object.entries(activityFields(a))) {
+          if (sources.held(date, col)) continue
           await prisma.healthLog.updateMany({
             where: { userId, date, [col]: value },
             data: { [col]: null },
@@ -267,6 +283,7 @@ export async function syncOuraForUser(userId: string): Promise<OuraSyncResult> {
     })
 
     const results = await Promise.all(upserts)
+    await sources.flush()
 
     // Sync Oura tags (best-effort — table may not exist yet)
     let tagsSynced = 0

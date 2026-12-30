@@ -7,11 +7,12 @@
 // one was typed with more care.
 
 import { prisma } from "@/lib/prisma"
+import { chosenWeightDays } from "@/lib/data-sources-store"
 import { mergeWeightSeries, type WeightPoint } from "@/lib/weight-trend"
 
 export async function loadWeightSeries(userId: string, days = 120): Promise<WeightPoint[]> {
   const since = new Date(Date.now() - days * 86_400_000)
-  const [logs, measurements] = await Promise.all([
+  const [logs, measurements, chosen] = await Promise.all([
     prisma.healthLog.findMany({
       where: { userId, date: { gte: since }, weight: { not: null } },
       select: { date: true, weight: true },
@@ -20,10 +21,14 @@ export async function loadWeightSeries(userId: string, days = 120): Promise<Weig
       where: { userId, date: { gte: since }, weightKg: { not: null } },
       select: { date: true, weightKg: true },
     }).catch(() => [] as { date: Date; weightKg: number | null }[]),
+    chosenWeightDays(userId, since),
   ])
+  const logged = logs.map(l => ({ date: l.date.toISOString().slice(0, 10), kg: l.weight! }))
   return mergeWeightSeries(
-    logs.map(l => ({ date: l.date.toISOString().slice(0, 10), kg: l.weight! })),
+    logged,
     measurements.map(m => ({ date: m.date.toISOString().slice(0, 10), kg: m.weightKg! })),
+    // A source the user chose in Data sources outranks both.
+    logged.filter(p => chosen.has(p.date)),
   )
 }
 

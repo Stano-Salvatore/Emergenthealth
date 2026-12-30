@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { withAiScope } from "@/lib/ai-data-scope"
 import { loadMoodSeries } from "@/lib/mood-series"
 import Anthropic from "@anthropic-ai/sdk"
 import { format } from "date-fns"
@@ -70,6 +71,10 @@ export function stepsLine(thisWeek: (number | null)[], prevWeek: (number | null)
  * (no health data or check-ins all week).
  */
 export async function generateWeeklyReview(userId: string, timezone?: string): Promise<WeeklyReview | null> {
+  return withAiScope(userId, () => generateWeeklyReviewScoped(userId, timezone))
+}
+
+async function generateWeeklyReviewScoped(userId: string, timezone?: string): Promise<WeeklyReview | null> {
   if (!process.env.ANTHROPIC_API_KEY) return null
 
   // The week is the USER'S week. The cron fires on their local Sunday

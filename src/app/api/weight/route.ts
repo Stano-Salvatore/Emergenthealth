@@ -1,5 +1,6 @@
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import { resolveManualWeight } from "@/lib/data-sources-store"
 import { userToday } from "@/lib/user-timezone"
 import { NextResponse } from "next/server"
 import { loadWeightSeries } from "@/lib/weight-series"
@@ -37,10 +38,11 @@ export async function POST(req: Request) {
   const dateStr = date ?? await userToday(userId)
   const dateObj = new Date(dateStr + "T00:00:00.000Z")
 
+  const resolved = await resolveManualWeight(userId, dateObj, weight)
   const log = await prisma.healthLog.upsert({
     where: { userId_date: { userId, date: dateObj } },
-    create: { userId, date: dateObj, weight },
-    update: { weight },
+    create: { userId, date: dateObj, weight: resolved },
+    update: { weight: resolved },
     select: { date: true, weight: true },
   })
 
@@ -52,5 +54,5 @@ export async function POST(req: Request) {
     update: { weightKg: weight },
   }).catch(() => null)
 
-  return NextResponse.json({ date: log.date.toISOString().split("T")[0], weight: log.weight })
+  return NextResponse.json({ date: log.date.toISOString().split("T")[0], weight: resolved === weight ? log.weight : weight })
 }

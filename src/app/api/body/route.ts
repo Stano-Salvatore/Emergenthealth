@@ -1,5 +1,6 @@
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import { chosenWeightDays, forgetWeight, resolveManualWeight } from "@/lib/data-sources-store"
 import { NextResponse } from "next/server"
 import { calcBmi, mergeBodyHistory, type BodyHistoryRow } from "@/lib/body-history"
 import { loadWeightSeries } from "@/lib/weight-series"
@@ -29,10 +30,13 @@ export async function GET() {
     loadWeightSeries(userId, 3650),
   ])
 
+  // Where the user chose another source for weight, that source's value shows.
+  const chosen = await chosenWeightDays(userId, new Date(0))
+  const chosenKg = new Map(series.filter(p => chosen.has(p.date)).map(p => [p.date, p.kg]))
   const rows: BodyHistoryRow[] = measurements.map(m => ({
     id: m.id,
     date: m.date.toISOString().split("T")[0],
-    weightKg: m.weightKg,
+    weightKg: chosenKg.get(m.date.toISOString().split("T")[0]) ?? m.weightKg,
     waistCm: m.waistCm,
     hipsCm: m.hipsCm,
     chestCm: m.chestCm,
@@ -101,10 +105,11 @@ export async function POST(req: Request) {
   // Keep HealthLog.weight in step so Metrics, the brief and any reader that
   // still looks at the daily log see the same number Body just saved.
   if (typeof weightKg === "number") {
+    const weight = await resolveManualWeight(userId, dateObj, weightKg).catch(() => weightKg)
     await prisma.healthLog.upsert({
       where: { userId_date: { userId, date: dateObj } },
-      create: { userId, date: dateObj, weight: weightKg },
-      update: { weight: weightKg },
+      create: { userId, date: dateObj, weight },
+      update: { weight },
     }).catch(() => null)
   }
 
@@ -131,6 +136,7 @@ export async function DELETE(req: Request) {
   // The history is merged, so a leftover HealthLog weight would put the
   // deleted weigh-in straight back on the next load.
   if (row?.weightKg != null) {
+    await forgetWeight(userId, row.date)
     await prisma.healthLog.updateMany({
       where: { userId, date: row.date },
       data: { weight: null },
