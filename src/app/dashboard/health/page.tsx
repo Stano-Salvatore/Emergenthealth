@@ -39,6 +39,7 @@ import { loadHeartPoints } from "@/lib/health-connect-import"
 import { InfoNote } from "@/components/ui/info-note"
 import { loadMoodByDay, moodDay } from "@/lib/mood-series"
 import { loadWeightSeries } from "@/lib/weight-series"
+import { RelevantPatterns } from "@/components/insights/RelevantPatterns"
 
 interface StravaActivityRow {
   id: string
@@ -1046,6 +1047,8 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
           </CardContent>
         </Card>
       )}
+
+      <RelevantPatterns categories={["sleep", "recovery", "heart"]} limit={2} eyebrow="Sleep & recovery patterns" />
     </div>
   )
 }

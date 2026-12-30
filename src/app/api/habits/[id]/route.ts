@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { normalizeSchedule } from "@/lib/habit-schedule"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 export async function PATCH(
   req: NextRequest,
@@ -32,6 +33,7 @@ export async function PATCH(
   })
 
   if (habit.count === 0) return NextResponse.json({ error: "Not found" }, { status: 404 })
+  void markHealthDataChanged(session.user.id)
   return NextResponse.json({ success: true })
 }
 
@@ -44,5 +46,6 @@ export async function DELETE(
 
   const { id } = await params
   await prisma.habit.deleteMany({ where: { id, userId: session.user.id } })
+  void markHealthDataChanged(session.user.id)
   return NextResponse.json({ success: true })
 }

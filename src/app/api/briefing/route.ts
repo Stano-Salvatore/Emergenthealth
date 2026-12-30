@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma"
 import { ouraExcluded, withAiScope } from "@/lib/ai-data-scope"
 import Anthropic from "@anthropic-ai/sdk"
 import { addDaysISO, localDateStr, localTimeStr, zonedDayRange } from "@/lib/local-date"
-import { parseInsightsCache, insightForModel } from "@/lib/insights-cache"
+import { insightForModel } from "@/lib/insights-cache"
+import { formatComputedDate, loadPatternsForUser } from "@/lib/insights-read"
 import { getUserTimezone } from "@/lib/user-timezone"
 import { classifyOuraTag } from "@/lib/oura-tag-classify"
 import { normalizeSupplement, cleanLabel } from "@/lib/supplement-normalize"
@@ -308,9 +309,7 @@ async function briefing(req: NextRequest, userId: string, firstName: string) {
 
     // Whatever the correlation engine last concluded — no recompute here, the
     // brief should be fast and the cache is refreshed daily anyway.
-    prisma.userPreference.findUnique({
-      where: { userId_key: { userId, key: "insights_cache:overall" } },
-    }).catch(() => null),
+    loadPatternsForUser(userId, { includeYear: true, refreshIfStale: true }).catch(() => null),
 
     prisma.$queryRaw<{ tagName: string | null; text: string | null; timestamp: Date }[]>`
       SELECT "tagName", "text", "timestamp" FROM "OuraTag"
@@ -598,12 +597,13 @@ async function briefing(req: NextRequest, userId: string, firstName: string) {
   // brief can connect this morning to a pattern rather than just narrate it.
   // Each with its caveats, or a card the Insights page marks as bedtime or
   // weekends in disguise reaches the model as a plain fact.
-  const solid = parseInsightsCache(insightsRow?.value).insights
-    .filter(i => i.tier === "strong" && (i.finding ?? i.title))
+  const solid = (insightsRow?.combined ?? [])
+    .filter(({ insight: i }) => i.tier === "strong" && (i.finding ?? i.title))
     .slice(0, 2)
-    .map(i => insightForModel(i))
-  if (solid.length > 0) {
-    lines.push(`Established patterns for this user (a "caveat:" stays with its pattern — never state that pattern as settled): ${solid.join(" | ")}.`)
+    .map(({ period, insight: i }) => `[${period === "1y" ? "1-year" : "90-day"}] ${insightForModel(i)}`)
+  if (solid.length > 0 && insightsRow) {
+    const asOf = formatComputedDate(insightsRow.overallAt ?? insightsRow.yearAt)
+    lines.push(`Established patterns for this user (calculated ${asOf}; a "caveat:" stays with its pattern — never state that pattern as settled): ${solid.join(" | ")}.`)
   }
 
   // Anything genuinely unusual for this person today. Population norms are

@@ -17,6 +17,7 @@ import { computeBestStreak, computeCompletionRate } from "@/lib/streak"
 import { WEEKDAY_SHORT, isScheduledOn, makeOffDay } from "@/lib/habit-schedule"
 import { format, subDays } from "date-fns"
 import { resyncNotifications } from "@/lib/native/notifications"
+import { RelevantPatterns } from "@/components/insights/RelevantPatterns"
 
 // Google Play forbids external purchase links inside the app, so /pricing
 // redirects to the dashboard there — an upsell button would just dead-end.
@@ -1349,6 +1350,8 @@ export default function HabitsPage() {
           )}
         </div>
       )}
+
+      <RelevantPatterns categories={["habits", "streaks", "consistency"]} keywords={["habit"]} limit={2} eyebrow="Habit patterns" />
     </div>
   )
 }

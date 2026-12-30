@@ -20,6 +20,7 @@ import { atFromChoice, canBackfillDay, BACKFILL_MAX_DAYS, type WhenChoice } from
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { DrinkGlyph, drinkIcon } from "@/components/crafted/log-icons"
+import { RelevantPatterns } from "@/components/insights/RelevantPatterns"
 
 interface IntakeLog {
   id: string
@@ -680,6 +681,8 @@ export default function IntakePage() {
         )}
       </div>
       </>)}
+
+      <RelevantPatterns categories={["food", "caffeine", "fasting"]} keywords={["caffeine", "alcohol", "meal", "water", "hydration"]} limit={2} eyebrow="Food & drink patterns" />
     </div>
   )
 }

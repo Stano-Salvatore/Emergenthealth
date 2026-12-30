@@ -32,7 +32,7 @@ describe("one parser, everywhere the cache is read", () => {
 
   it("claude.ts parses the cache only through the library", () => {
     const chat = stripped("src/lib/claude.ts")
-    expect(chat).toMatch(/parseInsightsCache\(/)
+    expect(chat).toMatch(/(parseInsightsCache|loadPatternsForUser)\(/)
     expect(
       /payload\??\.insights/.test(chat),
       "claude.ts still hand-parses the insights cache somewhere — that is how the two readers came to disagree.",
@@ -41,7 +41,7 @@ describe("one parser, everywhere the cache is read", () => {
 
   it("the health report parses it through the library too", () => {
     const rep = stripped("src/lib/health-report.ts")
-    expect(rep).toMatch(/parseInsightsCache\(/)
+    expect(rep).toMatch(/(parseInsightsCache|loadPatternsForUser)\(/)
     expect(/payload\??\.insights/.test(rep)).toBe(false)
   })
 })
@@ -116,7 +116,7 @@ describe("one engine run per user and period at a time", () => {
   it("the route serves a stale run and shares its computations", () => {
     const route = stripped("src/app/api/insights/correlations/route.ts")
     expect(route).toMatch(/insightsCacheState\(/)
-    expect(route).toMatch(/shareInFlight\(/)
+    expect(route).toMatch(/(shareInFlight|recomputeInsightsCache)\(/)
     expect(route).toMatch(/\bafter\(/)
   })
 })
@@ -152,7 +152,7 @@ describe("a card's caveats travel with it to the model", () => {
 
   it("the brief and the system prompt both go through it, and the brief through the parser", () => {
     const brief = stripped("src/app/api/briefing/route.ts")
-    expect(brief).toMatch(/parseInsightsCache\(/)
+    expect(brief).toMatch(/(parseInsightsCache|loadPatternsForUser)\(/)
     expect(brief).toMatch(/insightForModel\(/)
     expect(/payload\??\.insights/.test(brief), "the brief still hand-parses the insights cache").toBe(false)
     const chat = stripped("src/lib/claude.ts")

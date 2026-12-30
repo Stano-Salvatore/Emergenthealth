@@ -9,8 +9,8 @@
 30 9 * * * /api/cron/strava
 0 15 * * * /api/cron/emergy-push
 0 8 * * * /api/cron/habit-reminders
-0 16 * * * /api/cron/correlation-watch
+0 5 * * * /api/cron/correlation-watch
 30 10 * * * /api/cron/anomaly-watch
 20 9 * * * /api/cron/lastfm
 40 9 * * * /api/cron/rescuetime
-10 7 * * * /api/cron/weather
+10 4 * * * /api/cron/weather

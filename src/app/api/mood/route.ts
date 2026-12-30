@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { userToday } from "@/lib/user-timezone"
 import { addDaysISO } from "@/lib/local-date"
 import { loadMoodByDay, moodDay } from "@/lib/mood-series"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 export async function GET(req: NextRequest) {
   const session = await auth()
@@ -56,6 +57,8 @@ export async function POST(req: NextRequest) {
     create: { userId: session.user.id, date: dateObj, mood, note: note ?? null },
     update: { mood, note: note ?? null, updatedAt: new Date() },
   })
+
+  void markHealthDataChanged(session.user.id)
 
   return NextResponse.json(log)
 }

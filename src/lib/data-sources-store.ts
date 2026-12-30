@@ -9,7 +9,8 @@ import { prisma } from "@/lib/prisma"
 import { phoneNights } from "@/lib/phone-sleep"
 import { getUserTimezone, userToday } from "@/lib/user-timezone"
 import { addDaysISO } from "@/lib/local-date"
-import { BULK_SYNC_DAYS, HEALTH_CHANGE_KEY, isNewHealthData, parseHealthChange } from "@/lib/insights-cache"
+import { BULK_SYNC_DAYS, isNewHealthData } from "@/lib/insights-cache"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 import {
   AUTO, BEFORE, METRICS, applyChoices, autoValues, chosenWins, daySources,
   diffValues, mergeSample, metricById, toColumns, toValues,
@@ -265,19 +266,12 @@ export async function openSourceWrite(userId: string, dates: Date[]): Promise<So
         if (active) throw e
         console.error("[data-sources] could not save:", e)
       }
-      if (changed.size) await markHealthChanged(userId, added.size >= BULK_SYNC_DAYS).catch(() => {})
+      if (changed.size) await markHealthDataChanged(userId, added.size >= BULK_SYNC_DAYS)
     },
   }
 }
 
-/** Tells the insights cache that newer health data has arrived. */
-async function markHealthChanged(userId: string, bulk: boolean) {
-  const where = { userId_key: { userId, key: HEALTH_CHANGE_KEY } }
-  const prev = parseHealthChange((await prisma.userPreference.findUnique({ where }))?.value)
-  const at = Date.now()
-  const value = JSON.stringify({ at, bulkAt: bulk ? at : prev?.bulkAt ?? 0 })
-  await prisma.userPreference.upsert({ where, create: { userId, key: HEALTH_CHANGE_KEY, value }, update: { value } })
-}
+
 
 /** One manual weigh-in: returns the weight HealthLog should hold. */
 export async function resolveManualWeight(userId: string, date: Date, weight: number): Promise<number> {
@@ -348,7 +342,10 @@ export async function setChoice(userId: string, metric: string, source: string):
   })
   const changed = await reresolve(userId)
   // Today's brief described the old numbers.
-  if (changed) await prisma.userPreference.deleteMany({ where: { userId, key: { startsWith: "daily_briefing_v2_" } } }).catch(() => null)
+  if (changed) {
+    await prisma.userPreference.deleteMany({ where: { userId, key: { startsWith: "daily_briefing_v2_" } } }).catch(() => null)
+    await markHealthDataChanged(userId, true)
+  }
   return changed
 }
 

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { userToday } from "@/lib/user-timezone"
 import { INTENTION_OUTCOMES } from "@/lib/checkin-mode"
 import { closeIntention, parseOutcome } from "@/lib/intention"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 async function getStreak(userId: string, todayStr: string): Promise<number> {
   // Fetch last 60 dates with check-ins, walk backwards from today
@@ -89,6 +90,8 @@ export async function POST(req: NextRequest) {
 
   const streak = await getStreak(session.user.id, today)
 
+  void markHealthDataChanged(session.user.id)
+
   return NextResponse.json({ ok: true, checkin: rows[0], streak })
 }
 
@@ -112,5 +115,6 @@ export async function PATCH(req: NextRequest) {
   if (!(await closeIntention(session.user.id, date, outcome, note))) {
     return NextResponse.json({ error: "No intention was set that morning" }, { status: 404 })
   }
+  void markHealthDataChanged(session.user.id)
   return NextResponse.json({ ok: true, date, outcome })
 }

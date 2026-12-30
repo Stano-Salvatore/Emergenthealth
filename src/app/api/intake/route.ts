@@ -6,6 +6,7 @@ import { recordDrink, resyncDrinkCaffeine, forgetDrinkCaffeine } from "@/lib/int
 import { backfillAt } from "@/lib/backfill-time"
 import { NextResponse } from "next/server"
 import { hydrationMl, HYDRATING_TYPES } from "@/lib/hydration"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 export async function GET(req: Request) {
   const session = await auth()
@@ -67,6 +68,8 @@ export async function POST(req: Request) {
   const written = await recordDrink({ userId, type, amountMl, note, at: when?.at })
   if (!written) return NextResponse.json({ error: "Could not save that drink" }, { status: 500 })
 
+  void markHealthDataChanged(userId)
+
   return NextResponse.json(written.log, { status: 201 })
 }
 
@@ -103,6 +106,8 @@ export async function PATCH(req: Request) {
   // and keeps the original time, so the decay curve stays honest.
   await resyncDrinkCaffeine(updated)
 
+  void markHealthDataChanged(userId)
+
   return NextResponse.json(updated)
 }
 
@@ -120,5 +125,6 @@ export async function DELETE(req: Request) {
   await prisma.intakeLog.delete({ where: { id } })
   // remove the auto-logged caffeine that came with this drink, if any
   await forgetDrinkCaffeine(userId, { intakeId: id })
+  void markHealthDataChanged(userId)
   return NextResponse.json({ ok: true })
 }

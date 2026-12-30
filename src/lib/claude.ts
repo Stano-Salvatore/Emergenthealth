@@ -32,7 +32,8 @@ import { phoneNights, hoursLabel } from "@/lib/phone-sleep"
 import { ouraExcluded, withAiScope, withAiScopeStream } from "@/lib/ai-data-scope"
 import { resolveManualWeight } from "@/lib/data-sources-store"
 import { phoneDaySummary } from "@/lib/phone-day"
-import { parseInsightsCache, insightForModel } from "@/lib/insights-cache"
+import { insightForModel } from "@/lib/insights-cache"
+import { formatComputedDate, loadPatternsForUser } from "@/lib/insights-read"
 import { musicRange } from "@/lib/music-days"
 import { dailyTagsKey, mergeTags, resolveTagDate, MAX_TAGS_PER_DAY } from "@/lib/daily-tags"
 import { resolveReminderWhen, parseHhMm } from "@/lib/reminder-when"
@@ -2626,30 +2627,32 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
     }
 
     if (kind === "patterns") {
-      const [pref, watchPref] = await Promise.all([
-        prisma.userPreference.findUnique({ where: { userId_key: { userId, key: "insights_cache:overall" } } }).catch(() => null),
+      const [loaded, watchPref] = await Promise.all([
+        loadPatternsForUser(userId, { includeYear: true, refreshIfStale: true }),
         prisma.userPreference.findUnique({ where: { userId_key: { userId, key: "insights_watch:last_changes" } } }).catch(() => null),
       ])
-      if (!pref?.value) return "No pattern run cached yet — it is computed when they open Patterns, so ask them to open it once."
-      const { insights: list } = parseInsightsCache(pref.value)
-      if (list.length === 0) return "The cached pattern run is empty — not enough overlapping days yet."
+      if (loaded.overall.length === 0 && loaded.yearSolid.length === 0) {
+        return "No pattern run cached yet — a background refresh has been started; ask them to open Patterns or check back shortly."
+      }
 
-      // What the last watch actually announced — the diff the "N patterns
-      // changed" bubble refers to. Without this the change list existed only
-      // in the cron's memory and "what else moved?" was unanswerable.
       let changesStr = ""
       try {
         const watch = watchPref?.value ? JSON.parse(watchPref.value) as { at?: number; changes?: { finding: string; reason: string }[] } : null
         if (watch?.changes?.length && watch.at && Date.now() - watch.at < 72 * 3600_000) {
           const when = new Date(watch.at).toISOString().slice(0, 10)
           changesStr = `What moved at the last check (${when}):\n` +
-            watch.changes.map(c => `- ${c.finding} — ${c.reason}`).join("\n") + "\n\nAll current patterns:\n"
+            watch.changes.map(c => `- ${c.finding} — ${c.reason}`).join("\n") + "\n\n"
         }
       } catch { /* a malformed diff must not hide the patterns */ }
 
-      const shown = list.filter(i => i.tier !== "noise").slice(0, 20)
-      return changesStr + shown.map(i => `- [${i.tier}] ${i.title}: ${insightForModel(i)} (${i.highGroupN}+${i.lowGroupN} days, ${Number(i.delta) > 0 ? "+" : ""}${i.delta}%)`).join("\n")
-        + "\n'strong' survived false-discovery correction; 'suggestive' did not — soften it. All association, not cause."
+      const header = `Patterns (90-day calculated ${formatComputedDate(loaded.overallAt)}${loaded.yearAt ? `, 1-year calculated ${formatComputedDate(loaded.yearAt)}` : ""}):\n`
+      const shown = loaded.combined.slice(0, 20)
+      if (shown.length === 0) return changesStr + header + "No Solid or Suggestive patterns yet."
+      return changesStr + header + shown.map(({ period, insight: i }) => {
+        const periodTag = period === "1y" ? "1-year" : "90-day"
+        return `- [${i.tier === "strong" ? "solid" : "suggestive"}, ${periodTag}] ${i.title}: ${insightForModel(i)} (${i.highGroupN}+${i.lowGroupN} days, ${Number(i.delta) > 0 ? "+" : ""}${i.delta}%)`
+      }).join("\n")
+        + "\n'solid' survived false-discovery correction (p <= 0.05, q <= 0.10); 'suggestive' did not — soften it. All association, not cause."
     }
 
     if (kind === "season") {
@@ -2818,10 +2821,7 @@ async function buildSystemPromptScoped(
     // could not see a single finding. This reads the cache the insights page
     // and the nightly cron both write, so nothing is recomputed here: a chat
     // message must never trigger a 1000-shuffle run.
-    prisma.userPreference.findUnique({
-      where: { userId_key: { userId, key: "insights_cache:overall" } },
-      select: { value: true },
-    }).catch(() => null),
+    loadPatternsForUser(userId, { includeYear: true, refreshIfStale: true }).catch(() => null),
     // Since yesterday: a dose at 00:30 is filed under today but may fill
     // last night's slot, which dosesByDay settles.
     prisma.$queryRaw<DoseRow[]>`
@@ -3212,14 +3212,11 @@ async function buildSystemPromptScoped(
   // this a remark he makes when it fits, not a report he delivers.
   let patternsStr: string | null = null
   try {
-    const all = parseInsightsCache(cachedInsights?.value).insights
-    const ranked = [
-      ...all.filter(i => i.tier === "strong"),
-      ...all.filter(i => i.tier === "suggestive"),
-    ].slice(0, 10)
-    if (ranked.length > 0) {
-      patternsStr = ranked
-        .map(i => `- [${i.tier === "strong" ? "solid" : "tentative"}] ${insightForModel(i)}`)
+    const ranked = (cachedInsights?.combined ?? []).slice(0, 10)
+    if (ranked.length > 0 && cachedInsights) {
+      const asOf = `(90-day as of ${formatComputedDate(cachedInsights.overallAt)}${cachedInsights.yearAt ? `, 1-year as of ${formatComputedDate(cachedInsights.yearAt)}` : ""})`
+      patternsStr = asOf + "\n" + ranked
+        .map(({ period, insight: i }) => `- [${i.tier === "strong" ? "solid" : "tentative"}, ${period === "1y" ? "1-year" : "90-day"}] ${insightForModel(i)}`)
         .join("\n")
     }
   } catch {

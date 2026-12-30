@@ -18,7 +18,7 @@
     },
     {
       "path": "/api/cron/correlation-watch",
-      "schedule": "0 16 * * *"
+      "schedule": "0 5 * * *"
     },
     {
       "path": "/api/cron/anomaly-watch",
@@ -34,7 +34,7 @@
     },
     {
       "path": "/api/cron/weather",
-      "schedule": "10 7 * * *"
+      "schedule": "10 4 * * *"
     }
   ]
 }

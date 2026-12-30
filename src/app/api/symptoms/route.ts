@@ -3,6 +3,7 @@ import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { localDateStr } from "@/lib/local-date"
 import { getUserTimezone } from "@/lib/user-timezone"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 // Symptom logging: how the user feels, which nothing in this app recorded
 // before. Deliberately low-friction — a name and a 1-5 severity is enough,
@@ -88,6 +89,8 @@ export async function POST(req: NextRequest) {
     },
   })
 
+  void markHealthDataChanged(userId)
+
   return NextResponse.json({ ok: true, id: log.id, name, severity, day: log.day })
 }
 
@@ -99,5 +102,6 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 })
 
   await prisma.symptomLog.deleteMany({ where: { id, userId: session.user.id } })
+  void markHealthDataChanged(session.user.id)
   return NextResponse.json({ ok: true })
 }

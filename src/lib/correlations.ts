@@ -13,6 +13,7 @@ import { bedtimeMinutesLate, hhmm } from "@/lib/caffeine-cutoff"
 import { ALCOHOL_TYPES, ethanolGrams } from "@/lib/body-load"
 import { localDateStr } from "@/lib/local-date"
 import { CONFIDENT_N, MIN_GROUP_DAYS, PERIOD_DAYS } from "@/lib/pattern-rules"
+import { rankPatterns } from "@/lib/pattern-ranking"
 
 // Shared correlation engine, used by both the /api/insights/correlations route
 // (interactive dashboard) and the correlation-watch cron (pin & watch alerts).
@@ -131,6 +132,10 @@ export type InsightResult = {
   confident: boolean
   /** Permutation-test p-value: how often random group shuffles produce a difference this large. */
   pValue: number
+  /** Benjamini-Hochberg adjusted false-discovery q-value within this insight's pool. */
+  qValue?: number
+  /** Standardized practical effect size (Cohen's d) so tiny baselines do not dominate ranking. */
+  effectSize?: number
   /**
    * Trust tier after Benjamini-Hochberg false-discovery control across the
    * whole run: "strong" survives FDR at q=0.10, "suggestive" has raw p ≤ 0.10,
@@ -188,7 +193,7 @@ export { PERIOD_DAYS }
  * instead of served, so the change appears immediately rather than after the
  * cache TTL happens to expire.
  */
-export const ENGINE_VERSION = 24
+export const ENGINE_VERSION = 25
 
 /**
  * Both sides need CONFIDENT_N days before a card is called confident, and
@@ -591,12 +596,16 @@ export function assignTiers(insights: InsightResult[]): void {
   for (const pool of pools.values()) {
     const sorted = [...pool].sort((a, b) => a.pValue - b.pValue)
     const m = sorted.length
-    let cutoffIdx = -1
-    for (let i = 0; i < m; i++) {
-      if (sorted[i].pValue <= ((i + 1) / m) * 0.10) cutoffIdx = i
+    if (m === 0) continue
+    const qVals = new Array<number>(m)
+    qVals[m - 1] = Math.min(1, sorted[m - 1].pValue)
+    for (let i = m - 2; i >= 0; i--) {
+      qVals[i] = Math.min(qVals[i + 1], Math.min(1, (sorted[i].pValue * m) / (i + 1)))
     }
     sorted.forEach((ins, idx) => {
-      ins.tier = idx <= cutoffIdx ? "strong" : ins.pValue <= 0.10 ? "suggestive" : "noise"
+      ins.qValue = Math.round(qVals[idx] * 10000) / 10000
+      const isSolid = ins.pValue <= 0.05 && qVals[idx] <= 0.10
+      ins.tier = isSolid ? "strong" : ins.pValue <= 0.10 ? "suggestive" : "noise"
     })
   }
 }
@@ -690,6 +699,16 @@ function compareGroups(opts: {
   const rawDelta = ((highAvg - lowAvg) / base) * 100
   const delta = higherIsBetter ? rawDelta : -rawDelta
 
+  const meanH = avg(highValues)
+  const meanL = avg(lowValues)
+  const varH = highValues.reduce((acc, v) => acc + (v - meanH) ** 2, 0) / Math.max(1, highValues.length - 1)
+  const varL = lowValues.reduce((acc, v) => acc + (v - meanL) ** 2, 0) / Math.max(1, lowValues.length - 1)
+  const pooledSd = Math.sqrt(
+    ((highValues.length - 1) * varH + (lowValues.length - 1) * varL) /
+    Math.max(1, highValues.length + lowValues.length - 2),
+  )
+  const effectSize = pooledSd > 1e-9 ? Math.round((Math.abs(meanH - meanL) / pooledSd) * 100) / 100 : 0
+
   return {
     id,
     category,
@@ -708,6 +727,7 @@ function compareGroups(opts: {
     lowGroupN: lowValues.length,
     confident: highValues.length >= CONFIDENT_N && lowValues.length >= CONFIDENT_N,
     pValue: permutationsOn ? blockPermutationP(series.obs, id) : 1,
+    effectSize,
     tier: "noise", // provisional — assignTiers() sets the real tier per run
   }
 }
@@ -1478,6 +1498,25 @@ export async function computeCorrelations(
   const caffeinePlaces = pickPlaces(placeCaffeineDays, caffeineDayCount, 2)
   const placeName = (key: string) => placeLabels.get(key) ?? key
 
+
+  // Non-Oura fallbacks: when sleep score or readiness is absent, fall back to
+  // sleep length (and deep/REM via the sleep panel) and check-in energy/mood.
+  const hasSleepScore = allDays.filter(d => d.sleepScore != null).length >= 2 * MIN_GROUP_DAYS
+  const hasReadiness = allDays.filter(d => d.readiness != null).length >= 2 * MIN_GROUP_DAYS
+  const hasEnergy = allDays.filter(d => d.energy != null).length >= 2 * MIN_GROUP_DAYS
+  const hasMood = allDays.filter(d => d.mood != null).length >= 2 * MIN_GROUP_DAYS
+  const fmtSleepH = (v: number) => `${Math.floor(v)}h ${Math.round((v % 1) * 60)}m`
+  const sleepDurVals = allDays.map(d => d.sleepDuration).filter((v): v is number => v != null)
+  const hasSleepDuration = sleepDurVals.length >= 2 * MIN_GROUP_DAYS && new Set(sleepDurVals).size >= 2
+  const sleepOut = (d: DayData | undefined): number | undefined =>
+    hasSleepScore ? d?.sleepScore : hasSleepDuration ? d?.sleepDuration : undefined
+  const sleepOutLabel = hasSleepScore ? "sleep score" : "sleep length"
+  const sleepOutFmt = (v: number) => (hasSleepScore ? String(v) : fmtSleepH(v))
+  const recoveryOut = (d: DayData | undefined): number | undefined =>
+    hasReadiness ? d?.readiness : hasEnergy ? d?.energy : hasMood ? d?.mood : undefined
+  const recoveryOutLabel = hasReadiness ? "readiness" : hasEnergy ? "energy" : "mood"
+  const recoveryTitleLabel = hasReadiness ? "Readiness" : hasEnergy ? "Energy" : "Mood"
+
   const deriveInsights = (days: DayData[]): InsightResult[] => {
   const insights: InsightResult[] = []
   const byDate = Object.fromEntries(days.map(d => [d.date, d]))
@@ -1490,6 +1529,7 @@ export async function computeCorrelations(
   // families used to read the record dated D instead, which scored the
   // afternoon coffee against the sleep that had already happened.
   const tonight = (d: DayData): DayData | undefined => byDate[nextDateStr(d.date)]
+
 
   // 1. Sleep duration → next-day energy / mood
   const sleepDurEnergy = new Split()
@@ -1549,14 +1589,14 @@ export async function computeCorrelations(
     if (d.stressHighMin == null) continue
     const isHigh = d.stressHighMin >= cuts.stress.at
     const next = tonight(d)
-    if (next?.sleepScore != null) { if (isHigh) stressSleep.add(true, next.sleepScore); else stressSleep.add(false, next.sleepScore) }
+    const sv = sleepOut(next); if (sv != null) { if (isHigh) stressSleep.add(true, sv); else stressSleep.add(false, sv) }
     if (next?.mood != null) { if (isHigh) stressMood.add(true, next.mood); else stressMood.add(false, next.mood) }
   }
   const ins_stress_sleep = compareGroups({
     id: "stress_sleep", category: "stress", emoji: "😤", title: "High Stress & Sleep Quality",
     highGroupLabel: `${stressLabel} days`, lowGroupLabel: "low stress days",
     series: stressSleep, higherIsBetter: true,
-    findingTemplate: (h, l) => `On high-stress days (${stressMinLabel}), your sleep score averages ${h} vs ${l} on calmer days`,
+    findingTemplate: (h, l) => `On high-stress days (${stressMinLabel}), your ${sleepOutLabel} averages ${sleepOutFmt(h)} vs ${sleepOutFmt(l)} on calmer days`,
   })
   if (ins_stress_sleep) insights.push(ins_stress_sleep)
   const ins_stress_mood = compareGroups({
@@ -1693,8 +1733,8 @@ export async function computeCorrelations(
     if (d.steps == null) continue
     const isActive = d.steps >= STEP_HIGH
     const next = tonight(d)
-    if (next?.sleepScore != null) { if (isActive) activeSleep.add(true, next.sleepScore); else activeSleep.add(false, next.sleepScore) }
-    if (next?.readiness != null) { if (isActive) activeReadiness.add(true, next.readiness); else activeReadiness.add(false, next.readiness) }
+    const sv = sleepOut(next); if (sv != null) { if (isActive) activeSleep.add(true, sv); else activeSleep.add(false, sv) }
+    const rv = recoveryOut(next); if (rv != null) { if (isActive) activeReadiness.add(true, rv); else activeReadiness.add(false, rv) }
   }
   const ins_active_sleep = compareGroups({
     id: "activity_sleep", category: "recovery", emoji: "🚶", title: "Activity Load & Sleep Quality",
@@ -1702,18 +1742,18 @@ export async function computeCorrelations(
     series: activeSleep, higherIsBetter: true,
     findingTemplate: (h, l) =>
       h > l
-        ? `On active days (8k+ steps), your sleep score averages ${h} vs ${l} on quieter days`
-        : `More steps don't improve your sleep score — ${h} vs ${l}`,
+        ? `On active days (8k+ steps), your ${sleepOutLabel} averages ${sleepOutFmt(h)} vs ${sleepOutFmt(l)} on quieter days`
+        : `More steps don't improve your ${sleepOutLabel} — ${sleepOutFmt(h)} vs ${sleepOutFmt(l)}`,
   })
   if (ins_active_sleep) insights.push(ins_active_sleep)
   const ins_active_readiness = compareGroups({
-    id: "activity_readiness", category: "recovery", emoji: "🔋", title: "Activity Load & Next-Day Readiness",
+    id: "activity_readiness", category: "recovery", emoji: "🔋", title: `Activity Load & Next-Day ${recoveryTitleLabel}`,
     highGroupLabel: "active days (8k+ steps)", lowGroupLabel: "lower-activity days",
     series: activeReadiness, higherIsBetter: true,
     findingTemplate: (h, l) =>
       h >= l
-        ? `After active days (8k+ steps), next-day readiness averages ${h}; after quieter days, ${l}`
-        : `After active days (8k+ steps), next-day readiness drops to ${h}; after quieter days, ${l}`,
+        ? `After active days (8k+ steps), next-day ${recoveryOutLabel} averages ${h}; after quieter days, ${l}`
+        : `After active days (8k+ steps), next-day ${recoveryOutLabel} drops to ${h}; after quieter days, ${l}`,
   })
   if (ins_active_readiness) insights.push(ins_active_readiness)
 
@@ -1745,18 +1785,18 @@ export async function computeCorrelations(
   for (const d of days) {
     if (d.caffeineMg == null) continue
     const next = byDate[nextDateStr(d.date)]
-    if (next?.readiness == null) continue
-    if (d.caffeineMg >= cuts.caffeine.at) caffeineReadiness.add(true, next.readiness)
-    else caffeineReadiness.add(false, next.readiness)
+    const rv = recoveryOut(next); if (rv == null) continue
+    if (d.caffeineMg >= cuts.caffeine.at) caffeineReadiness.add(true, rv)
+    else caffeineReadiness.add(false, rv)
   }
   const ins_caffeine_readiness = compareGroups({
-    id: "caffeine_readiness", category: "recovery", emoji: "☕", title: "Caffeine & Next-Day Readiness",
+    id: "caffeine_readiness", category: "recovery", emoji: "☕", title: `Caffeine & Next-Day ${recoveryTitleLabel}`,
     highGroupLabel: `${cafLabel} caffeine days`, lowGroupLabel: `${cafUnderLabel} days`,
     series: caffeineReadiness, higherIsBetter: true,
     findingTemplate: (h, l) => byDirection(h, l, {
-      higher: `After ${cafLabel} caffeine, next-day readiness runs higher — ${h} vs ${l} on lower-caffeine days`,
-      lower: `After ${cafLabel} caffeine, next-day readiness averages ${h} vs ${l} on lower-caffeine days`,
-      same: `Higher caffeine days don't change your readiness — ${h} vs ${l}`,
+      higher: `After ${cafLabel} caffeine, next-day ${recoveryOutLabel} runs higher — ${h} vs ${l} on lower-caffeine days`,
+      lower: `After ${cafLabel} caffeine, next-day ${recoveryOutLabel} averages ${h} vs ${l} on lower-caffeine days`,
+      same: `Higher caffeine days don't change your ${recoveryOutLabel} — ${h} vs ${l}`,
     }),
   })
   if (ins_caffeine_readiness) insights.push(ins_caffeine_readiness)
@@ -1801,7 +1841,7 @@ export async function computeCorrelations(
       if (d.precipMm == null) continue
       const isRainy = d.precipMm > 1
       const next = tonight(d)
-      if (next?.sleepScore != null) { if (isRainy) rainSleepSplit.add(true, next.sleepScore); else rainSleepSplit.add(false, next.sleepScore) }
+      const sv = sleepOut(next); if (sv != null) { if (isRainy) rainSleepSplit.add(true, sv); else rainSleepSplit.add(false, sv) }
       if (next?.mood != null) { if (isRainy) rainMoodSplit.add(true, next.mood); else rainMoodSplit.add(false, next.mood) }
     }
     const ins_rain_sleep = compareGroups({
@@ -1857,10 +1897,10 @@ export async function computeCorrelations(
       if (d.screenTimeMin == null) continue
       const isHigh = d.screenTimeMin >= screenMedian
       const next = tonight(d)
-      if (next?.sleepScore != null) { if (isHigh) screenSleep.add(true, next.sleepScore); else screenSleep.add(false, next.sleepScore) }
+      const sv = sleepOut(next); if (sv != null) { if (isHigh) screenSleep.add(true, sv); else screenSleep.add(false, sv) }
       if (next?.energy != null) { if (isHigh) screenEnergy.add(true, next.energy); else screenEnergy.add(false, next.energy) }
       if (next?.mood != null) { if (isHigh) screenMood.add(true, next.mood); else screenMood.add(false, next.mood) }
-      if (next?.readiness != null) { if (isHigh) screenReadiness.add(true, next.readiness); else screenReadiness.add(false, next.readiness) }
+      const rv = recoveryOut(next); if (rv != null) { if (isHigh) screenReadiness.add(true, rv); else screenReadiness.add(false, rv) }
     }
     const ins_screen_sleep = compareGroups({
       id: "screen_sleep", category: "screen", emoji: "📱", title: "Screen Time & Sleep Quality",
@@ -1996,7 +2036,7 @@ export async function computeCorrelations(
       const load = d.eventCount ?? 0
       const isBusy = load >= loadMedian && load > 0
       const next = tonight(d)
-      if (next?.sleepScore != null) { if (isBusy) busySleepSplit.add(true, next.sleepScore); else busySleepSplit.add(false, next.sleepScore) }
+      const sv = sleepOut(next); if (sv != null) { if (isBusy) busySleepSplit.add(true, sv); else busySleepSplit.add(false, sv) }
       if (next?.energy != null) { if (isBusy) busyEnergySplit.add(true, next.energy); else busyEnergySplit.add(false, next.energy) }
       if (next?.mood != null) { if (isBusy) busyMoodSplit.add(true, next.mood); else busyMoodSplit.add(false, next.mood) }
     }
@@ -2087,9 +2127,9 @@ export async function computeCorrelations(
     for (const d of foodDays) {
       if (d.lastMealMin == null) continue
       const night = byDate[nextDateStr(d.date)]
-      if (night?.sleepScore == null) continue
-      if (d.lastMealMin >= LATE_MEAL_MIN) lateSleepSplit.add(true, night.sleepScore)
-      else lateSleepSplit.add(false, night.sleepScore)
+      const sv = sleepOut(night); if (sv == null) continue
+      if (d.lastMealMin >= LATE_MEAL_MIN) lateSleepSplit.add(true, sv)
+      else lateSleepSplit.add(false, sv)
     }
     const ins_late_meal = compareGroups({
       id: "food_late_meal_sleep", category: "food", emoji: "🌙", title: "Late Meals & Sleep Quality",
@@ -2097,8 +2137,8 @@ export async function computeCorrelations(
       series: lateSleepSplit, higherIsBetter: true,
       findingTemplate: (h, l) =>
         h < l
-          ? `When your last meal is after 20:00, that night's sleep score averages ${h} vs ${l} after earlier dinners`
-          : `Late dinners don't hurt your sleep — score ${h} vs ${l} after earlier meals`,
+          ? `When your last meal is after 20:00, that night's ${sleepOutLabel} averages ${sleepOutFmt(h)} vs ${sleepOutFmt(l)} after earlier dinners`
+          : `Late dinners don't hurt your sleep — ${sleepOutLabel} ${sleepOutFmt(h)} vs ${sleepOutFmt(l)} after earlier meals`,
     })
     if (ins_late_meal) insights.push(ins_late_meal)
 
@@ -2132,9 +2172,9 @@ export async function computeCorrelations(
     const highCalSleepSplit = new Split()
     for (const d of foodDays) {
       const night = byDate[nextDateStr(d.date)]
-      if (night?.sleepScore == null) continue
-      if (d.calories! >= calMedian) highCalSleepSplit.add(true, night.sleepScore)
-      else highCalSleepSplit.add(false, night.sleepScore)
+      const sv = sleepOut(night); if (sv == null) continue
+      if (d.calories! >= calMedian) highCalSleepSplit.add(true, sv)
+      else highCalSleepSplit.add(false, sv)
     }
     const ins_cal_sleep = compareGroups({
       id: "food_calories_sleep", category: "food", emoji: "🔥", title: "Calorie Load & Sleep Quality",
@@ -2142,8 +2182,8 @@ export async function computeCorrelations(
       series: highCalSleepSplit, higherIsBetter: true,
       findingTemplate: (h, l) =>
         h < l
-          ? `After heavier days (${Math.round(calMedian)}+ kcal), sleep score averages ${h} vs ${l} after lighter days`
-          : `Bigger eating days don't hurt your sleep — ${h} vs ${l}`,
+          ? `After heavier days (${Math.round(calMedian)}+ kcal), ${sleepOutLabel} averages ${sleepOutFmt(h)} vs ${sleepOutFmt(l)} after lighter days`
+          : `Bigger eating days don't hurt your sleep — ${sleepOutFmt(h)} vs ${sleepOutFmt(l)}`,
     })
     if (ins_cal_sleep) insights.push(ins_cal_sleep)
 
@@ -2196,7 +2236,7 @@ export async function computeCorrelations(
     if (!next) continue
     const hydrated = d.waterMl >= cuts.water.at
     if (next.energy != null) { if (hydrated) hydratedEnergySplit.add(true, next.energy); else hydratedEnergySplit.add(false, next.energy) }
-    if (next.readiness != null) { if (hydrated) hydratedReadinessSplit.add(true, next.readiness); else hydratedReadinessSplit.add(false, next.readiness) }
+    const rv = recoveryOut(next); if (rv != null) { if (hydrated) hydratedReadinessSplit.add(true, rv); else hydratedReadinessSplit.add(false, rv) }
   }
   const ins_water_energy = compareGroups({
     id: "water_energy", category: "food", emoji: "💧", title: "Hydration & Next-Day Energy",
@@ -2299,7 +2339,7 @@ export async function computeCorrelations(
       const took = onBoard(i)
       const next = byDate[nextDateStr(d.date)]
       if (!next) continue
-      if (next.sleepScore != null) { if (took) withSleepSplit.add(true, next.sleepScore); else withSleepSplit.add(false, next.sleepScore) }
+      const sv = sleepOut(next); if (sv != null) { if (took) withSleepSplit.add(true, sv); else withSleepSplit.add(false, sv) }
       if (next.hrv != null) { if (took) withHrvSplit.add(true, next.hrv); else withHrvSplit.add(false, next.hrv) }
       if (next.deepSleepMin != null) { if (took) withDeepSplit.add(true, next.deepSleepMin); else withDeepSplit.add(false, next.deepSleepMin) }
       if (next.remSleepMin != null) { if (took) withRemSplit.add(true, next.remSleepMin); else withRemSplit.add(false, next.remSleepMin) }
@@ -2364,7 +2404,7 @@ export async function computeCorrelations(
         const next = byDate[nextDateStr(d.date)]
         if (!next) continue
         const alsoHad = mod.test(d)
-        if (next.sleepScore != null) { bothSleepSplit.add(alsoHad, next.sleepScore) }
+        const sv = sleepOut(next); if (sv != null) { bothSleepSplit.add(alsoHad, sv) }
         if (next.deepSleepMin != null) { bothDeepSplit.add(alsoHad, next.deepSleepMin) }
       }
       const ins_int_sleep = compareGroups({
@@ -2431,7 +2471,7 @@ export async function computeCorrelations(
       { key: "alcohol", chip: "days after drinking", phrase: "the day after drinking", short: "drinking", test: (_d, prev) => (prev?.logged ? (prev.alcoholG ?? 0) >= STANDARD_DRINK_G : null) },
       { key: "caffeine", chip: `${cafLabel} caffeine days`, phrase: `on ${cafLabel} caffeine days`, short: "caffeine", test: d => d.caffeineMg != null ? d.caffeineMg >= cuts.caffeine.at : null },
       { key: "short_sleep", chip: "days after a short night", phrase: "after a night under 7h", short: "short sleep", test: d => d.sleepDuration != null ? d.sleepDuration < 7 : null },
-      { key: "poor_sleep", chip: "days after a poor night", phrase: "after a night scoring under 70", short: "a poor night", test: d => d.sleepScore != null ? d.sleepScore < 70 : null },
+      { key: "poor_sleep", chip: "days after a poor night", phrase: hasSleepScore ? "after a night scoring under 70" : "after a short night under 6.5h", short: "a poor night", test: d => hasSleepScore ? (d.sleepScore != null ? d.sleepScore < 70 : null) : (d.sleepDuration != null ? d.sleepDuration < 6.5 : null) },
       { key: "late_meal", chip: "days after a late dinner", phrase: "the day after a late dinner", short: "late dinners", test: (_d, prev) => prev?.lastMealMin != null ? prev.lastMealMin >= 20 * 60 : null },
       { key: "high_screen", chip: "days after heavy screen time", phrase: "the day after heavy screen time", short: "heavy screen time", test: (_d, prev) => prev?.screenTimeMin != null ? prev.screenTimeMin >= 300 : null },
       { key: "workout", chip: "days after training", phrase: "the day after training", short: "training", test: (_d, prev) => (prev && sourceCovers("workout", prev.date) ? (prev.workoutMin ?? 0) >= 20 : null) },
@@ -2523,8 +2563,8 @@ export async function computeCorrelations(
     const trained = (d.workoutMin ?? 0) >= 20
     const next = tonight(d)
     if (!next) continue
-    if (next.sleepScore != null) { if (trained) workoutSleepSplit.add(true, next.sleepScore); else workoutSleepSplit.add(false, next.sleepScore) }
-    if (next.readiness != null) { if (trained) workoutReadinessSplit.add(true, next.readiness); else workoutReadinessSplit.add(false, next.readiness) }
+    const sv = sleepOut(next); if (sv != null) { if (trained) workoutSleepSplit.add(true, sv); else workoutSleepSplit.add(false, sv) }
+    const rv = recoveryOut(next); if (rv != null) { if (trained) workoutReadinessSplit.add(true, rv); else workoutReadinessSplit.add(false, rv) }
     if (next.hrv != null) { if (trained) workoutHrvSplit.add(true, next.hrv); else workoutHrvSplit.add(false, next.hrv) }
   }
   const ins_workout_sleep = compareGroups({
@@ -2533,8 +2573,8 @@ export async function computeCorrelations(
     series: workoutSleepSplit, higherIsBetter: true,
     findingTemplate: (h, l) =>
       h > l
-        ? `On workout days, your sleep score averages ${h} vs ${l} on rest days`
-        : `Workouts don't lift your sleep score — ${h} vs ${l} on rest days`,
+        ? `On workout days, your ${sleepOutLabel} averages ${sleepOutFmt(h)} vs ${sleepOutFmt(l)} on rest days`
+        : `Workouts don't lift your ${sleepOutLabel} — ${sleepOutFmt(h)} vs ${sleepOutFmt(l)} on rest days`,
   })
   if (ins_workout_sleep) insights.push(ins_workout_sleep)
   const ins_workout_readiness = compareGroups({
@@ -2571,7 +2611,7 @@ export async function computeCorrelations(
       const isHigh = d.listeningMin >= listenMedian
       if (d.mood != null) { if (isHigh) musicMood.add(true, d.mood); else musicMood.add(false, d.mood) }
       const night = tonight(d)
-      if (night?.sleepScore != null) { if (isHigh) musicSleep.add(true, night.sleepScore); else musicSleep.add(false, night.sleepScore) }
+      const sv = sleepOut(night); if (sv != null) { if (isHigh) musicSleep.add(true, sv); else musicSleep.add(false, sv) }
       if (d.focusMin != null) { if (isHigh) musicFocus.add(true, d.focusMin); else musicFocus.add(false, d.focusMin) }
     }
     const fmtListen = listenMedian >= 60 ? `${(listenMedian / 60).toFixed(1)}h` : `${Math.round(listenMedian)}min`
@@ -2591,8 +2631,8 @@ export async function computeCorrelations(
       series: musicSleep,
       findingTemplate: (h, l) =>
         h > l
-          ? `On heavy-listening days, sleep score averages ${h} vs ${l} on quieter days`
-          : `Heavy-listening days link to a sleep score of ${h} vs ${l} on quieter days`,
+          ? `On heavy-listening days, ${sleepOutLabel} averages ${sleepOutFmt(h)} vs ${sleepOutFmt(l)} on quieter days`
+          : `Heavy-listening days link to a ${sleepOutLabel} of ${sleepOutFmt(h)} vs ${sleepOutFmt(l)} on quieter days`,
     })
     if (ins_music_sleep) insights.push(ins_music_sleep)
     const ins_music_focus = compareGroups({
@@ -2625,9 +2665,9 @@ export async function computeCorrelations(
       if (late > 0 && late < 5) continue
       const isLate = late >= 5
       const next = byDate[nextDateStr(d.date)]
-      if (next?.sleepScore != null) { if (isLate) lateSleep.add(true, next.sleepScore); else lateSleep.add(false, next.sleepScore) }
+      const sv = sleepOut(next); if (sv != null) { if (isLate) lateSleep.add(true, sv); else lateSleep.add(false, sv) }
       if (next?.sleepDuration != null) { if (isLate) lateDur.add(true, next.sleepDuration); else lateDur.add(false, next.sleepDuration) }
-      if (next?.readiness != null) { if (isLate) lateReady.add(true, next.readiness); else lateReady.add(false, next.readiness) }
+      const rv = recoveryOut(next); if (rv != null) { if (isLate) lateReady.add(true, rv); else lateReady.add(false, rv) }
     }
     const ins_late_music_sleep = compareGroups({
       id: "late_music_sleep", category: "music", emoji: "🌙", title: "Late-night music & sleep",
@@ -2683,7 +2723,7 @@ export async function computeCorrelations(
       const hit = d.musicGenre === genre
       if (d.mood != null) { if (hit) gMoodSplit.add(true, d.mood); else gMoodSplit.add(false, d.mood) }
       const night = tonight(d)
-      if (night?.sleepScore != null) { if (hit) gSleepSplit.add(true, night.sleepScore); else gSleepSplit.add(false, night.sleepScore) }
+      const sv = sleepOut(night); if (sv != null) { if (hit) gSleepSplit.add(true, sv); else gSleepSplit.add(false, sv) }
     }
     const ins_genre_mood = compareGroups({
       id: `music_genre_${gSlug}_mood`, category: "music", emoji: "🎼", title: `${genre} days & Mood`,
@@ -2713,7 +2753,7 @@ export async function computeCorrelations(
     // Readiness on record D was set by the night before the day's sun.
     const uvReadiness = new Split()
     for (const d of uvDays) {
-      const r = tonight(d)?.readiness
+      const r = recoveryOut(tonight(d))
       if (r == null) continue
       uvReadiness.add(d.uvIndex! >= 5, r)
     }
@@ -2776,7 +2816,7 @@ export async function computeCorrelations(
       const fasted = (d.fastH ?? 0) >= 14
       const next = byDate[nextDateStr(d.date)]
       if (!next) continue
-      if (next.sleepScore != null) { if (fasted) fastedSleepSplit.add(true, next.sleepScore); else fastedSleepSplit.add(false, next.sleepScore) }
+      const sv = sleepOut(next); if (sv != null) { if (fasted) fastedSleepSplit.add(true, sv); else fastedSleepSplit.add(false, sv) }
       if (next.energy != null) { if (fasted) fastedEnergySplit.add(true, next.energy); else fastedEnergySplit.add(false, next.energy) }
     }
     const ins_fast_sleep = compareGroups({
@@ -2871,14 +2911,14 @@ export async function computeCorrelations(
   const awayDaySleepSplit = new Split()
   for (const d of days) {
     if (d.sleptAway != null) {
-      if (d.sleepScore != null) { if (d.sleptAway) sleptAwaySleepSplit.add(true, d.sleepScore); else sleptAwaySleepSplit.add(false, d.sleepScore) }
+      const sv = sleepOut(d); if (sv != null) { if (d.sleptAway) sleptAwaySleepSplit.add(true, sv); else sleptAwaySleepSplit.add(false, sv) }
       if (d.sleepDuration != null) { if (d.sleptAway) sleptAwayDurSplit.add(true, d.sleepDuration); else sleptAwayDurSplit.add(false, d.sleepDuration) }
     }
     if (d.presence != null) {
       const isAway = d.presence === "away"
       if (d.mood != null) { if (isAway) awayDayMoodSplit.add(true, d.mood); else awayDayMoodSplit.add(false, d.mood) }
       const next = byDate[nextDateStr(d.date)]
-      if (next?.sleepScore != null) { if (isAway) awayDaySleepSplit.add(true, next.sleepScore); else awayDaySleepSplit.add(false, next.sleepScore) }
+      const sv = sleepOut(next); if (sv != null) { if (isAway) awayDaySleepSplit.add(true, sv); else awayDaySleepSplit.add(false, sv) }
     }
   }
   const ins_slept_away = compareGroups({
@@ -2931,7 +2971,7 @@ export async function computeCorrelations(
       const isHigh = d.walkMin >= walkMedian
       if (d.mood != null) { if (isHigh) walkMood.add(true, d.mood); else walkMood.add(false, d.mood) }
       const next = byDate[nextDateStr(d.date)]
-      if (next?.sleepScore != null) { if (isHigh) walkSleep.add(true, next.sleepScore); else walkSleep.add(false, next.sleepScore) }
+      const sv = sleepOut(next); if (sv != null) { if (isHigh) walkSleep.add(true, sv); else walkSleep.add(false, sv) }
     }
     const ins_walk_mood = compareGroups({
       id: "walking_mood", category: "places", emoji: "🚶", title: "Walking & Mood",
@@ -2977,7 +3017,7 @@ export async function computeCorrelations(
       const isHigh = d.vehicleMin >= vehicleMedian
       if (d.mood != null) { if (isHigh) vehMood.add(true, d.mood); else vehMood.add(false, d.mood) }
       const next = byDate[nextDateStr(d.date)]
-      if (next?.sleepScore != null) { if (isHigh) vehSleep.add(true, next.sleepScore); else vehSleep.add(false, next.sleepScore) }
+      const sv = sleepOut(next); if (sv != null) { if (isHigh) vehSleep.add(true, sv); else vehSleep.add(false, sv) }
     }
     const ins_veh_mood = compareGroups({
       id: "vehicle_mood", category: "places", emoji: "🚗", title: "Time in Transit & Mood",
@@ -3015,7 +3055,7 @@ export async function computeCorrelations(
       const isHigh = d.productiveH >= prodMedian
       if (d.mood != null) { if (isHigh) prodMood.add(true, d.mood); else prodMood.add(false, d.mood) }
       const next = byDate[nextDateStr(d.date)]
-      if (next?.sleepScore != null) { if (isHigh) prodSleep.add(true, next.sleepScore); else prodSleep.add(false, next.sleepScore) }
+      const sv = sleepOut(next); if (sv != null) { if (isHigh) prodSleep.add(true, sv); else prodSleep.add(false, sv) }
     }
     const ins_prod_mood = compareGroups({
       id: "work_productive_mood", category: "work", emoji: "💼", title: "Productive Hours & Mood",
@@ -3117,18 +3157,18 @@ export async function computeCorrelations(
   const weStepsSplit = new Split()
   for (const d of days) {
     const we = isWeekendDate(d.date)
-    if (d.sleepScore != null) { if (we) weSleepSplit.add(true, d.sleepScore); else weSleepSplit.add(false, d.sleepScore) }
+    const sv = sleepOut(d); if (sv != null) { if (we) weSleepSplit.add(true, sv); else weSleepSplit.add(false, sv) }
     if (d.sleepDuration != null) { if (we) weDurSplit.add(true, d.sleepDuration); else weDurSplit.add(false, d.sleepDuration) }
     if (d.mood != null) { if (we) weMoodSplit.add(true, d.mood); else weMoodSplit.add(false, d.mood) }
     if (d.steps != null) { if (we) weStepsSplit.add(true, d.steps); else weStepsSplit.add(false, d.steps) }
   }
-  const ins_weekend_sleep = compareGroups({
+  const ins_weekend_sleep = hasSleepScore ? compareGroups({
     id: "weekend_sleep_score", category: "week", emoji: "🛋️", title: "Weekend Nights & Sleep Quality",
     highGroupLabel: "Friday & Saturday nights", lowGroupLabel: "weeknights",
     series: weSleepSplit,
     findingTemplate: (h, l) =>
       `Friday and Saturday nights score ${h}; weeknights, ${l}`,
-  })
+  }) : null
   if (ins_weekend_sleep) insights.push(ins_weekend_sleep)
   const ins_weekend_dur = compareGroups({
     id: "weekend_sleep_duration", category: "week", emoji: "⏰", title: "Weekend Nights & Sleep Length",
@@ -3173,7 +3213,7 @@ export async function computeCorrelations(
       const high = isHigh(d.custom![metric.id])
       if (d.mood != null) { if (high) cMood.add(true, d.mood); else cMood.add(false, d.mood) }
       const next = byDate[nextDateStr(d.date)]
-      if (next?.sleepScore != null) { if (high) cSleep.add(true, next.sleepScore); else cSleep.add(false, next.sleepScore) }
+      const sv = sleepOut(next); if (sv != null) { if (high) cSleep.add(true, sv); else cSleep.add(false, sv) }
       if (next?.energy != null) { if (high) cEnergy.add(true, next.energy); else cEnergy.add(false, next.energy) }
     }
 
@@ -3193,7 +3233,9 @@ export async function computeCorrelations(
       highGroupLabel: highLabel, lowGroupLabel: lowLabel,
       series: cSleep,
       findingTemplate: (h, l, lab) =>
-        `Nights after ${lab.high} score ${h}; after ${lab.low}, ${l}`,
+        hasSleepScore
+          ? `Nights after ${lab.high} score ${h}; after ${lab.low}, ${l}`
+          : `Nights after ${lab.high} average ${fmtSleepH(h)} of sleep; after ${lab.low}, ${fmtSleepH(l)}`,
     })
     if (ins_custom_sleep) insights.push(ins_custom_sleep)
 
@@ -3400,23 +3442,23 @@ export async function computeCorrelations(
       const night = byDate[nextDateStr(d.date)]
       const side = cause.test(d, night)
       if (side == null) continue
-      if (night?.sleepScore == null) continue
-      gate.add(side, night.sleepScore)
+      const gv = sleepOut(night)
+      if (gv == null) continue
+      gate.add(side, gv)
     }
 
     const gateIns = compareGroups({
       id: `sleep_panel_${cause.key}`,
       category: "sleep",
       emoji: cause.emoji,
-      title: `${cause.title} & Sleep`,
+      title: hasSleepScore ? `${cause.title} & Sleep` : `${cause.title} & Sleep length`,
       highGroupLabel: cause.highLabel,
       lowGroupLabel: cause.lowLabel,
       series: gate,
-      // "Nights with X" rather than "After X": every cause is a thing a night
-      // had or did not have, and the old frame stacked its own "After" on top
-      // of a label that already carried one.
       findingTemplate: (hi, lo, l) =>
-        `Nights with ${l.high} score ${hi}; nights with ${l.low}, ${lo}`,
+        hasSleepScore
+          ? `Nights with ${l.high} score ${hi}; nights with ${l.low}, ${lo}`
+          : `Nights with ${l.high} average ${fmtSleepH(hi)} of sleep; nights with ${l.low}, ${fmtSleepH(lo)}`,
     })
     if (!gateIns) continue
     if (cause.coverage) gateIns.coverage = cause.coverage
@@ -3472,6 +3514,7 @@ export async function computeCorrelations(
     if (permutationsOn && gateIns.pValue > SLEEP_GATE_P) continue
 
     for (const aspect of SLEEP_ASPECTS) {
+      if (!hasSleepScore && aspect.key === "duration") continue
       if (PREREGISTERED_ASPECTS.has(`${cause.key}:${aspect.key}`)) continue
       const series = new Split()
       for (const d of days) {
@@ -3523,7 +3566,7 @@ export async function computeCorrelations(
       if (d.places == null) continue
       const there = d.places.includes(key)
       const night = byDate[nextDateStr(d.date)]
-      if (night?.sleepScore != null) nightSeries.add(there, night.sleepScore)
+      const sv = sleepOut(night); if (sv != null) nightSeries.add(there, sv)
       if (d.mood != null) moodSeries.add(there, d.mood)
     }
 
@@ -3946,7 +3989,7 @@ export async function computeCorrelations(
         emoji: "🌙",
         eligible: d => drankDay(d) != null,
         predictor: { label: "drinking day", predicate: d => drankDay(d) === true },
-        outcome: { label: "sleep score", nextDay: true, accessor: d => d.sleepScore, higherIsBetter: true },
+        outcome: { label: sleepOutLabel, nextDay: true, accessor: d => sleepOut(d), higherIsBetter: true },
         moderator: { key: "early_dinner", onLabel: "when dinner was before 8pm", offLabel: "when it was later",
                      predicate: d => (d.lastMealMin == null ? null : d.lastMealMin < 20 * 60) },
       },
@@ -3993,7 +4036,7 @@ export async function computeCorrelations(
         emoji: "📅",
         eligible: d => calendarCovers(d.date),
         predictor: { label: "busy day (5+ events)", predicate: d => (d.eventCount ?? 0) >= 5 },
-        outcome: { label: "sleep score", nextDay: true, accessor: d => d.sleepScore, higherIsBetter: true },
+        outcome: { label: sleepOutLabel, nextDay: true, accessor: d => sleepOut(d), higherIsBetter: true },
         moderator: { key: "workout", onLabel: "with a workout that day", offLabel: "without one",
                      predicate: d => (sourceCovers("workout", d.date) ? (d.workoutMin ?? 0) >= 20 : null) },
       },
@@ -4015,7 +4058,7 @@ export async function computeCorrelations(
         title: "Does a regular wake time blunt what screen time does to sleep?",
         emoji: "📱",
         predictor: { label: "a heavy screen day", predicate: () => false /* set below */ },
-        outcome: { label: "sleep score", nextDay: true, accessor: d => d.sleepScore, higherIsBetter: true },
+        outcome: { label: sleepOutLabel, nextDay: true, accessor: d => sleepOut(d), higherIsBetter: true },
         moderator: { key: "regular_wake", onLabel: "on days with a regular wake time",
                      offLabel: "on scattered ones", predicate: () => null /* set below */ },
       },
@@ -4038,7 +4081,7 @@ export async function computeCorrelations(
         eligible: d => d.lastMealMin != null,
         predictor: { label: "late-meal day (after 9pm)",
                      predicate: d => d.lastMealMin != null && d.lastMealMin >= 21 * 60 },
-        outcome: { label: "sleep score", nextDay: true, accessor: d => d.sleepScore, higherIsBetter: true },
+        outcome: { label: sleepOutLabel, nextDay: true, accessor: d => sleepOut(d), higherIsBetter: true },
         moderator: { key: "alcohol", onLabel: "when alcohol was also involved",
                      offLabel: "on dry late-meal days",
                      predicate: drankDay },
@@ -4205,7 +4248,7 @@ export async function computeCorrelations(
       { key: "away", short: "Away", label: "a day away from home", test: d => (d.presence == null ? null : d.presence === "away") },
     ]
     const COMBO_OUTCOMES: { key: string; label: string; emoji: string; accessor: (d: DayData) => number | null | undefined }[] = [
-      { key: "sleep", label: "sleep score", emoji: "😴", accessor: d => d.sleepScore },
+      { key: "sleep", label: sleepOutLabel, emoji: "😴", accessor: d => sleepOut(d) },
       { key: "hrv", label: "morning HRV", emoji: "💓", accessor: d => d.hrv },
       { key: "readiness", label: "readiness", emoji: "🔋", accessor: d => d.readiness },
       { key: "energy", label: "next-day energy", emoji: "⚡", accessor: d => d.energy },
@@ -4511,6 +4554,5 @@ export async function computeCorrelations(
     }
   }
 
-  insights.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
-  return { insights, totalDays }
+  return { insights: rankPatterns(insights), totalDays }
 }

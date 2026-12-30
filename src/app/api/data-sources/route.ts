@@ -3,6 +3,7 @@ import { auth } from "@/auth"
 import { canChoose, metricById } from "@/lib/data-sources"
 import { setChoice } from "@/lib/data-sources-store"
 import { loadDataSources, setExcludeOura } from "@/lib/data-sources-overview"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -22,6 +23,7 @@ export async function PUT(req: Request) {
   let changed = 0
   if (typeof body?.excludeOuraFromAi === "boolean") {
     await setExcludeOura(userId, body.excludeOuraFromAi)
+    await markHealthDataChanged(userId, true)
   } else if (typeof body?.metric === "string" && typeof body.source === "string" && metricById(body.metric)
     && (body.source === "auto" || canChoose(body.metric, body.source))) {
     changed = await setChoice(userId, body.metric, body.source)

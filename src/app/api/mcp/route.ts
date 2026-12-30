@@ -20,6 +20,8 @@ import { estimateHome, summariseDays, detectTrips, awayVsHome, type DayMetrics }
 import { loadCoarsePoints } from "@/lib/day-location-load"
 import { sumHydration } from "@/lib/hydration"
 import { drinkCaloriesTotal } from "@/lib/drink-calories"
+import { insightForModel } from "@/lib/insights-cache"
+import { formatComputedDate, loadPatternsForUser } from "@/lib/insights-read"
 
 export const runtime = "nodejs"
 
@@ -1098,6 +1100,35 @@ function buildMcpServer(userId: string): McpServer {
         intake: { water_ml: waterMl, water_glasses: Math.round(waterMl / 250 * 10) / 10, coffee_cups: coffeeCups },
         focus: { total_min: focusMin, sessions: focusSessions.length },
         upcoming_reminders: reminders.map(r => ({ title: r.title, due: r.dueDate?.toISOString().slice(0, 10), reminder_time: r.reminderTime ?? null })),
+      })
+    },
+  )
+
+  // ── PATTERNS / INSIGHTS ───────────────────────────────────────────────────
+
+  server.tool(
+    "get_insights",
+    "Get trust-ranked personal health patterns (90-day Solid and Suggestive, plus 1-year Solid patterns), merged by cause, with calculated-at dates. Triggers a background refresh if stale.",
+    {},
+    async () => {
+      const loaded = await loadPatternsForUser(userId, { includeYear: true, refreshIfStale: true })
+      return ok({
+        computed_at_90d: loaded.overallAt ? formatComputedDate(loaded.overallAt) : null,
+        computed_at_1y: loaded.yearAt ? formatComputedDate(loaded.yearAt) : null,
+        patterns: loaded.combined.map(({ period, insight: i }) => ({
+          id: i.id,
+          period: period === "1y" ? "1-year" : "90-day",
+          tier: i.tier === "strong" ? "solid" : "suggestive",
+          category: i.category,
+          title: i.title,
+          finding: insightForModel(i),
+          delta_pct: i.delta,
+          p_value: i.pValue,
+          q_value: i.qValue,
+          effect_size: i.effectSize,
+          days: { with: i.highGroupN, without: i.lowGroupN },
+          related_effects: i.relatedEffects ?? [],
+        })),
       })
     },
   )

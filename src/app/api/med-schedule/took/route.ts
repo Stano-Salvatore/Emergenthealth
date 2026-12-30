@@ -7,6 +7,7 @@ import { toDose, type DoseRow } from "@/lib/med-schedule"
 import { planTook, type TookItem } from "@/lib/med-took"
 import { recordDose } from "@/lib/dose-write"
 import { parseDose } from "@/lib/dose"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 export const dynamic = "force-dynamic"
 
@@ -54,5 +55,6 @@ export async function POST(req: Request) {
   if (logged.length < plan.write.length) {
     return NextResponse.json({ ok: false, logged, already: plan.already }, { status: 500 })
   }
+  void markHealthDataChanged(userId)
   return NextResponse.json({ ok: true, logged, already: plan.already })
 }

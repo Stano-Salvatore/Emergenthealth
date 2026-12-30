@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ChevronRight, Star, Minus, Plus } from "lucide-react"
 import { sharedFetchJson } from "@/lib/shared-fetch"
 import { EARLIEST_TEST_DAY, noPatternsYet, PERIOD_DAYS } from "@/lib/pattern-rules"
+import { rankAndMergePatterns } from "@/lib/pattern-ranking"
 
 type Period = "today" | "week" | "month" | "overall"
 
@@ -352,7 +353,7 @@ export function InsightsPanel() {
         // the trust badge — this panel has no badge and no room for one, so a
         // "could be chance" card would be indistinguishable from a solid one.
         correlations: corrRes.status === "fulfilled"
-          ? ((corrRes.value.insights ?? []) as CorrelationItem[]).filter(i => i.tier !== "noise")
+          ? rankAndMergePatterns((corrRes.value.insights ?? []) as CorrelationItem[]).filter(i => i.tier !== "noise")
           : [],
         chanceCount: corrRes.status === "fulfilled"
           ? ((corrRes.value.insights ?? []) as CorrelationItem[]).filter(i => i.tier === "noise").length

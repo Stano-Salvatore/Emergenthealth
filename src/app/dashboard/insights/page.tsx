@@ -9,6 +9,7 @@ import { Star, Sparkles, FlaskConical, Ruler, Search, X, ChevronDown, ChevronRig
 import { InfoNote } from "@/components/ui/info-note"
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { CategoryGlyph } from "@/components/insights/category-icons"
+import { rankAndMergePatterns, type RelatedEffect } from "@/lib/pattern-ranking"
 import { useInsightsPrefs } from "@/components/dashboard/insightsControls"
 import { WatchedPatterns } from "@/components/dashboard/WatchedPatterns"
 import { DriftCard } from "@/components/dashboard/DriftCard"
@@ -42,6 +43,10 @@ interface InsightResult {
   confident: boolean
   pValue?: number
   tier?: "strong" | "suggestive" | "noise"
+  qValue?: number
+  effectSize?: number
+  relatedEffects?: RelatedEffect[]
+  mergedIds?: string[]
   weekendDriven?: boolean
   weekdayDelta?: number
   coverage?: string
@@ -118,7 +123,7 @@ function InsightCard({ insight }: { insight: InsightResult }) {
   // The Watched card on this page says "tap the ⭐ on any pattern", and until
   // now the only star was on the dashboard widget — this page had none.
   const { pinned, togglePin } = useInsightsPrefs()
-  const isPinned = pinned.has(insight.id)
+  const isPinned = pinned.has(insight.id) || (insight.mergedIds?.some(id => pinned.has(id)) ?? false)
   // An association the user can act on gets a way to test it properly.
   const suggestion = experimentSuggestion(insight)
   // A weak card says WHY it's weak: a group too thin to test (keep logging)
@@ -161,6 +166,19 @@ function InsightCard({ insight }: { insight: InsightResult }) {
 
         {/* Finding text */}
         <p className="text-sm text-muted-foreground leading-relaxed">{insight.finding}</p>
+        {insight.relatedEffects && insight.relatedEffects.length > 0 && (
+          <div className="rounded-lg border border-border/60 bg-secondary/30 px-3 py-2 space-y-1">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Also affects</p>
+            {insight.relatedEffects.map(eff => (
+              <div key={eff.id} className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="text-foreground/90 font-medium">{eff.label}</span>
+                <span className="font-mono text-[11px] tabular-nums text-foreground/80">
+                  {eff.delta > 0 ? "+" : ""}{eff.delta.toFixed(1)}%
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
         {(weakness || insight.confounded || insight.coverage) && (
           <InfoNote label="Why this card reads this way">
             {weakness && <p>{weakness}</p>}
@@ -268,7 +286,7 @@ export default function InsightsPage() {
   const data = entry?.period === period ? entry.data : null
   const loading = data == null && error == null
 
-  const allInsights = data?.insights ?? []
+  const allInsights = rankAndMergePatterns(data?.insights ?? [])
   const weakCount = allInsights.filter(i => i.tier === "noise").length
   const visible = showWeak ? allInsights : allInsights.filter(i => i.tier !== "noise")
   const needle = query.trim().toLowerCase()
