@@ -1,3 +1,5 @@
+import { randomUUID } from "crypto"
+import { stripInvisible } from "@/lib/untrusted-text"
 import { NextRequest, NextResponse, after } from "next/server"
 import { headerSecretMatches } from "@/lib/cron-auth"
 import { prisma } from "@/lib/prisma"
@@ -142,7 +144,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true })
   }
 
-  const incoming = text.slice(0, MAX_INCOMING_CHARS)
+  const incoming = stripInvisible(text).slice(0, MAX_INCOMING_CHARS)
 
   if (!(await claimUpdate(userId, update?.update_id))) return NextResponse.json({ ok: true })
 
@@ -174,7 +176,8 @@ export async function POST(req: NextRequest) {
         .map(m => ({ role: m.role === "assistant" ? "assistant" as const : "user" as const, content: m.content, at: m.createdAt }))
 
       let reply = ""
-      for await (const chunk of streamChatResponse(userId, incoming, history)) {
+      const tgTurnId = `telegram:${update?.update_id ?? randomUUID()}`
+      for await (const chunk of streamChatResponse(userId, incoming, history, [], { userId, messageId: tgTurnId, text: incoming })) {
         reply += chunk
       }
       reply = reply.trim() || "…I didn't manage a reply to that. Try again?"

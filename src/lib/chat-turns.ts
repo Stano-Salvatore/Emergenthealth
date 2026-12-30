@@ -1,3 +1,5 @@
+import { stripInvisible } from "@/lib/untrusted-text"
+
 // Pure helpers for the shape of a chat transcript sent to the model.
 
 /**
@@ -79,4 +81,13 @@ export function sanitizeHistory(history: unknown): TimedTurn[] {
     !!m && typeof m === "object" &&
     ((m as TimedTurn).role === "user" || (m as TimedTurn).role === "assistant") &&
     typeof (m as TimedTurn).content === "string")
+    // Invisible characters can carry instructions nobody sees; and one turn
+    // longer than any real message is only ever a way to run up the bill.
+    .map(m => ({ ...m, content: stripInvisible(m.content).slice(0, MAX_TURN_CHARS) }))
 }
+
+/** Longest single earlier turn sent to the model. */
+export const MAX_TURN_CHARS = 8_000
+
+/** Longest message a person may send to Emergy in one go. */
+export const MAX_MESSAGE_CHARS = 8_000
