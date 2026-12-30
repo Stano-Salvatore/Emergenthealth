@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { widgetKeyUser } from "@/lib/widget-key"
 import { recordDrink } from "@/lib/intake-write"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 const ALLOWED_TYPES = ["water", "coffee", "beer", "wine"] as const
 type AllowedType = (typeof ALLOWED_TYPES)[number]
@@ -84,6 +85,8 @@ export async function POST(req: NextRequest) {
   if (!written) {
     return NextResponse.json({ error: "Could not save that drink" }, { status: 500 })
   }
+
+  void markHealthDataChanged(userId)
 
   return NextResponse.json({ ok: true, type, amountMl })
 }

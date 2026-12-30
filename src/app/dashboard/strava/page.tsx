@@ -11,6 +11,7 @@ import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { useIsCrafted } from "@/lib/ui-style"
 import type { StravaActivityRow, WeeklyStats } from "@/app/api/strava/activities/route"
 import type { TrainingLoad, ReadinessSuggestion } from "@/lib/training-load"
+import { RelevantPatterns } from "@/components/insights/RelevantPatterns"
 
 // ── helpers ────────────────────────────────────────────────────────────────────
 
@@ -278,6 +279,8 @@ export default function StravaPage() {
           )}
         </CardContent>
       </Card>
+
+      <RelevantPatterns categories={["fitness", "recovery"]} keywords={["workout", "steps", "active"]} limit={2} eyebrow="Training patterns" />
     </div>
   )
 }

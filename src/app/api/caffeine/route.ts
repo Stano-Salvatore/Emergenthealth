@@ -6,6 +6,7 @@ import { getGoals } from "@/lib/goals"
 import { getPersonalCaffeineProfile } from "@/lib/caffeine-profile"
 import { userDay } from "@/lib/user-timezone"
 import { hhmm, lastCoffeeBy, medianBedtimeMin } from "@/lib/caffeine-cutoff"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 // Today's log list + total, plus the caffeine still active right now. Active
 // looks back 24h (not just midnight) so a late espresso still counts at 7am,
@@ -72,6 +73,8 @@ export async function POST(req: NextRequest) {
     data: { userId, compound, caffeineMg, servings },
   })
 
+  void markHealthDataChanged(userId)
+
   return NextResponse.json({ ok: true, ...(await caffeineState(userId)) })
 }
 
@@ -85,5 +88,6 @@ export async function DELETE(req: NextRequest) {
   if (!id) return NextResponse.json({ error: "id required" }, { status: 400 })
 
   await prisma.caffeineLog.deleteMany({ where: { id, userId } })
+  void markHealthDataChanged(userId)
   return NextResponse.json({ ok: true })
 }

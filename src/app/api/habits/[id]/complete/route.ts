@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { userToday } from "@/lib/user-timezone"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 export async function POST(
   req: NextRequest,
@@ -33,6 +34,8 @@ export async function POST(
     }),
   ])
 
+  void markHealthDataChanged(session.user.id)
+
   return NextResponse.json(completion)
 }
 
@@ -58,6 +61,8 @@ export async function DELETE(
     prisma.habitCompletion.deleteMany({ where: { habitId: id, userId: session.user.id, date: dateObj } }),
     prisma.habitSkip.deleteMany({ where: { habitId: id, userId: session.user.id, date: dateObj } }),
   ])
+
+  void markHealthDataChanged(session.user.id)
 
   return NextResponse.json({ success: true })
 }

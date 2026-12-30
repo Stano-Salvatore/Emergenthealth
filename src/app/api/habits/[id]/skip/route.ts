@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { userToday } from "@/lib/user-timezone"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 // "Not today, because…" — a skip holds the streak the way a vacation day does
 // and never counts as done. It lives in its own table (see HabitSkip) and a
@@ -37,6 +38,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       update: { reason },
     }),
   ])
+  void markHealthDataChanged(userId)
   return NextResponse.json({ ok: true, date: day, reason })
 }
 
@@ -49,5 +51,6 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const day = dayFrom(body, await userToday(userId))
   if (!day) return NextResponse.json({ error: "date must be YYYY-MM-DD" }, { status: 400 })
   await prisma.habitSkip.deleteMany({ where: { habitId: id, userId, date: new Date(day + "T00:00:00Z") } })
+  void markHealthDataChanged(userId)
   return NextResponse.json({ ok: true })
 }

@@ -6,6 +6,7 @@ import { localDateStr } from "@/lib/local-date"
 import { getUserTimezone } from "@/lib/user-timezone"
 import { randomUUID } from "crypto"
 import { parseDose } from "@/lib/dose"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 function isUuid(s: string) { return UUID_RE.test(s.trim()) }
@@ -208,6 +209,8 @@ export async function POST(req: Request) {
     VALUES (${id}, ${userId}, ${day}, ${timestamp}, ${name}, ${note}, ARRAY['manual']::text[], ${dose?.amount ?? null}, ${dose?.unit ?? null})
   `
 
+  void markHealthDataChanged(userId)
+
   return NextResponse.json({ ok: true, id, name, day, timestamp: timestamp.toISOString(), dose })
 }
 
@@ -235,6 +238,7 @@ export async function PATCH(req: Request) {
       UPDATE "OuraTag" SET "tagName" = ${renameTo}
       WHERE "userId" = ${userId} AND "id" = ANY(${renameIds})
     `
+    void markHealthDataChanged(userId)
     return NextResponse.json({ ok: true, renamed: renameIds.length })
   }
 
@@ -261,6 +265,7 @@ export async function PATCH(req: Request) {
       WHERE "id" = ${id} AND "userId" = ${userId}
     `
     if (updatedDose === 0) return NextResponse.json({ error: "not found" }, { status: 404 })
+    void markHealthDataChanged(userId)
     return NextResponse.json({ ok: true, id })
   }
 
@@ -279,6 +284,7 @@ export async function PATCH(req: Request) {
     WHERE "id" = ${id} AND "userId" = ${userId}
   `
   if (updated === 0) return NextResponse.json({ error: "not found" }, { status: 404 })
+  void markHealthDataChanged(userId)
   return NextResponse.json({ ok: true, id, day, timestamp: takenAt.toISOString() })
 }
 
@@ -294,5 +300,6 @@ export async function DELETE(req: Request) {
   }
 
   await prisma.$executeRaw`DELETE FROM "OuraTag" WHERE "id" = ${id} AND "userId" = ${session.user.id}`
+  void markHealthDataChanged(session.user.id)
   return NextResponse.json({ ok: true })
 }

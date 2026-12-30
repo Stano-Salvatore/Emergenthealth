@@ -3,6 +3,7 @@ import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { userToday } from "@/lib/user-timezone"
 import { randomUUID } from "crypto"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 export async function POST(req: Request) {
   const session = await auth()
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
     VALUES (${id}, ${userId}, ${metricId}, ${dateStr}::date, ${Number(value)}, ${note ?? null})
     ON CONFLICT ("metricId","date") DO UPDATE SET "value" = EXCLUDED."value", "note" = EXCLUDED."note"
   `
+  void markHealthDataChanged(userId)
   return NextResponse.json({ ok: true, id })
 }
 
@@ -41,5 +43,6 @@ export async function DELETE(req: Request) {
     DELETE FROM "CustomMetricLog"
     WHERE "metricId" = ${metricId} AND "userId" = ${userId} AND "date" = ${date}::date
   `
+  void markHealthDataChanged(userId)
   return NextResponse.json({ ok: true })
 }

@@ -10,6 +10,7 @@ import { extractMirrorableDrinks } from "@/lib/drink-mirror"
 import { NextResponse } from "next/server"
 import type { Prisma } from "@prisma/client"
 import { backfillAt } from "@/lib/backfill-time"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 export async function GET(req: Request) {
   const session = await auth()
@@ -136,6 +137,8 @@ export async function POST(req: Request) {
     if (written) mirroredDrinks++
   }
 
+  void markHealthDataChanged(userId)
+
   return NextResponse.json({ ...log, mirroredDrinks }, { status: 201 })
 }
 
@@ -171,6 +174,7 @@ export async function PATCH(req: Request) {
   }
 
   const updated = await prisma.foodLog.update({ where: { id }, data })
+  void markHealthDataChanged(userId)
   return NextResponse.json(updated)
 }
 
@@ -189,5 +193,6 @@ export async function DELETE(req: Request) {
   await prisma.intakeLog.deleteMany({ where: { userId, id: { startsWith: `food_${id}_` } } })
     .catch((e: unknown) => console.error("[food] drink cleanup failed for meal", id, e))
   await forgetDrinkCaffeine(userId, { idPrefix: `food_${id}_` })
+  void markHealthDataChanged(userId)
   return NextResponse.json({ ok: true })
 }

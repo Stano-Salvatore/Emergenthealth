@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
+import { markHealthDataChanged } from "@/lib/insights-invalidate"
 
 export async function GET(req: NextRequest) {
   const session = await auth()
@@ -40,6 +41,8 @@ export async function POST(req: NextRequest) {
     },
   })
 
+  void markHealthDataChanged(session.user.id)
+
   return NextResponse.json(checkIn, { status: 201 })
 }
 
@@ -49,5 +52,6 @@ export async function DELETE(req: NextRequest) {
 
   const { id } = await req.json()
   await prisma.checkIn.deleteMany({ where: { id, userId: session.user.id } })
+  void markHealthDataChanged(session.user.id)
   return NextResponse.json({ ok: true })
 }

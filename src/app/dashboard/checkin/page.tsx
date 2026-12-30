@@ -17,6 +17,7 @@ import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { checkInModeFor, type CheckInMode } from "@/lib/checkin-mode"
 import { cn } from "@/lib/utils"
 import { describeFetchFailure, HttpStatusError } from "@/lib/fetch-error"
+import { RelevantPatterns } from "@/components/insights/RelevantPatterns"
 
 type CheckIn = {
   energy: number
@@ -580,6 +581,7 @@ export default function CheckInPage() {
           </div>
         )}
         </>}
+        <RelevantPatterns categories={["stress", "places"]} keywords={["mood", "energy"]} limit={2} eyebrow="Mood & energy patterns" className="mt-4" />
       </div>
     </div>
     </div>

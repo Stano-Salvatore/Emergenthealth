@@ -1,36 +1,47 @@
-// The one parser for insights_cache:overall.
+// The one parser for insights_cache:overall (and insights_cache:year).
 //
 // The cache is written as an envelope — { at, v, payload: { insights, … } } —
-// by the insights page and the watch cron alike. Two readers in claude.ts
-// disagreed about that: the chat context read payload.insights and saw ten
-// patterns; the get_analysis tool read parsed.insights, saw undefined, and
-// told the user "the cached pattern run is empty" in the same conversation.
-// Every reader goes through here now, so the shape can only be wrong once.
+// by the insights page and the watch cron alike. Every reader goes through
+// here now, so the shape can only be wrong once.
+
+import type { RelatedEffect } from "@/lib/pattern-ranking"
 
 export interface CachedInsight {
   id?: string
+  category?: string
+  emoji?: string
   title?: string
   finding?: string
   tier?: string
   delta?: number
+  pValue?: number
+  qValue?: number
+  effectSize?: number
   weekendDriven?: boolean
+  highGroupLabel?: string
+  lowGroupLabel?: string
+  highGroupAvg?: number
+  lowGroupAvg?: number
   highGroupN?: number
   lowGroupN?: number
   coverage?: string
   confounded?: string
   confident?: boolean
+  relatedEffects?: RelatedEffect[]
+  mergedIds?: string[]
   [key: string]: unknown
 }
 
 /**
- * One card as a line for a model to read, with the caveats the Insights page
- * shows under it. A card flagged as weekend-driven, confounded or thinly
- * covered is still a card, and it still reaches the model — but handed over
- * as `finding` alone it arrived as a plain established fact, and the brief
- * repeated it as one while the page beneath said otherwise.
+ * One card as a line for a model to read, with its merged secondary effects
+ * and the caveats the Insights page shows under it.
  */
 export function insightForModel(i: CachedInsight): string {
-  const text = i.finding ?? i.title ?? ""
+  const base = i.finding ?? i.title ?? ""
+  const extra = i.relatedEffects && i.relatedEffects.length > 0
+    ? ` (also: ${i.relatedEffects.map(e => `${e.label} ${e.delta > 0 ? "+" : ""}${e.delta}%`).join(", ")})`
+    : ""
+  const text = base + extra
   const caveats: string[] = []
   if (i.weekendDriven) caveats.push("mostly weekends — the effect fades or flips on weekdays alone")
   if (i.confounded) caveats.push(i.confounded)
@@ -38,18 +49,19 @@ export function insightForModel(i: CachedInsight): string {
   return caveats.length > 0 ? `${text} (caveat: ${caveats.join("; ")})` : text
 }
 
-export function parseInsightsCache(raw: string | null | undefined): { insights: CachedInsight[]; at: number | null } {
-  if (!raw) return { insights: [], at: null }
+export function parseInsightsCache(raw: string | null | undefined): { insights: CachedInsight[]; at: number | null; v: number | null } {
+  if (!raw) return { insights: [], at: null, v: null }
   try {
     const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) return { insights: parsed, at: null }
+    if (Array.isArray(parsed)) return { insights: parsed, at: null, v: null }
     const insights = Array.isArray(parsed?.payload?.insights) ? parsed.payload.insights
       : Array.isArray(parsed?.insights) ? parsed.insights
       : []
     const at = typeof parsed?.at === "number" ? parsed.at : null
-    return { insights, at }
+    const v = typeof parsed?.v === "number" ? parsed.v : null
+    return { insights, at, v }
   } catch {
-    return { insights: [], at: null }
+    return { insights: [], at: null, v: null }
   }
 }
 
@@ -57,10 +69,7 @@ export function parseInsightsCache(raw: string | null | undefined): { insights: 
 const FRESH_MS = 6 * 60 * 60 * 1000
 /**
  * Older than fresh but younger than this, a run is served at once and a new
- * one computed after the response. The watch cron writes the overall run once
- * a day in the late afternoon UTC, so it is about fourteen hours old by the
- * next morning's first open — which a plain six-hour TTL always found
- * expired, and made wait on the full engine.
+ * one computed after the response.
  */
 const STALE_MS = 36 * 60 * 60 * 1000
 
@@ -81,8 +90,6 @@ export function insightsCacheState(
   const age = now - envelope.at
   if (age >= STALE_MS) return "unusable"
   if (synced) {
-    // A backfill, or the first data after a nearly empty run: what is cached
-    // describes a different history, so it is not shown again.
     if (synced.bulkAt > envelope.at) return "unusable"
     if (synced.at > envelope.at) {
       const days = envelope.payload?.dataRange?.days
@@ -124,8 +131,6 @@ const inFlight = new Map<string, Promise<unknown>>()
 
 /**
  * Join a computation already running under `key` rather than start a second.
- * Per server instance only — enough for the case that mattered, the Insights
- * page and its Watched panel asking for the same period in the same second.
  */
 export function shareInFlight<T>(key: string, run: () => Promise<T>): Promise<T> {
   const running = inFlight.get(key)

@@ -1,4 +1,5 @@
-import { parseInsightsCache } from "@/lib/insights-cache"
+import { insightForModel } from "@/lib/insights-cache"
+import { loadPatternsForUser } from "@/lib/insights-read"
 import { prisma } from "@/lib/prisma"
 import { withAiScope } from "@/lib/ai-data-scope"
 import { currentAiScope } from "@/lib/ai-scope-filter"
@@ -266,10 +267,7 @@ async function buildHealthReportScoped(userId: string, periodDays: number): Prom
     prisma.bodyMeasurement.findMany({
       where: { userId }, orderBy: { date: "desc" }, take: 60,
     }).catch(() => []),
-    prisma.userPreference.findUnique({
-      where: { userId_key: { userId, key: "insights_cache:overall" } },
-      select: { value: true },
-    }).catch(() => null),
+    loadPatternsForUser(userId, { includeYear: true, refreshIfStale: true }).catch(() => null),
 
     // Blood pressure lives in a raw-DDL table with no Prisma model. It is the
     // single most clinically actionable thing this app records, and the report
@@ -518,20 +516,22 @@ async function buildHealthReportScoped(userId: string, periodDays: number): Prom
   let patterns: HealthReport["patterns"] = []
   let patternsAsOf: string | null = null
   try {
-    const { insights, at } = parseInsightsCache(insightRow?.value)
-    patterns = insights
-      .filter(i => (i.tier === "strong" || i.tier === "suggestive") && !i.weekendDriven && typeof i.finding === "string")
-      .slice(0, 6)
-      .map(i => ({
-        finding: i.finding as string,
-        confidence: i.tier === "strong" && !i.confounded ? "solid" as const : "tentative" as const,
-        ...(i.confounded ? { confounded: i.confounded } : {}),
-        ...(i.coverage ? { coverage: i.coverage } : {}),
-        ...(typeof i.highGroupN === "number" && typeof i.lowGroupN === "number"
-          ? { days: { with: i.highGroupN, without: i.lowGroupN } }
-          : {}),
-      }))
-    patternsAsOf = at != null ? reportDayFmt.format(new Date(at)) : null
+    if (insightRow) {
+      patterns = insightRow.combined
+        .filter(({ insight: i }) => !i.weekendDriven && typeof i.finding === "string")
+        .slice(0, 6)
+        .map(({ period, insight: i }) => ({
+          finding: period === "1y" ? `(1-year) ${insightForModel(i)}` : insightForModel(i),
+          confidence: i.tier === "strong" && !i.confounded ? "solid" as const : "tentative" as const,
+          ...(i.confounded ? { confounded: i.confounded } : {}),
+          ...(i.coverage ? { coverage: i.coverage } : {}),
+          ...(typeof i.highGroupN === "number" && typeof i.lowGroupN === "number"
+            ? { days: { with: i.highGroupN, without: i.lowGroupN } }
+            : {}),
+        }))
+      const at = insightRow.overallAt ?? insightRow.yearAt
+      patternsAsOf = at != null ? reportDayFmt.format(new Date(at)) : null
+    }
   } catch { patterns = [] }
 
   // ── Blood pressure ────────────────────────────────────────────────────────

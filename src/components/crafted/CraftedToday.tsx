@@ -7,6 +7,7 @@ import { CraftedRingArc, ringToneColor } from "@/components/crafted/CraftedRingA
 import { toggleSidebar } from "@/lib/ui-style"
 import { craftedRings, ringColumns, type RingSource } from "@/lib/crafted-rings"
 import { Menu, Settings } from "lucide-react"
+import { RelevantPatterns } from "@/components/insights/RelevantPatterns"
 
 export function CraftedToday({
   greeting,
@@ -122,6 +123,8 @@ export function CraftedToday({
       )}
 
       {vitals}
+
+      {!empty && <RelevantPatterns limit={2} eyebrow="Patterns" />}
     </div>
   )
 }
