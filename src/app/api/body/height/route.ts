@@ -1,5 +1,5 @@
 import { auth } from "@/auth"
-import { prisma } from "@/lib/prisma"
+import { saveGoals } from "@/lib/goals"
 import { NextResponse } from "next/server"
 
 export async function PATCH(req: Request) {
@@ -12,12 +12,7 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "heightCm must be a number between 50 and 300" }, { status: 400 })
   }
 
-  const value = String(heightCm)
-  await prisma.$executeRaw`
-    INSERT INTO "UserPreference" ("userId", "key", "value")
-    VALUES (${userId}, 'body_height_cm', ${value})
-    ON CONFLICT ("userId", "key") DO UPDATE SET "value" = ${value}
-  `
+  await saveGoals(userId, { heightCm })
 
   return NextResponse.json({ ok: true, heightCm })
 }

@@ -3,7 +3,7 @@
 // testable without a database.
 
 import { prisma } from "@/lib/prisma"
-import { detectEach, withComposites, MIN_HISTORY_DAYS, TRACKED_METRICS, type Anomaly, type DayValue } from "@/lib/anomalies"
+import { availableIllnessParts, detectEach, withComposites, MIN_HISTORY_DAYS, TRACKED_METRICS, type Anomaly, type DayValue } from "@/lib/anomalies"
 import { bodyStrain, type BodyStrain } from "@/lib/body-strain"
 import { median, mad } from "@/lib/anomalies"
 
@@ -103,7 +103,7 @@ export async function scanUserAnomalies(
   // "today is unusual" would be wrong twice over — wrong day, and the user
   // can't act on it.
   const raw = stale ? [] : detectEach(series)
-  const anomalies = withComposites(raw)
+  const anomalies = withComposites(raw, availableIllnessParts(series))
 
   // The panel's night comes from the vital series themselves. The newest row
   // of any kind is often a steps-only row an activity sync wrote this morning,
@@ -135,6 +135,7 @@ function strainFor(raw: Anomaly[], series: Record<string, DayValue[]>, date: str
   return bodyStrain(raw, {
     date,
     measured,
+    available: availableIllnessParts(series),
     readiness: readinessKnown ? on("readinessScore") : null,
     readinessLow: raw.some(a => a.metric === "readinessScore" && a.date === date && a.concerning),
   })

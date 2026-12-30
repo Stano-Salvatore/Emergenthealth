@@ -96,6 +96,47 @@ export interface ReadinessSuggestion {
   reason: string
 }
 
+/** Today's HRV and resting heart rate beside the recent ones, for days with no readiness score. */
+export interface RecoveryVitals { hrv: number | null; restingHR: number | null; recentHrv: number[]; recentRHR: number[] }
+
+export function recoveryVitals(rows: { date: Date; hrv?: number | null; restingHR?: number | null }[], today: string): RecoveryVitals {
+  const onToday = (r: { date: Date }) => r.date.toISOString().slice(0, 10) === today
+  const now = rows.find(onToday)
+  const past = rows.filter(r => !onToday(r))
+  const vals = (k: "hrv" | "restingHR") => past.map(r => r[k]).filter((n): n is number => n != null && n > 0)
+  return { hrv: now?.hrv || null, restingHR: now?.restingHR || null, recentHrv: vals("hrv"), recentRHR: vals("restingHR") }
+}
+
+function usual(xs: number[]): number | null {
+  if (xs.length < 5) return null
+  const s = [...xs].sort((a, b) => a - b)
+  const m = Math.floor(s.length / 2)
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+}
+
+/** Strain from HRV and resting heart rate against the person's own usual. */
+function suggestFromVitals(v: RecoveryVitals, load: TrainingLoad): ReadinessSuggestion | null {
+  const hrvBase = v.hrv != null ? usual(v.recentHrv) : null
+  const rhrBase = v.restingHR != null ? usual(v.recentRHR) : null
+  if (hrvBase == null && rhrBase == null) return null
+  const drop = hrvBase != null ? (1 - v.hrv! / hrvBase) * 100 : 0   // % below usual
+  const rise = rhrBase != null ? v.restingHR! - rhrBase : 0          // bpm above usual
+  const hrvText = hrvBase != null ? `HRV ${Math.round(v.hrv!)} ms (usual ${Math.round(hrvBase)})` : null
+  const rhrText = rhrBase != null ? `resting heart rate ${Math.round(v.restingHR!)} bpm (usual ${Math.round(rhrBase)})` : null
+  const say = (...xs: (string | null | false)[]) => { const t = xs.filter(Boolean).join(" and "); return t.charAt(0).toUpperCase() + t.slice(1) }
+
+  if (drop >= 30 || rise >= 7 || (drop >= 15 && rise >= 4)) {
+    return { suggestion: "rest", reason: `${say(drop >= 15 && hrvText, rise >= 4 && rhrText)}. That points to strain, so rest or an easy walk.` }
+  }
+  if (drop >= 12 || rise >= 3) {
+    return { suggestion: "easy", reason: `${say(drop >= 12 && hrvText, rise >= 3 && rhrText)}. A little off, so keep it easy.` }
+  }
+  if (drop <= -10 && rise <= 0 && load.trend !== "building") {
+    return { suggestion: "hard", reason: `${say(hrvText)}. You look well recovered, a good day for the hard session.` }
+  }
+  return { suggestion: "moderate", reason: `${say(hrvText, rhrText)}. Close to normal, so a normal session.` }
+}
+
 /**
  * What kind of session today's readiness supports, relative to the user's
  * own recent readiness rather than a fixed scale — a 70 is a good day for
@@ -106,11 +147,14 @@ export function suggestSession(
   readiness: number | null,
   recentReadiness: number[],
   load: TrainingLoad,
+  vitals?: RecoveryVitals,
 ): ReadinessSuggestion {
   if (load.trend === "spiking") {
     return { suggestion: "rest", reason: "Load spiked this week — a rest or a walk protects the gains you already made." }
   }
   if (readiness == null) {
+    const fromVitals = vitals ? suggestFromVitals(vitals, load) : null
+    if (fromVitals) return fromVitals
     return load.trend === "building"
       ? { suggestion: "moderate", reason: "No readiness score today; load is already climbing, so keep it moderate." }
       : { suggestion: "moderate", reason: "No readiness score today — go by feel, moderate is the safe default." }

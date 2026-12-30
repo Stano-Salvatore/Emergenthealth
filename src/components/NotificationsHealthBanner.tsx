@@ -18,7 +18,8 @@ import { BellOff, X } from "lucide-react"
 import { isNativeApp } from "@/lib/native/geolocation"
 import { getNotificationPermission, getScheduledStatus, nudgesEnabled } from "@/lib/native/notifications"
 
-const SNOOZE_KEY = "notif_banner_snoozed_until"
+import { NOTIF_BANNER_SNOOZE_LS as SNOOZE_KEY } from "@/lib/onboarding-prefs"
+
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000
 
 type Problem = "permission" | "unavailable" | "none-scheduled"

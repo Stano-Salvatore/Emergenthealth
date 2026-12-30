@@ -292,7 +292,7 @@ function PageHeader({ connected }: { connected: boolean | null }) {
           <Dumbbell className="h-6 w-6 text-muted-foreground" aria-hidden /> Training
         </h1>
         <p className="text-muted-foreground text-sm mt-0.5">
-          Sessions you log, sessions Strava sends, and what your body says about today
+          Sessions you log, sessions Strava or Health Connect send, and what your body says about today
         </p>
       </div>
       {/* When disconnected the offer card below carries the Connect CTA, so

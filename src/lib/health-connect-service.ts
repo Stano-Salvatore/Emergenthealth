@@ -13,6 +13,7 @@ export type HCAvailability = "Available" | "NotInstalled" | "NotSupported"
 
 import { isNativeShell } from "@/lib/native/shell"
 import { todayLocalISO } from "@/lib/local-date"
+import { countsAsWorkout, exerciseWorkoutType, hrHistograms, mergeSpans, stepActiveMinutes, type HrHistogram, type Span } from "@/lib/health-connect-activity"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Plugin = any
@@ -36,15 +37,34 @@ async function getPlugin(): Promise<{ plugin: Plugin } | null> {
   }
 }
 
-async function plugin(): Promise<Plugin | null> {
-  return (await getPlugin())?.plugin ?? null
+// Callers unwrap the holder themselves: `const hc = (await getPlugin())?.plugin`.
+// An async helper returning the bare proxy brings the same hang back.
+
+/** Older APKs can leave a call unanswered; no screen should spin for ever. */
+function within<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("Health Connect did not answer")), ms)
+    p.then(v => { clearTimeout(t); resolve(v) }, e => { clearTimeout(t); reject(e) })
+  })
+}
+const CHECK_MS = 15_000
+const READ_MS = 90_000
+
+/** True on APKs whose manifest declares the newer types and whose plugin is patched. */
+async function hasExtras(hc: Plugin): Promise<boolean> {
+  try {
+    const r = await within<{ version?: number }>(Promise.resolve(hc.ehCapabilities()), CHECK_MS)
+    return (r?.version ?? 0) >= 2
+  } catch {
+    return false
+  }
 }
 
 export async function checkAvailability(): Promise<HCAvailability> {
-  const hc = await plugin()
+  const hc = (await getPlugin())?.plugin ?? null
   if (!hc) return "NotSupported"
   try {
-    const { availability } = await hc.checkAvailability()
+    const { availability } = await within<{ availability: string }>(hc.checkAvailability(), CHECK_MS)
     return availability as HCAvailability
   } catch {
     return "NotSupported"
@@ -68,20 +88,33 @@ export const READ_TYPES = [
   "Weight",
   "ActiveCaloriesBurned",
   "TotalCaloriesBurned",
+  "ExerciseSession",
+  "HeartRateSeries",
 ] as const
 
+/** Added later: an APK from before them cannot grant them, so it is not asked. */
+const EXTRA_TYPES = new Set<string>(["ExerciseSession", "HeartRateSeries"])
+
+async function typesFor(hc: Plugin): Promise<string[]> {
+  return (await hasExtras(hc)) ? [...READ_TYPES] : READ_TYPES.filter(t => !EXTRA_TYPES.has(t))
+}
+
 export async function requestPermissions(): Promise<boolean> {
-  const hc = await plugin()
+  const hc = (await getPlugin())?.plugin ?? null
   if (!hc) return false
   try {
-    const result = await hc.requestHealthPermissions({ read: [...READ_TYPES], write: [] })
+    const read = await typesFor(hc)
+    // Already allowed: asking again only risks a failed prompt.
+    const have = await within<{ hasAllPermissions?: boolean }>(hc.checkHealthPermissions({ read, write: [] }), CHECK_MS)
+    if (have?.hasAllPermissions === true) return true
+    const result = await hc.requestHealthPermissions({ read, write: [] })
     return result.hasAllPermissions === true
   } catch {
     return false
   }
 }
 
-/** Which of the eight types this phone will actually hand over. */
+/** Which of the types this phone will actually hand over. */
 export interface TypePermissions {
   granted: string[]
   missing: string[]
@@ -107,13 +140,13 @@ export interface TypePermissions {
  * does correctly.
  */
 export async function permissionsByType(): Promise<TypePermissions | null> {
-  const hc = await plugin()
+  const hc = (await getPlugin())?.plugin ?? null
   if (!hc) return null
   const granted: string[] = []
   const missing: string[] = []
-  for (const type of READ_TYPES) {
+  for (const type of await typesFor(hc)) {
     try {
-      const r = await hc.checkHealthPermissions({ read: [type], write: [] })
+      const r = await within<{ hasAllPermissions?: boolean }>(hc.checkHealthPermissions({ read: [type], write: [] }), CHECK_MS)
       ;(r.hasAllPermissions === true ? granted : missing).push(type)
     } catch {
       missing.push(type)
@@ -137,8 +170,13 @@ export type DayPayload = {
   weight?: number        // kg
   caloriesBurned?: number
   totalCalories?: number
+  activeMinutes?: number
+  /** Minutes at each heart rate; the server turns it into heart points. */
+  hrMinutes?: HrHistogram
   origins?: Record<string, DayPayload>
 }
+
+export type WorkoutPayload = { id: string; type: string; title?: string; start: string; end: string; day: string }
 
 /**
  * The day an instant belongs to, on the clock the phone is showing.
@@ -161,9 +199,9 @@ function avg(arr: number[]): number | undefined {
   return arr.reduce((a, b) => a + b, 0) / arr.length
 }
 
-export async function readLast30Days(): Promise<{ days: DayPayload[]; failedTypes: string[] }> {
-  const hc = await plugin()
-  if (!hc) return { days: [], failedTypes: [] }
+export async function readLast30Days(): Promise<{ days: DayPayload[]; failedTypes: string[]; workouts: WorkoutPayload[] }> {
+  const hc = (await getPlugin())?.plugin ?? null
+  if (!hc) return { days: [], failedTypes: [], workouts: [] }
 
   const endTime = new Date()
   // From a local midnight. Starting exactly 30 x 24 h ago cut the oldest day
@@ -188,7 +226,7 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
   async function safeRead(type: string) {
     if (!granted.has(type)) return []
     try {
-      const { records } = await hc.readRecords({ type, timeRangeFilter })
+      const { records } = await within<{ records: unknown[] }>(hc.readRecords({ type, timeRangeFilter }), READ_MS)
       return records as any[] // eslint-disable-line @typescript-eslint/no-explicit-any
     } catch {
       failedTypes.push(type)
@@ -197,7 +235,7 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
   }
 
   const all: Record<string, HcRecord[]> = {}
-  for (const type of ["Steps","SleepSession","RestingHeartRate","HeartRateVariabilityRmssd","OxygenSaturation","Weight","ActiveCaloriesBurned","TotalCaloriesBurned"]) all[type] = await safeRead(type)
+  for (const type of ["Steps","SleepSession","RestingHeartRate","HeartRateVariabilityRmssd","OxygenSaturation","Weight","ActiveCaloriesBurned","TotalCaloriesBurned","ExerciseSession"]) all[type] = await safeRead(type)
   // A night that began before the window was cut off by it.
   all.SleepSession = all.SleepSession.filter(r => dateStr(new Date(r.endTime)) > firstDay)
   const days = aggregateDays(all).filter(d => d.date >= firstDay)
@@ -217,7 +255,37 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
     }
   }
 
-  return { days, failedTypes }
+  if (granted.has("HeartRateSeries")) {
+    // Only the last week: the heart points ring shows the newest day.
+    const hrStart = new Date(endTime)
+    hrStart.setDate(hrStart.getDate() - 6)
+    hrStart.setHours(0, 0, 0, 0)
+    try {
+      const r = await within<{ minutes: number[]; bpm: number[] }>(
+        hc.readHeartRateMinutes({ timeRangeFilter: { type: "between", startTime: hrStart, endTime } }), READ_MS)
+      for (const [d, h] of hrHistograms(r.minutes ?? [], r.bpm ?? [], dateStr)) {
+        const day = byDate.get(d)
+        if (day) day.hrMinutes = h
+      }
+    } catch {
+      failedTypes.push("HeartRateSeries")
+    }
+  }
+
+  const workouts: WorkoutPayload[] = []
+  for (const r of all.ExerciseSession) {
+    const s = spanOf(r)
+    if (!s) continue
+    const type = exerciseWorkoutType(r.exerciseType)
+    if (!countsAsWorkout(type, (s.end - s.start) / 60_000)) continue
+    const start = new Date(s.start).toISOString()
+    workouts.push({
+      id: String(r.metadata?.id || start), type, start, end: new Date(s.end).toISOString(), day: dateStr(new Date(s.start)),
+      ...(typeof r.title === "string" && r.title.trim() ? { title: r.title.trim().slice(0, 80) } : {}),
+    })
+  }
+
+  return { days, failedTypes, workouts }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -240,7 +308,7 @@ function aggregateDays(records: Record<string, HcRecord[]>): DayPayload[] {
   // Oura app) both come back from readRecords — Health Connect de-duplicates
   // only in aggregate() — so adding across apps counts the day twice.
   const byOrigin = new Map<string, Map<string, number>>()
-  const addByOrigin = (kind: "steps" | "active" | "total", d: string, r: any, v: number) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const addByOrigin = (kind: "steps" | "active" | "total" | "minutes", d: string, r: any, v: number) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     const key = `${kind}|${d}`
     const origin: string = r.metadata?.dataOrigin ?? "unknown"
     let perApp = byOrigin.get(key)
@@ -248,9 +316,19 @@ function aggregateDays(records: Record<string, HcRecord[]>): DayPayload[] {
     perApp.set(origin, (perApp.get(origin) ?? 0) + v)
   }
 
+  // ── Active minutes: exercise sessions, then brisk steps outside them ──────
+  const sessions = mergeSpans(recs("ExerciseSession").map(spanOf).filter((s): s is Span => s != null && s.end - s.start <= 86_400_000))
+  const sessionMin = new Map<string, number>()
+  for (const s of sessions) {
+    const d = dateStr(new Date(s.start))
+    sessionMin.set(d, (sessionMin.get(d) ?? 0) + (s.end - s.start) / 60_000)
+  }
+
   // ── Steps ─────────────────────────────────────────────────────────────────
   for (const r of recs("Steps")) {
     addByOrigin("steps", dateStr(new Date(r.startTime)), r, r.count ?? 0)
+    const s = spanOf(r)
+    if (s) addByOrigin("minutes", dateStr(new Date(r.startTime)), r, stepActiveMinutes(s, r.count ?? 0, sessions))
   }
 
   // ── Sleep (longest session wins; stages summed) ───────────────────────────
@@ -321,12 +399,14 @@ function aggregateDays(records: Record<string, HcRecord[]>): DayPayload[] {
 
   // ── Active calories ───────────────────────────────────────────────────────
   for (const r of recs("ActiveCaloriesBurned")) {
-    addByOrigin("active", dateStr(new Date(r.startTime)), r, toKcal(r.energy))
+    const kcal = toKcal(r.energy)
+    if (kcal != null) addByOrigin("active", dateStr(new Date(r.startTime)), r, kcal)
   }
 
   // ── Total calories ────────────────────────────────────────────────────────
   for (const r of recs("TotalCaloriesBurned")) {
-    addByOrigin("total", dateStr(new Date(r.startTime)), r, toKcal(r.energy))
+    const kcal = toKcal(r.energy)
+    if (kcal != null) addByOrigin("total", dateStr(new Date(r.startTime)), r, kcal)
   }
 
   for (const [key, perApp] of byOrigin) {
@@ -334,8 +414,13 @@ function aggregateDays(records: Record<string, HcRecord[]>): DayPayload[] {
     const best = Math.max(...perApp.values())
     const day = getDay(d)
     if (kind === "steps") day.steps = best
-    else if (kind === "active") day.caloriesBurned = best
-    else day.totalCalories = best
+    else if (kind === "active") day.caloriesBurned = Math.round(best)
+    else if (kind === "minutes") day.activeMinutes = best
+    else day.totalCalories = Math.round(best)
+  }
+  for (const [d, m] of sessionMin) getDay(d).activeMinutes = (getDay(d).activeMinutes ?? 0) + m
+  for (const day of dayMap.values()) {
+    if (day.activeMinutes != null) day.activeMinutes = Math.min(1440, Math.round(day.activeMinutes))
   }
 
   // Merge averaged metrics
@@ -352,17 +437,25 @@ function aggregateDays(records: Record<string, HcRecord[]>): DayPayload[] {
   return [...dayMap.values()]
 }
 
-function toKcal(energy: { unit: string; value: number } | null | undefined): number {
-  if (!energy) return 0
-  switch (energy.unit) {
-    case "kilocalories": return Math.round(energy.value)
-    case "calories":     return Math.round(energy.value / 1000)
-    case "joules":       return Math.round(energy.value / 4184)
-    case "kilojoules":   return Math.round(energy.value / 4.184)
-    default:             return 0
-  }
+function spanOf(r: HcRecord): Span | null {
+  if (!r.startTime || !r.endTime) return null
+  const start = new Date(r.startTime).getTime(), end = new Date(r.endTime).getTime()
+  return Number.isFinite(start) && Number.isFinite(end) && end >= start ? { start, end } : null
 }
 
+/** Unrounded, so many small records add up. Null for a unit we don't know: unknown is not zero. */
+function toKcal(energy: { unit: string; value: number } | null | undefined): number | null {
+  if (!energy || typeof energy.value !== "number" || !Number.isFinite(energy.value)) return null
+  switch (energy.unit) {
+    case "kcal":         // what the plugin's Serializer.kt actually sends
+    case "kilocalories": return energy.value
+    case "cal":
+    case "calories":     return energy.value / 1000
+    case "joules":       return energy.value / 4184
+    case "kilojoules":   return energy.value / 4.184
+    default:             return null
+  }
+}
 /**
  * What the last sync run actually did. A failing sync used to look exactly
  * like a quiet one — safeRead erased refused types, the auto-sync swallowed
@@ -408,7 +501,7 @@ export async function syncToServer(): Promise<{ synced: number; failedTypes: str
     const res = await fetch("/api/sync/health-connect", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ days }),
+      body: JSON.stringify({ days, workouts: read.workouts }),
     })
     if (!res.ok) throw new Error(`Sync failed: ${res.status}`)
     const data = await res.json()

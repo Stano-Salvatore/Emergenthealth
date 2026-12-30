@@ -43,9 +43,9 @@ describe("Crafted sign-in", () => {
 })
 
 describe("Health Connect disclosure names every type the app reads", () => {
-  it("lists eight read-only types, including blood oxygen, weight and calories", () => {
-    expect(READ_TYPES).toHaveLength(8)
-    expect(HEALTH_CONNECT_DISCLOSURE).toHaveLength(8)
+  it("lists every read-only type, including blood oxygen, weight and calories", () => {
+    expect(READ_TYPES).toHaveLength(10)
+    expect(HEALTH_CONNECT_DISCLOSURE).toHaveLength(10)
     expect(HEALTH_CONNECT_DISCLOSURE.join(" ")).toMatch(/Blood oxygen/)
     expect(HEALTH_CONNECT_DISCLOSURE.join(" ")).toMatch(/Weight/)
     expect(HEALTH_CONNECT_DISCLOSURE.join(" ")).toMatch(/calories/i)

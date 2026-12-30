@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { logWorkout, deleteWorkout, loadSessionsForUser, WORKOUT_TYPES, type LogWorkoutInput } from "@/lib/workouts"
-import { trainingLoad, suggestSession } from "@/lib/training-load"
+import { trainingLoad, suggestSession, recoveryVitals } from "@/lib/training-load"
 import { userToday } from "@/lib/user-timezone"
 
 // Training sessions logged by hand, plus the load and readiness read that
@@ -19,16 +19,16 @@ export async function GET() {
   const [sessions, readinessRows] = await Promise.all([
     loadSessionsForUser(userId, today),
     prisma.healthLog.findMany({
-      where: { userId, date: { gte: since }, readinessScore: { not: null } },
+      where: { userId, date: { gte: since } },
       orderBy: { date: "desc" },
-      select: { date: true, readinessScore: true },
-    }).catch(() => [] as { date: Date; readinessScore: number | null }[]),
+      select: { date: true, readinessScore: true, hrv: true, restingHR: true },
+    }).catch(() => [] as { date: Date; readinessScore: number | null; hrv: number | null; restingHR: number | null }[]),
   ])
 
   const load = trainingLoad(sessions, today)
   const todayRow = readinessRows.find(r => r.date.toISOString().slice(0, 10) === today)
   const recent = readinessRows.filter(r => r !== todayRow).map(r => r.readinessScore!).filter(n => n != null)
-  const suggestion = suggestSession(todayRow?.readinessScore ?? null, recent, load)
+  const suggestion = suggestSession(todayRow?.readinessScore ?? null, recent, load, recoveryVitals(readinessRows, today))
 
   return NextResponse.json({
     today,

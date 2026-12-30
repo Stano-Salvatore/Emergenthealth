@@ -1,5 +1,5 @@
 import { CraftedRingArc, ringToneColor } from "@/components/crafted/CraftedRingArc"
-import { craftedRings, type RingSource } from "@/lib/crafted-rings"
+import { craftedRings, ringColumns, type RingSource } from "@/lib/crafted-rings"
 
 export function CraftedHealthRings({
   dateLabel,
@@ -18,7 +18,7 @@ export function CraftedHealthRings({
         <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{dateLabel}</span>
         <span className="text-[11px] text-muted-foreground tabular-nums">Latest synced</span>
       </div>
-      <div className="grid grid-cols-3 gap-1">
+      <div className={`grid ${ringColumns(rings.length)} gap-1`}>
         {rings.map(ring => (
           <div key={ring.key} className="px-1 py-1 text-center">
             <CraftedRingArc score={ring.score} color={ringToneColor(ring.tone)} />

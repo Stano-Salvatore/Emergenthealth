@@ -34,7 +34,8 @@ import { localDateStr, addDaysISO } from "@/lib/local-date"
 import { getUserTimezone } from "@/lib/user-timezone"
 import { readSyncStatus } from "@/lib/sync-status-store"
 import { explainBlanks, listPhrase, scopeRemedy, type SyncStatus } from "@/lib/sync-status"
-import { sleepDebt, sleepRegularity } from "@/lib/sleep-rhythm"
+import { sleepDebtWindow, weeklySleepDebt, sleepRegularity } from "@/lib/sleep-rhythm"
+import { loadHeartPoints } from "@/lib/health-connect-import"
 import { InfoNote } from "@/components/ui/info-note"
 import { loadMoodByDay, moodDay } from "@/lib/mood-series"
 import { loadWeightSeries } from "@/lib/weight-series"
@@ -239,7 +240,8 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   // Sleep debt over the last seven nights. The arithmetic lives in
   // sleep-rhythm.ts because this screen, the Week screen and Emergy's scripted
   // answer were each doing it themselves and two of them disagreed.
-  const debt          = sleepDebt(recent7.map(l => l.sleepDuration), SLEEP_GOAL_H)
+  const debt          = weeklySleepDebt(logs, todayISO, SLEEP_GOAL_H)
+  const debtNights    = sleepDebtWindow(logs, todayISO)
   const debtMin       = debt?.shortfallMin ?? 0   // positive = in debt
   const debtGoalMin   = (debt?.goalMin ?? 0) * (debt?.nights ?? 0)
   const debtActualMin = debtGoalMin - debtMin
@@ -280,6 +282,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
   }))
 
   const latestLog = logs[0] ?? null
+  const heartPts = await loadHeartPoints(userId, latestLog?.date)
 
   // Why the slow Oura figures below are blank, when they are.
   //
@@ -362,6 +365,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
                 activeMinutes: latestLog.activeMinutes,
                 hrv: latestLog.hrv,
                 ouraConnected: isOuraConnected,
+                heartPoints: heartPts,
               }}
               goals={{ sleepH: SLEEP_GOAL_H, steps: STEP_GOAL }}
             />
@@ -487,7 +491,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
 
                 {/* Per-night bars */}
                 <div className="flex items-end gap-1.5" style={{ height: 56 }}>
-                  {recent7.map((log, i) => {
+                  {debtNights.map((log, i) => {
                     const h = log.sleepDuration != null ? log.sleepDuration / 60 : 0
                     const pct = Math.min((h / (SLEEP_GOAL_H + 2)) * 100, 100)
                     const goalPct = (SLEEP_GOAL_H / (SLEEP_GOAL_H + 2)) * 100

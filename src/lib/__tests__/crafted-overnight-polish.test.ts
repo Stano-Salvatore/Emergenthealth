@@ -22,7 +22,7 @@ describe("Crafted overnight polish", () => {
     const page = strip("src/app/dashboard/page.tsx")
     expect(today).toMatch(/Sleep debt/)
     expect(today).toMatch(/sleepDebtH/)
-    expect(page).toMatch(/sleepDebt\(/)
+    expect(page).toMatch(/weeklySleepDebt\(/)
     expect(page).toMatch(/sleepDebtH=/)
   })
 

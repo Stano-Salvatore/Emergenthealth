@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { RefreshCw, Smartphone, CheckCircle2, XCircle, Download } from "lucide-react"
 import { isNativeShell } from "@/lib/native/shell"
+import { hcTypeNames } from "@/lib/health-connect-labels"
 import {
   checkAvailability,
   requestPermissions,
@@ -21,11 +22,13 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
   const [syncedCount, setSyncedCount] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [lastSyncAt, setLastSyncAt] = useState(lastSync ?? null)
-  // Which of the eight types this phone actually hands over. Every read goes
+  // Which of the types this phone actually hands over. Every read goes
   // through a catch-all that returns nothing, so a refused type and a type
   // with no records look identical — for a ring left off that is right, and
   // for a permission that can never be granted it is a silence that lasts.
   const [missing, setMissing] = useState<string[] | null>(null)
+  // A past sync on the account says nothing about this install's permissions.
+  const [grantedNone, setGrantedNone] = useState(false)
   // The last run's own record — including the background sync's, which never
   // touches this card's buttons. A failing sync used to look exactly like a
   // quiet one from here.
@@ -39,7 +42,10 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
         : av === "NotInstalled" ? "not_installed"
         : "unavailable"
       )
-      if (av === "Available") setMissing((await permissionsByType())?.missing ?? null)
+      if (av !== "Available") return
+      const p = await permissionsByType()
+      setMissing(p?.missing ?? null)
+      setGrantedNone(p != null && p.granted.length === 0)
     })
     setOutcome(lastSyncOutcome())
   }, [])
@@ -47,16 +53,20 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
   async function handleConnect() {
     setStatus("syncing")
     setError(null)
+    // requestPermissions checks what is already granted before it asks.
     const granted = await requestPermissions()
     const byType = await permissionsByType()
     setMissing(byType?.missing ?? null)
+    setGrantedNone(byType != null && byType.granted.length === 0)
     if (!granted) {
       setStatus("error")
       // Name the types rather than the verdict. One refusal out of eight used
       // to read as a flat denial, with the other seven working and no way to
       // tell from here.
-      setError(byType?.missing.length
-        ? `Not granted: ${byType.missing.join(", ")}. The rest are connected.`
+      setError(byType && byType.granted.length === 0
+        ? "Health Connect access wasn't allowed. Try again, or allow Emergenthealth in the Health Connect app."
+        : byType?.missing.length
+        ? `Not granted: ${hcTypeNames(byType.missing)}. The rest are connected.`
         : "Permission request failed or was denied.")
       if (byType && byType.granted.length > 0) await handleSync()
       return
@@ -145,7 +155,7 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-xs text-muted-foreground">
-          Sync steps, sleep, resting heart rate, HRV, SpO₂, calories and weight from any app that writes to Health Connect — Garmin, Fitbit, Samsung Health, Pixel Watch, and more.
+          Sync steps, sleep, heart rate, HRV, SpO₂, calories, workouts and weight from any app that writes to Health Connect — Garmin, Fitbit, Samsung Health, Pixel Watch, and more.
         </p>
 
         {error && (
@@ -174,7 +184,7 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
         {outcome && outcome.ok && (outcome.failedTypes?.length ?? 0) > 0 && (
           <p className="text-[11px] text-status-watch/90 leading-relaxed border-l-2 border-amber-500/40 pl-2">
             Last sync worked, but the phone refused to read:{" "}
-            <span className="font-medium">{outcome.failedTypes!.join(", ")}</span>. Those stay blank
+            <span className="font-medium">{hcTypeNames(outcome.failedTypes!)}</span>. Those stay blank
             in the charts — blank, not zero.
           </p>
         )}
@@ -182,9 +192,9 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
         {/* A type the phone refuses reads, downstream, exactly like a type with
             no records — so it is said here, where it can be acted on, instead
             of going missing from the charts with no explanation. */}
-        {missing != null && missing.length > 0 && (
+        {missing != null && missing.length > 0 && !grantedNone && (
           <p className="text-[11px] text-status-watch/90 leading-relaxed border-l-2 border-amber-500/40 pl-2">
-            Not being read: <span className="font-medium">{missing.join(", ")}</span>. Everything else
+            Not being read: <span className="font-medium">{hcTypeNames(missing)}</span>. Everything else
             is syncing. If it stays refused after you allow it in Health Connect, this build is not
             asking for it — which is a fix in an update, not a setting.
           </p>
@@ -207,10 +217,15 @@ export function HealthConnectManager({ lastSync }: { lastSync?: string | null })
               size="sm"
               variant="outline"
               className="gap-2"
-              onClick={handleSync}
+              onClick={grantedNone ? handleConnect : handleSync}
             >
               <RefreshCw className="h-3.5 w-3.5" />
-              Sync now
+              {grantedNone ? "Connect & Sync" : "Sync now"}
+            </Button>
+          )}
+          {lastSyncAt && status !== "syncing" && !grantedNone && (missing?.length ?? 0) > 0 && (
+            <Button size="sm" variant="outline" onClick={handleConnect}>
+              Allow more
             </Button>
           )}
           {status === "syncing" && (

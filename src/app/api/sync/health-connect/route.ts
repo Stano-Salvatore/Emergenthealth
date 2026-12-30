@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { phoneFieldsRespectingRing, PRECEDENCE_SELECT } from "@/lib/health-precedence"
 import { openSourceWrite } from "@/lib/data-sources-store"
 import { isHcOrigin } from "@/lib/data-sources"
+import { importHcWorkouts, saveHeartPoints } from "@/lib/health-connect-import"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -25,6 +26,7 @@ type DayPayload = {
   caloriesBurned?: number
   totalCalories?: number
   activeMinutes?: number
+  hrMinutes?: unknown
   /** The same day per app that wrote into Health Connect, keyed by package. */
   origins?: Record<string, DayPayload>
 }
@@ -84,7 +86,7 @@ export async function POST(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const userId = session.user.id
 
-  let body: { days: DayPayload[] }
+  let body: { days: DayPayload[]; workouts?: unknown }
   try {
     body = await req.json()
   } catch {
@@ -139,6 +141,10 @@ export async function POST(req: NextRequest) {
     await Promise.all(writes.slice(i, i + WRITE_BATCH).map(w => w()))
   }
 
+  // Extras: a failure here must not cost the daily values already written.
+  const workouts = await importHcWorkouts(userId, body.workouts).catch(e => { console.error("[health-connect] workouts:", e); return 0 })
+  await saveHeartPoints(userId, valid).catch(e => console.error("[health-connect] heart points:", e))
+
   // Record last sync timestamp
   await prisma.userPreference.upsert({
     where: { userId_key: { userId, key: "health_connect_last_sync" } },
@@ -146,5 +152,5 @@ export async function POST(req: NextRequest) {
     update: { value: new Date().toISOString() },
   }).catch(() => {})
 
-  return NextResponse.json({ success: true, synced: writes.length })
+  return NextResponse.json({ success: true, synced: writes.length, workouts })
 }

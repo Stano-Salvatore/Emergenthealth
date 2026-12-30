@@ -1,4 +1,4 @@
-// Human names for the eight Health Connect types the app reads. The
+// Human names for the Health Connect types the app reads. The
 // onboarding disclosure has to list every one of them before the OS prompt.
 // Kept off health-connect-service so a server page can name them without
 // pulling the Capacitor plugin.
@@ -12,4 +12,20 @@ export const HEALTH_CONNECT_DISCLOSURE = [
   "Weight",
   "Active calories",
   "Total calories",
+  "Exercise",
+  "Heart rate",
 ] as const
+
+const TYPE_LABELS: Record<string, string> = {
+  SleepSession: "Sleep",
+  RestingHeartRate: "Resting heart rate",
+  HeartRateVariabilityRmssd: "Heart rate variability",
+  OxygenSaturation: "Blood oxygen",
+  ActiveCaloriesBurned: "Active calories",
+  TotalCaloriesBurned: "Total calories",
+  ExerciseSession: "Exercise",
+  HeartRateSeries: "Heart rate",
+}
+
+/** Record type names as a person would read them. */
+export const hcTypeNames = (types: string[]) => types.map(t => TYPE_LABELS[t] ?? t).join(", ")

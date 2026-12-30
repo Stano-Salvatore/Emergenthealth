@@ -201,7 +201,7 @@ export default function PrivacyPage() {
               {[
                 {
                   name: "Health Connect",
-                  desc: "With your permission we read steps, sleep sessions, resting heart rate, heart rate variability, blood oxygen, weight, and active and total calories. These are used to fill in your dashboard, your daily brief, and the correlations the app finds for you — nothing else. Health Connect data is never sold, never shared with advertisers, and never used to train AI models. You can revoke any of it in the Health Connect app, and deleting your account deletes it here.",
+                  desc: "With your permission we read steps, sleep sessions, resting heart rate, heart rate variability, blood oxygen, weight, active and total calories, exercise sessions, and heart rate. Individual heart rate readings stay on your phone; only a daily total of time in each heart rate zone is kept. These are used to fill in your dashboard, your training history, your daily brief, and the correlations the app finds for you — nothing else. Health Connect data is never sold, never shared with advertisers, and never used to train AI models. You can revoke any of it in the Health Connect app, and deleting your account deletes it here.",
                 },
                 {
                   name: "Location, including in the background",

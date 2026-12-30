@@ -1009,7 +1009,8 @@ model StravaActivity {
   maxHR          Int?
   startDate      DateTime @db.Timestamptz
   day            String
-  /// "strava" for synced rows, "manual" for sessions logged in the app.
+  /// "strava" for synced rows, "manual" for sessions logged in the app,
+  /// "health_connect" for sessions imported from Health Connect (id "hc_…").
   /// Manual rows carry a synthetic stravaId ("manual_<cuid>") so the
   /// unique key keeps working without a second table.
   source         String   @default("strava")

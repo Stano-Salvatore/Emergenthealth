@@ -78,7 +78,7 @@ import { parseEventInput } from "@/lib/app-events"
 import { latestWeightKg, loadWeightSeries } from "@/lib/weight-series"
 import { weightGoalProgress } from "@/lib/weight-trend"
 import { logWorkout, loadSessionsForUser, WORKOUT_TYPES } from "@/lib/workouts"
-import { trainingLoad, suggestSession } from "@/lib/training-load"
+import { trainingLoad, suggestSession, recoveryVitals } from "@/lib/training-load"
 import { adherenceOver, dosesByDay, minutesOfDay, sortedTimes, toDose, todayDoseLines, type DoseRow } from "@/lib/med-schedule"
 import { hhmm, lastCoffeeBy, medianBedtimeMin } from "@/lib/caffeine-cutoff"
 import { after } from "next/server"
@@ -3079,7 +3079,7 @@ async function buildSystemPromptScoped(
     const load = trainingLoad(sessions, todayStr)
     const todayReadiness = recentHealth.find(h => h.date.toISOString().slice(0, 10) === todayStr)?.readinessScore ?? null
     const pastReadiness = recentHealth.filter(h => h.date.toISOString().slice(0, 10) !== todayStr).map(h => h.readinessScore).filter((n): n is number => n != null)
-    const s = suggestSession(todayReadiness, pastReadiness, load)
+    const s = suggestSession(todayReadiness, pastReadiness, load, recoveryVitals(recentHealth, todayStr))
     trainingStr = `Load: ${load.summary} Today's read: ${s.suggestion} — ${s.reason}`
   }
 

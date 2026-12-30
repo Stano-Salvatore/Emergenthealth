@@ -6,7 +6,7 @@
 // and one scripted chat answer need the same arithmetic, and the last time
 // they each did it themselves they stopped agreeing. See sleepDebt below.
 
-import { localDateStr, localTimeStr } from "@/lib/local-date"
+import { addDaysISO, localDateStr, localTimeStr } from "@/lib/local-date"
 
 // ── Sleep debt ────────────────────────────────────────────────────────────
 
@@ -51,6 +51,30 @@ export function sleepDebt(durationsMin: (number | null | undefined)[], goalH: nu
   const slept = nights.reduce((s, d) => s + d, 0)
   return { shortfallMin: goalMin * nights.length - slept, nights: nights.length, goalMin }
 }
+
+/** The first day of the seven-night window every screen uses. */
+export const sleepDebtFrom = (today: string) => addDaysISO(today, -6)
+
+/** The rows inside that window: the seven calendar days ending today. */
+export function sleepDebtWindow<T extends { date: Date | string }>(rows: T[], today: string): T[] {
+  const from = sleepDebtFrom(today)
+  return rows.filter(r => {
+    const d = (typeof r.date === "string" ? r.date : r.date.toISOString()).slice(0, 10)
+    return d >= from && d <= today
+  })
+}
+
+/**
+ * The one weekly figure. The arithmetic was shared but the window was not:
+ * Today took the last seven rows and This Week took Monday onwards, so the
+ * same data read 4.5h on one and 4.7h on the other.
+ */
+export function weeklySleepDebt(rows: { date: Date | string; sleepDuration: number | null }[], today: string, goalH: number): SleepDebt | null {
+  return sleepDebt(sleepDebtWindow(rows, today).map(r => r.sleepDuration), goalH)
+}
+
+export const sleepDebtHours = (debt: SleepDebt | null): number | null =>
+  debt ? Math.round((debt.shortfallMin / 60) * 10) / 10 : null
 
 // ── Sleep regularity ──────────────────────────────────────────────────────
 //

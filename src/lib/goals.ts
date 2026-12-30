@@ -70,7 +70,7 @@ const NUMERIC_LIMITS: Record<string, { min: number; max: number }> = {
   readinessMin: { min: 1,    max: 100 },
   coffeeMax:    { min: 1,    max: 5_000 },
   weightKg:     { min: 20,   max: 400 },
-  heightCm:     { min: 50,   max: 260 },
+  heightCm:     { min: 50,   max: 300 },
   birthYear:    { min: 1900, max: 2200 },
   weightTargetKg:    { min: 20,  max: 400 },
   weightPaceKgWk:    { min: WEIGHT_PACE_LIMITS.min, max: WEIGHT_PACE_LIMITS.max },
@@ -139,7 +139,25 @@ const LEGACY_DATE = new Date("0001-01-01")
  * after it's been carried over, which also stops it surfacing as a journal
  * entry dated the year 1.
  */
+/** Where the Body page kept height before it shared UserGoals.heightCm. */
+const LEGACY_HEIGHT_KEY = "body_height_cm"
+
+async function legacyHeight(userId: string): Promise<number | null> {
+  try {
+    const row = await prisma.userPreference.findUnique({ where: { userId_key: { userId, key: LEGACY_HEIGHT_KEY } } })
+    const v = parseFloat(row?.value ?? "")
+    return v >= 50 && v <= 300 ? v : null
+  } catch { return null }
+}
+
+/** Goals with one height for the whole app: UserGoals first, the old Body-page value as fallback. */
 export async function getGoals(userId: string): Promise<Goals> {
+  const goals = await readGoals(userId)
+  if (goals.heightCm == null) goals.heightCm = await legacyHeight(userId)
+  return goals
+}
+
+async function readGoals(userId: string): Promise<Goals> {
   const row = await prisma.userGoals.findUnique({ where: { userId } }).catch(() => null)
   if (row) {
     return mergeGoals(DEFAULT_GOALS, {
@@ -226,5 +244,9 @@ export async function saveGoals(userId: string, patch: unknown, nowWeightKg: num
     create: { userId, ...toRow(next) },
     update: toRow(next),
   })
+  // Carried over (or cleared on purpose), so the old value must not come back.
+  if (patch && typeof patch === "object" && "heightCm" in patch) {
+    try { await prisma.userPreference.deleteMany({ where: { userId, key: LEGACY_HEIGHT_KEY } }) } catch { /* nothing to clear */ }
+  }
   return next
 }

@@ -1,6 +1,9 @@
 import { parseInsightsCache } from "@/lib/insights-cache"
 import { prisma } from "@/lib/prisma"
 import { withAiScope } from "@/lib/ai-data-scope"
+import { currentAiScope } from "@/lib/ai-scope-filter"
+import { loadSamples, sourcesFor } from "@/lib/data-sources-store"
+import { describeReportSources, reportSourceText } from "@/lib/report-sources"
 import { loadCycle } from "@/lib/cycle-load"
 import { periodsFrom } from "@/lib/cycle"
 import { CONTRACEPTION_GUIDE } from "@/lib/cycle-guide"
@@ -153,6 +156,8 @@ export type HealthReport = {
   to: string
   user: { name: string | null; email: string | null }
   coverage: { daysWithWearable: number; longestGapDays: number }
+  /** Where the vitals came from, e.g. "Health Connect". */
+  vitalsSource?: string | null
   metrics: MetricSummary[]
   meds: MedSummary[]
   /** Doses of things with no schedule — as-needed medicines, one-offs, supplements. */
@@ -232,6 +237,7 @@ async function buildHealthReportScoped(userId: string, periodDays: number): Prom
       select: {
         date: true, sleepDuration: true, sleepScore: true, sleepEfficiency: true, steps: true,
         restingHR: true, hrv: true, readinessScore: true, spo2: true, breathingRate: true, stressHigh: true,
+        ringAt: true,
       },
     }).catch(() => []),
     prisma.healthLog.findMany({
@@ -239,6 +245,7 @@ async function buildHealthReportScoped(userId: string, periodDays: number): Prom
       select: {
         sleepDuration: true, sleepScore: true, sleepEfficiency: true, steps: true,
         restingHR: true, hrv: true, readinessScore: true, spo2: true, breathingRate: true, stressHigh: true,
+        ringAt: true,
       },
     }).catch(() => []),
     // Stopped schedules too: one paused last week still had a week of doses.
@@ -603,6 +610,20 @@ async function buildHealthReportScoped(userId: string, periodDays: number): Prom
 
   // ── Narrative ─────────────────────────────────────────────────────────────
   const firstName = user?.name?.split(" ")[0] ?? "The patient"
+  let vitalsSource: string | null = null
+  try {
+    const scope = currentAiScope()
+    const samples = scope ? await scope.sources() : await loadSamples(userId, { gte: from })
+    vitalsSource = describeReportSources(logs.map(l => {
+      const day = samples.get(l.date.toISOString().slice(0, 10))
+      return { row: l, sources: scope ? day ?? {} : sourcesFor(l, day) }
+    }))
+    // Records from before sources were tracked: the only connection there is.
+    if (!vitalsSource && logs.length && !scope) {
+      const hc = await prisma.userPreference.findUnique({ where: { userId_key: { userId, key: "health_connect_last_sync" } } })
+      if (hc) vitalsSource = "Health Connect"
+    }
+  } catch { /* unnamed rather than guessed */ }
   const metricLines = metrics.map(m => {
     const trend = m.prevAvg != null ? ` (previous ${days} days: ${m.prevAvg}${m.unit}, ${m.prevDays}/${days} days recorded)` : ""
     const excluded = m.excludedDays ? `; ${m.excludedDays} further days under ${RING_OFF_MAX_STEPS} steps left out as the device not worn` : ""
@@ -628,7 +649,7 @@ async function buildHealthReportScoped(userId: string, periodDays: number): Prom
     `Patient: ${firstName}. Reporting period: ${fromStr} to ${toStr} (${days} days).`,
     `Wearable coverage: ${coverage.daysWithWearable}/${days} days with data; longest uninterrupted gap ${coverage.longestGapDays} days.`,
     "",
-    "VITALS AND SLEEP (device-measured, Oura ring):",
+    `VITALS AND SLEEP (source: ${reportSourceText(vitalsSource)}):`,
     ...(metricLines.length ? metricLines : ["- none recorded"]),
     "",
     "MEDICATIONS (self-reported schedule; adherence counts only doses logged in the app and is therefore a lower bound):",
@@ -681,6 +702,7 @@ async function buildHealthReportScoped(userId: string, periodDays: number): Prom
     to: toStr,
     user: { name: user?.name ?? null, email: user?.email ?? null },
     coverage,
+    vitalsSource,
     metrics,
     meds,
     otherDoses,

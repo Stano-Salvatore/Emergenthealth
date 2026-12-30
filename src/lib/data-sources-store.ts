@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma"
 import { phoneNights } from "@/lib/phone-sleep"
 import { getUserTimezone, userToday } from "@/lib/user-timezone"
 import { addDaysISO } from "@/lib/local-date"
+import { BULK_SYNC_DAYS, HEALTH_CHANGE_KEY, isNewHealthData, parseHealthChange } from "@/lib/insights-cache"
 import {
   AUTO, BEFORE, METRICS, applyChoices, autoValues, chosenWins, daySources,
   diffValues, mergeSample, metricById, toColumns, toValues,
@@ -211,6 +212,10 @@ export async function openSourceWrite(userId: string, dates: Date[]): Promise<So
     console.error("[data-sources] could not open:", e)
     return NOOP
   }
+  const changed = new Set<string>()
+  const added = new Set<string>()
+  // Yesterday in UTC may still be today somewhere, so only older days are surely over.
+  const over = dayKey(new Date(Date.now() - 86_400_000))
   return {
     existing(date, row) {
       const snap = batch.samples.get(dayKey(date))?.[AUTO]?.values
@@ -219,6 +224,11 @@ export async function openSourceWrite(userId: string, dates: Date[]): Promise<So
     record(date, source, incoming) { batch.record(dayKey(date), source, incoming) },
     resolve(date, allowed) {
       const k = dayKey(date)
+      const before = batch.auto(k)
+      if (isNewHealthData(before, toValues(allowed), k < over)) {
+        changed.add(k)
+        if (!Object.keys(before).length) added.add(k)
+      }
       if (!active && !batch.samples.get(k)?.[AUTO]) return allowed
       const written = toValues(allowed, true)
       const auto = { ...batch.auto(k) }
@@ -232,8 +242,18 @@ export async function openSourceWrite(userId: string, dates: Date[]): Promise<So
         if (active) throw e
         console.error("[data-sources] could not save:", e)
       }
+      if (changed.size) await markHealthChanged(userId, added.size >= BULK_SYNC_DAYS).catch(() => {})
     },
   }
+}
+
+/** Tells the insights cache that newer health data has arrived. */
+async function markHealthChanged(userId: string, bulk: boolean) {
+  const where = { userId_key: { userId, key: HEALTH_CHANGE_KEY } }
+  const prev = parseHealthChange((await prisma.userPreference.findUnique({ where }))?.value)
+  const at = Date.now()
+  const value = JSON.stringify({ at, bulkAt: bulk ? at : prev?.bulkAt ?? 0 })
+  await prisma.userPreference.upsert({ where, create: { userId, key: HEALTH_CHANGE_KEY, value }, update: { value } })
 }
 
 /** One manual weigh-in: returns the weight HealthLog should hold. */

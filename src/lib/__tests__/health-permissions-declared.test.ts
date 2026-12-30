@@ -47,6 +47,8 @@ const HEALTH_PERMISSION: Record<string, string> = {
   Weight: "READ_WEIGHT",
   ActiveCaloriesBurned: "READ_ACTIVE_CALORIES_BURNED",
   TotalCaloriesBurned: "READ_TOTAL_CALORIES_BURNED",
+  ExerciseSession: "READ_EXERCISE",
+  HeartRateSeries: "READ_HEART_RATE",
 }
 
 const PREFIX = "android.permission.health."

@@ -72,14 +72,52 @@ export type InsightsCacheState = "fresh" | "stale" | "unusable"
  * carry labels for cuts the engine no longer applies.
  */
 export function insightsCacheState(
-  envelope: { at?: unknown; v?: unknown } | null | undefined,
+  envelope: { at?: unknown; v?: unknown; payload?: { dataRange?: { days?: unknown } } } | null | undefined,
   now: number,
   engineVersion: number,
+  synced?: HealthChange | null,
 ): InsightsCacheState {
   if (!envelope || envelope.v !== engineVersion || typeof envelope.at !== "number") return "unusable"
   const age = now - envelope.at
-  if (age < FRESH_MS) return "fresh"
-  return age < STALE_MS ? "stale" : "unusable"
+  if (age >= STALE_MS) return "unusable"
+  if (synced) {
+    // A backfill, or the first data after a nearly empty run: what is cached
+    // describes a different history, so it is not shown again.
+    if (synced.bulkAt > envelope.at) return "unusable"
+    if (synced.at > envelope.at) {
+      const days = envelope.payload?.dataRange?.days
+      return typeof days === "number" && days < THIN_RUN_DAYS ? "unusable" : "stale"
+    }
+  }
+  return age < FRESH_MS ? "fresh" : "stale"
+}
+
+const THIN_RUN_DAYS = 14
+/** This many brand-new days in one sync is a backfill. */
+export const BULK_SYNC_DAYS = 3
+export const HEALTH_CHANGE_KEY = "health_data_changed"
+export interface HealthChange { at: number; bulkAt: number }
+
+export function parseHealthChange(raw: string | null | undefined): HealthChange | null {
+  if (!raw) return null
+  try {
+    const p = JSON.parse(raw)
+    return typeof p?.at === "number" ? { at: p.at, bulkAt: typeof p.bulkAt === "number" ? p.bulkAt : 0 } : null
+  } catch { return null }
+}
+
+const STILL_GROWING = new Set(["steps", "caloriesBurned", "totalCalories", "activeMinutes", "activityScore", "sedentaryTime", "distanceKm"])
+
+/**
+ * Whether a write changes what an insights run would see. The hourly sync
+ * re-sends the same 30 days and nudges today's step count; neither counts.
+ */
+export function isNewHealthData(before: Record<string, unknown>, after: Record<string, unknown>, past: boolean): boolean {
+  for (const [c, v] of Object.entries(after)) {
+    if (v == null || before[c] === v) continue
+    if (before[c] == null || past || !STILL_GROWING.has(c)) return true
+  }
+  return false
 }
 
 const inFlight = new Map<string, Promise<unknown>>()

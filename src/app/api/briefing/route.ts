@@ -21,7 +21,7 @@ import { getGoals } from "@/lib/goals"
 import { loadWeightSeries } from "@/lib/weight-series"
 import { weightGoalProgress } from "@/lib/weight-trend"
 import { loadSessionsForUser } from "@/lib/workouts"
-import { trainingLoad, suggestSession } from "@/lib/training-load"
+import { trainingLoad, suggestSession, recoveryVitals } from "@/lib/training-load"
 import { dayAheadLine } from "@/lib/brief-day-ahead"
 import { getUpcomingEventsWithStatusCached, type CalendarEvent } from "@/lib/google-calendar"
 import { loadEventOccurrences } from "@/lib/app-events"
@@ -550,15 +550,15 @@ async function briefing(req: NextRequest, userId: string, firstName: string) {
     loadSessionsForUser(userId, todayStr),
     getGoals(userId),
     prisma.healthLog.findMany({
-      where: { userId, date: { gte: new Date(addDaysISO(todayStr, -30) + "T00:00:00Z") }, readinessScore: { not: null } },
-      select: { date: true, readinessScore: true },
-    }).catch(() => [] as { date: Date; readinessScore: number | null }[]),
+      where: { userId, date: { gte: new Date(addDaysISO(todayStr, -30) + "T00:00:00Z") } },
+      select: { date: true, readinessScore: true, hrv: true, restingHR: true },
+    }).catch(() => [] as { date: Date; readinessScore: number | null; hrv: number | null; restingHR: number | null }[]),
   ])
   if (loadSessions.length > 0) {
     const load = trainingLoad(loadSessions, todayStr)
     const todayReadiness = sleepIsToday ? latestHealth?.readinessScore ?? null : null
     const past = readinessRows.filter(r => r.date.toISOString().slice(0, 10) !== todayStr).map(r => r.readinessScore!).filter(n => n != null)
-    const s = suggestSession(todayReadiness, past, load)
+    const s = suggestSession(todayReadiness, past, load, recoveryVitals(readinessRows, todayStr))
     lines.push(`Training load: ${load.summary} Suggested session today: ${s.suggestion} (${s.reason})`)
   }
 

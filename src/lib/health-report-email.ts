@@ -168,7 +168,7 @@ export function renderReportEmail(report: HealthReport): string {
 
     <p style="font-size:11px;line-height:1.5;color:#555;border:1px solid #ddd;padding:8px 10px;margin:14px 0 0">
       <strong>About this report.</strong> Self-tracked data from a personal health app, not a medical
-      device or diagnostic tool. Vitals come from a consumer wearable (Oura ring); medications,
+      device or diagnostic tool. Vitals come from ${esc(r.vitalsSource || "the patient's connected devices and apps")}; medications,
       symptoms and laboratory values were entered by the patient. Medication adherence counts only
       doses recorded in the app and is a lower bound. Nothing here is a diagnosis or a treatment
       recommendation.

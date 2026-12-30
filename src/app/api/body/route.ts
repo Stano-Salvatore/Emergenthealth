@@ -4,14 +4,10 @@ import { chosenWeightDays, forgetWeight, resolveManualWeight } from "@/lib/data-
 import { NextResponse } from "next/server"
 import { calcBmi, mergeBodyHistory, type BodyHistoryRow } from "@/lib/body-history"
 import { loadWeightSeries } from "@/lib/weight-series"
+import { getGoals } from "@/lib/goals"
 
 async function getHeightCm(userId: string): Promise<number | null> {
-  const rows = await prisma.$queryRaw<{ value: string }[]>`
-    SELECT "value" FROM "UserPreference" WHERE "userId" = ${userId} AND "key" = 'body_height_cm'
-  `
-  if (!rows.length) return null
-  const v = parseFloat(rows[0].value)
-  return isNaN(v) ? null : v
+  return (await getGoals(userId)).heightCm
 }
 
 export async function GET() {
