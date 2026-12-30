@@ -26,7 +26,7 @@ export async function DayNightVitals({ userId }: { userId: string }) {
           <span className="text-[13px] leading-snug">{x.label}</span>
           {hasDay && (
             <span className="text-right text-[13px] font-semibold tabular-nums text-foreground">
-              {x.day != null ? `${x.day}${x.unit}` : <span className="font-normal text-muted-foreground">—</span>}
+              {x.day != null ? `${x.day}${x.unit}` : null}
             </span>
           )}
           <span className="text-right text-[13px] font-semibold tabular-nums text-foreground">
