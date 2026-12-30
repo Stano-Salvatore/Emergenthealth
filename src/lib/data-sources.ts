@@ -26,7 +26,7 @@ export interface MetricDef {
   /** The column shown, and the one a source must have to win the day. */
   primary: string
   columns: string[]
-  unit: "duration" | "steps" | "min" | "kcal" | "bpm" | "ms" | "%" | "°C" | "score" | "/min" | "kg"
+  unit: "duration" | "steps" | "min" | "kcal" | "bpm" | "ms" | "%" | "°C" | "score" | "/min" | "kg" | "km" | "ml/kg/min"
   /** Sources that can produce this metric. */
   sources: string[]
 }
@@ -44,13 +44,15 @@ export const METRICS: MetricDef[] = [
   one("hrv", "Heart rate variability", "ms", ["oura", "hc", "apple"]),
   one("spo2", "Blood oxygen", "%", ["oura", "hc"]),
   one("skinTemp", "Skin temperature", "°C", ["oura"]),
-  one("breathingRate", "Breathing rate", "/min", ["oura"]),
   one("readinessScore", "Readiness score", "score", ["oura"]),
   one("activityScore", "Activity score", "score", ["oura"]),
   one("weight", "Weight", "kg", ["hc", "apple", "manual", "import"]),
+  one("distanceKm", "Distance", "km", ["oura", "hc"]),
+  one("breathingRate", "Breathing rate", "/min", ["oura", "hc"]),
+  one("vo2Max", "VO2 max", "ml/kg/min", ["oura", "hc"]),
 ]
 
-export const TRACKED_COLUMNS = [...METRICS.flatMap(m => m.columns), "sedentaryTime", "distanceKm"]
+export const TRACKED_COLUMNS = [...new Set([...METRICS.flatMap(m => m.columns), "sedentaryTime", "distanceKm", "breathingRate", "vo2Max"])]
 
 export const metricById = (id: string) => METRICS.find(m => m.id === id)
 export type Choices = Record<string, string>

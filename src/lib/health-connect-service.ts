@@ -51,14 +51,15 @@ const CHECK_MS = 15_000
 const READ_MS = 90_000
 
 /** True on APKs whose manifest declares the newer types and whose plugin is patched. */
-async function hasExtras(hc: Plugin): Promise<boolean> {
+async function capabilityVersion(hc: Plugin): Promise<number> {
   try {
     const r = await within<{ version?: number }>(Promise.resolve(hc.ehCapabilities()), CHECK_MS)
-    return (r?.version ?? 0) >= 2
+    return r?.version ?? 0
   } catch {
-    return false
+    return 0
   }
 }
+
 
 export async function checkAvailability(): Promise<HCAvailability> {
   const hc = (await getPlugin())?.plugin ?? null
@@ -90,13 +91,28 @@ export const READ_TYPES = [
   "TotalCaloriesBurned",
   "ExerciseSession",
   "HeartRateSeries",
+  // Read by APKs that declare them (capability 3 and up).
+  "Distance",
+  "FloorsClimbed",
+  "RespiratoryRate",
+  "BodyTemperature",
+  "BodyFat",
+  "BloodPressure",
+  "BloodGlucose",
+  "Hydration",
+  "Nutrition",
+  "Vo2Max",
 ] as const
+
+/** Added with capability 3: distance, floors, breathing, body temperature, body fat, blood pressure, glucose, drinks, meals, VO2 max. */
+export const MORE_TYPES = new Set<string>(["Distance","FloorsClimbed","RespiratoryRate","BodyTemperature","BodyFat","BloodPressure","BloodGlucose","Hydration","Nutrition","Vo2Max"])
 
 /** Added later: an APK from before them cannot grant them, so it is not asked. */
 const EXTRA_TYPES = new Set<string>(["ExerciseSession", "HeartRateSeries"])
 
 async function typesFor(hc: Plugin): Promise<string[]> {
-  return (await hasExtras(hc)) ? [...READ_TYPES] : READ_TYPES.filter(t => !EXTRA_TYPES.has(t))
+  const v = await capabilityVersion(hc)
+  return READ_TYPES.filter(t => (v >= 2 || !EXTRA_TYPES.has(t)) && (v >= 3 || !MORE_TYPES.has(t)))
 }
 
 export async function requestPermissions(): Promise<boolean> {
@@ -174,6 +190,22 @@ export type DayPayload = {
   /** Minutes at each heart rate; the server turns it into heart points. */
   hrMinutes?: HrHistogram
   origins?: Record<string, DayPayload>
+  distanceKm?: number
+  breathingRate?: number
+  vo2Max?: number
+  floors?: number
+  bodyTemp?: number
+}
+
+/** Records that are kept one by one rather than summed into a day. */
+export type HcExtras = {
+  bloodPressure: { id: string; time: string; systolic: number; diastolic: number }[]
+  bodyFat: { id: string; time: string; day: string; pct: number }[]
+  hydration: { id: string; time: string; ml: number }[]
+  nutrition: { id: string; time: string; name: string; mealType: string; kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null }[]
+  glucose: { id: string; time: string; day: string; mmol: number }[]
+  /** Types this phone read in full, so records missing now were deleted. */
+  read: string[]
 }
 
 export type WorkoutPayload = { id: string; type: string; title?: string; start: string; end: string; day: string }
@@ -199,7 +231,7 @@ function avg(arr: number[]): number | undefined {
   return arr.reduce((a, b) => a + b, 0) / arr.length
 }
 
-export async function readLast30Days(): Promise<{ days: DayPayload[]; failedTypes: string[]; workouts: WorkoutPayload[]; window: { from: string; to: string } }> {
+export async function readLast30Days(): Promise<{ days: DayPayload[]; failedTypes: string[]; workouts: WorkoutPayload[]; window: { from: string; to: string }; extras?: HcExtras }> {
   const hc = (await getPlugin())?.plugin ?? null
   if (!hc) return { days: [], failedTypes: [], workouts: [], window: { from: "", to: "" } }
 
@@ -236,8 +268,23 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
 
   const all: Record<string, HcRecord[]> = {}
   for (const type of ["Steps","SleepSession","RestingHeartRate","HeartRateVariabilityRmssd","OxygenSaturation","Weight","ActiveCaloriesBurned","TotalCaloriesBurned","ExerciseSession"]) all[type] = await safeRead(type)
-  // A night that began before the window was cut off by it.
-  all.SleepSession = all.SleepSession.filter(r => dateStr(new Date(r.endTime)) > firstDay)
+  const more = (await capabilityVersion(hc)) >= 3
+  if (more) for (const type of MORE_TYPES) all[type] = await safeRead(type)
+  // A night that began before the window was cut off by it. The oldest night
+  // ends on the first day, so it is read separately from the evening before.
+  {
+    const sleepFrom = new Date(startTime)
+    sleepFrom.setDate(sleepFrom.getDate() - 1)
+    sleepFrom.setHours(12, 0, 0, 0)
+    if (granted.has("SleepSession")) {
+      try {
+        const { records } = await within<{ records: unknown[] }>(hc.readRecords({ type: "SleepSession", timeRangeFilter: { type: "between", startTime: sleepFrom, endTime: startTime } }), READ_MS)
+        const seen = new Set(all.SleepSession.map(r => r.metadata?.id ?? r.startTime))
+        for (const r of records as HcRecord[]) if (!seen.has(r.metadata?.id ?? r.startTime)) all.SleepSession.push(r)
+      } catch { /* the main read already reported a failure */ }
+    }
+  }
+  all.SleepSession = all.SleepSession.filter(r => dateStr(new Date(r.endTime)) >= firstDay)
   const days = aggregateDays(all).filter(d => d.date >= firstDay)
 
   // The same days per app, so one app can be chosen in Data sources.
@@ -285,7 +332,119 @@ export async function readLast30Days(): Promise<{ days: DayPayload[]; failedType
     })
   }
 
-  return { days, failedTypes, workouts, window: { from: firstDay, to: dateStr(endTime) } }
+  let extras: HcExtras | undefined
+  if (more) {
+    extras = collectExtras(all, failedTypes)
+    for (const d of days) {
+      const x = dailyExtras.get(d.date)
+      if (x) Object.assign(d, x)
+    }
+    // Days that only have one of the newer types still count.
+    for (const [date, x] of dailyExtras) if (date >= firstDay && !days.some(d => d.date === date)) days.push({ date, ...x })
+  }
+
+  return { days, failedTypes, workouts, window: { from: firstDay, to: dateStr(endTime) }, ...(extras ? { extras } : {}) }
+}
+
+const dailyExtras = new Map<string, Partial<DayPayload>>()
+
+function num(v: unknown): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v
+  if (v && typeof v === "object" && typeof (v as { value?: unknown }).value === "number") return (v as { value: number }).value
+  return null
+}
+function rid(r: HcRecord, fallback: string): string {
+  return String(r.metadata?.id || r.metadata?.clientRecordId || fallback)
+}
+const MEALS: Record<number, string> = { 1: "breakfast", 2: "lunch", 3: "dinner", 4: "snack" }
+
+function collectExtras(all: Record<string, HcRecord[]>, failed: string[]): HcExtras {
+  dailyExtras.clear()
+  const day = (d: string) => { if (!dailyExtras.has(d)) dailyExtras.set(d, {}); return dailyExtras.get(d)! }
+  const recs = (t: string) => all[t] ?? []
+
+  // Distance: metres summed per day, counted once per app (the largest app wins, like steps).
+  const dist = new Map<string, Map<string, number>>()
+  for (const r of recs("Distance")) {
+    const m = num(r.distance); if (m == null) continue
+    const d = dateStr(new Date(r.startTime)), o = String(r.metadata?.dataOrigin ?? "")
+    if (!dist.has(d)) dist.set(d, new Map())
+    dist.get(d)!.set(o, (dist.get(d)!.get(o) ?? 0) + m)
+  }
+  for (const [d, per] of dist) day(d).distanceKm = Math.round(Math.max(...per.values()) / 10) / 100
+
+  const floors = new Map<string, Map<string, number>>()
+  for (const r of recs("FloorsClimbed")) {
+    const f = num(r.floors); if (f == null) continue
+    const d = dateStr(new Date(r.startTime)), o = String(r.metadata?.dataOrigin ?? "")
+    if (!floors.has(d)) floors.set(d, new Map())
+    floors.get(d)!.set(o, (floors.get(d)!.get(o) ?? 0) + f)
+  }
+  for (const [d, per] of floors) day(d).floors = Math.round(Math.max(...per.values()) * 10) / 10
+
+  const resp = new Map<string, number[]>()
+  for (const r of recs("RespiratoryRate")) {
+    const v = num(r.rate); if (v == null || v <= 0) continue
+    const d = dateStr(new Date(r.time))
+    if (!resp.has(d)) resp.set(d, [])
+    resp.get(d)!.push(v)
+  }
+  for (const [d, v] of resp) day(d).breathingRate = Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10
+
+  // Body temperature: the day's average reading.
+  const temp = new Map<string, number[]>()
+  for (const r of recs("BodyTemperature")) {
+    let v = num(r.temperature); if (v == null) continue
+    if (r.temperature?.unit === "fahrenheit") v = (v - 32) / 1.8
+    const d = dateStr(new Date(r.time))
+    if (!temp.has(d)) temp.set(d, [])
+    temp.get(d)!.push(v)
+  }
+  for (const [d, v] of temp) day(d).bodyTemp = Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10
+
+  // VO2 max: the latest reading of the day.
+  const vo2 = new Map<string, { t: number; v: number }>()
+  for (const r of recs("Vo2Max")) {
+    const v = num(r.vo2MillilitersPerMinuteKilogram); if (v == null) continue
+    const t = new Date(r.time).getTime(), d = dateStr(new Date(r.time))
+    if (!vo2.has(d) || vo2.get(d)!.t < t) vo2.set(d, { t, v })
+  }
+  for (const [d, x] of vo2) day(d).vo2Max = Math.round(x.v * 10) / 10
+
+  const out: HcExtras = { bloodPressure: [], bodyFat: [], hydration: [], nutrition: [], glucose: [], read: [...MORE_TYPES].filter(t => !failed.includes(t)) }
+  for (const r of recs("BloodPressure")) {
+    const s = num(r.systolic), d = num(r.diastolic)
+    if (s == null || d == null) continue
+    out.bloodPressure.push({ id: rid(r, r.time), time: new Date(r.time).toISOString(), systolic: Math.round(s), diastolic: Math.round(d) })
+  }
+  for (const r of recs("BodyFat")) {
+    const v = num(r.percentage); if (v == null) continue
+    out.bodyFat.push({ id: rid(r, r.time), time: new Date(r.time).toISOString(), day: dateStr(new Date(r.time)), pct: Math.round(v * 10) / 10 })
+  }
+  for (const r of recs("Hydration")) {
+    const v = num(r.volume); if (v == null) continue
+    const u = r.volume?.unit
+    const ml = u === "milliliter" ? v : u === "fluidOunceUs" ? v * 29.5735 : (u === "liter" || !u) ? v * 1000 : null
+    if (ml == null) continue
+    out.hydration.push({ id: rid(r, r.startTime), time: new Date(r.startTime).toISOString(), ml: Math.round(ml) })
+  }
+  for (const r of recs("Nutrition")) {
+    const kcal = toKcal(r.energy)
+    const g = (x: unknown) => { const v = num(x); if (v == null) return null; const u = (x as { unit?: string })?.unit; return u === "milligram" ? v / 1000 : u === "kilogram" ? v * 1000 : v }
+    const mt = typeof r.mealType === "number" ? MEALS[r.mealType] : typeof r.mealType === "string" ? r.mealType.toLowerCase() : undefined
+    out.nutrition.push({
+      id: rid(r, r.startTime), time: new Date(r.startTime).toISOString(),
+      name: typeof r.name === "string" && r.name.trim() ? r.name.trim().slice(0, 120) : "Meal",
+      mealType: mt && ["breakfast","lunch","dinner","snack"].includes(mt) ? mt : "other",
+      kcal: kcal == null ? null : Math.round(kcal), proteinG: g(r.protein), carbsG: g(r.totalCarbohydrate), fatG: g(r.totalFat),
+    })
+  }
+  for (const r of recs("BloodGlucose")) {
+    let v = num(r.level); if (v == null) continue
+    if (r.level?.unit === "milligramsPerDeciliter") v = v / 18.0156
+    out.glucose.push({ id: rid(r, r.time), time: new Date(r.time).toISOString(), day: dateStr(new Date(r.time)), mmol: Math.round(v * 10) / 10 })
+  }
+  return out
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -506,7 +665,7 @@ export async function syncToServer(): Promise<{ synced: number; failedTypes: str
     const res = await fetch("/api/sync/health-connect", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ days, workouts: read.workouts, ...(coverage ? { coverage } : {}) }),
+      body: JSON.stringify({ days, workouts: read.workouts, ...(coverage ? { coverage } : {}), ...(read.extras ? { extras: read.extras } : {}) }),
     })
     if (!res.ok) throw new Error(`Sync failed: ${res.status}`)
     const data = await res.json()

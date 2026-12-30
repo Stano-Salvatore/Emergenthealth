@@ -14,6 +14,16 @@ export const HEALTH_CONNECT_DISCLOSURE = [
   "Total calories",
   "Exercise",
   "Heart rate",
+  "Distance",
+  "Floors climbed",
+  "Respiratory rate",
+  "Body temperature",
+  "Body fat",
+  "Blood pressure",
+  "Blood glucose",
+  "Hydration",
+  "Nutrition",
+  "VO2 max",
 ] as const
 
 const TYPE_LABELS: Record<string, string> = {

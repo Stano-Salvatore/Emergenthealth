@@ -6,6 +6,7 @@ import { phoneFieldsRespectingRing, PRECEDENCE_SELECT } from "@/lib/health-prece
 import { openSourceWrite } from "@/lib/data-sources-store"
 import { isHcOrigin } from "@/lib/data-sources"
 import { importHcWorkouts, saveHeartPoints } from "@/lib/health-connect-import"
+import { importHcExtras } from "@/lib/health-connect-extras"
 
 export const runtime = "nodejs"
 export const maxDuration = 60
@@ -29,6 +30,11 @@ type DayPayload = {
   hrMinutes?: unknown
   /** The same day per app that wrote into Health Connect, keyed by package. */
   origins?: Record<string, DayPayload>
+  distanceKm?: number
+  breathingRate?: number
+  vo2Max?: number
+  floors?: number
+  bodyTemp?: number
 }
 
 const MAX_ORIGINS = 12
@@ -67,6 +73,9 @@ const TYPE_COLUMNS: Record<string, string[]> = {
   Weight: ["weight"],
   ActiveCaloriesBurned: ["caloriesBurned"],
   TotalCaloriesBurned: ["totalCalories"],
+  Distance: ["distanceKm"],
+  RespiratoryRate: ["breathingRate"],
+  Vo2Max: ["vo2Max"],
 }
 
 function instant(v: unknown): Date | undefined {
@@ -99,6 +108,9 @@ function readDay(d: DayPayload) {
     caloriesBurned: inRange(d.caloriesBurned, 0, 20_000),
     totalCalories: inRange(d.totalCalories, 0, 30_000),
     activeMinutes: inRange(d.activeMinutes, 0, 1440),
+    distanceKm: inRange(d.distanceKm, 0, 500, false),
+    breathingRate: inRange(d.breathingRate, 3, 60, false),
+    vo2Max: inRange(d.vo2Max, 5, 100, false),
   }
   const fields = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Partial<typeof v>
   if (fields.restingHR !== undefined) fields.restingHR = Math.round(fields.restingHR)
@@ -110,7 +122,8 @@ export async function POST(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const userId = session.user.id
 
-  let body: { days: DayPayload[]; workouts?: unknown; coverage?: unknown }
+  let body: { days: DayPayload[]; workouts?: unknown; coverage?: unknown; extras?: unknown }
+  const NEWER_TYPES = new Set(["Distance", "RespiratoryRate", "Vo2Max"])
   try {
     body = await req.json()
   } catch {
@@ -118,6 +131,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { days } = body
+  const newerRead = new Set<string>(Array.isArray((body.extras as { read?: unknown } | undefined)?.read) ? ((body.extras as { read: unknown[] }).read.filter(t => typeof t === "string") as string[]) : [])
   if (!Array.isArray(days)) {
     return NextResponse.json({ error: "No data" }, { status: 400 })
   }
@@ -183,6 +197,9 @@ export async function POST(req: NextRequest) {
         const gone = (c: string) => !(c in fields) && existing != null && (existing as Record<string, unknown>)[c] != null
         for (const [type, cols] of Object.entries(TYPE_COLUMNS)) {
           if (coverage.failed.has(type)) continue
+          // Distance, breathing and VO2 max are only read by newer apps; an
+          // older app leaving them out does not mean they were deleted.
+          if (NEWER_TYPES.has(type) && !newerRead.has(type)) continue
           for (const c of cols) {
             if (c === "weight" && manualWeight.has(key)) continue
             if (gone(c)) fields[c] = null
@@ -232,6 +249,7 @@ export async function POST(req: NextRequest) {
   // Extras: a failure here must not cost the daily values already written.
   const workouts = await importHcWorkouts(userId, body.workouts ?? (coverage ? [] : undefined), coverage && !coverage.failed.has("ExerciseSession") && Array.isArray(body.workouts) ? { from: coverage.from, to: coverage.to } : undefined).catch(e => { console.error("[health-connect] workouts:", e); return 0 })
   await saveHeartPoints(userId, valid).catch(e => console.error("[health-connect] heart points:", e))
+  await importHcExtras(userId, body.extras, valid, coverage).catch(e => console.error("[health-connect] extras:", e))
 
   // Record last sync timestamp
   await prisma.userPreference.upsert({
