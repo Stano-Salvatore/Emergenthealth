@@ -447,13 +447,23 @@ public class EmergyBubblePlugin extends Plugin {
      */
     static final String HEAD_PREFS = "emergy_head";
     private static final String KEEP_KEY = "keep";
+    static final String POSITION_X = "position_x";
+    static final String POSITION_Y = "position_y";
 
     static boolean keepHead(Context ctx) {
         return ctx.getSharedPreferences(HEAD_PREFS, Context.MODE_PRIVATE).getBoolean(KEEP_KEY, false);
     }
 
     static void setKeepHead(Context ctx, boolean keep) {
-        ctx.getSharedPreferences(HEAD_PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEEP_KEY, keep).apply();
+        android.content.SharedPreferences prefs = ctx.getSharedPreferences(HEAD_PREFS, Context.MODE_PRIVATE);
+        android.content.SharedPreferences.Editor edit = prefs.edit().putBoolean(KEEP_KEY, keep);
+        // Putting him away forgets where he was, so turning him on again
+        // starts him in the middle. Reviving an already enabled head after a
+        // restart keeps the saved spot.
+        if (!keep || !prefs.getBoolean(KEEP_KEY, false)) {
+            edit.remove(POSITION_X).remove(POSITION_Y);
+        }
+        edit.apply();
     }
 
     /** Start the head if it was asked for, is allowed, and is not already up. */
