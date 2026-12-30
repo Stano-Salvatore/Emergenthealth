@@ -61,7 +61,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const isCapacitorApp = ua.includes("Emergenthealth-Capacitor")
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-background">
+    <div className="relative flex min-h-dvh items-center justify-center bg-background py-6">
       <Suspense><RefCapture /></Suspense>
 
       <div className="relative mx-4 w-full max-w-sm">

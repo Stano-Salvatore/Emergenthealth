@@ -15,9 +15,8 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
   <!-- Health Connect — one line per record type in READ_TYPES
-       (src/lib/health-connect-service.ts), and nothing else. Note
-       RESTING_HEART_RATE rather than HEART_RATE: they are different
-       permissions and only the first one grants what this app reads.
+       (src/lib/health-connect-service.ts), and nothing else. Note that
+       RESTING_HEART_RATE and HEART_RATE are different permissions.
        health-permissions-declared.test.ts checks this list too. -->
   <uses-permission android:name="android.permission.health.READ_STEPS" />
   <uses-permission android:name="android.permission.health.READ_SLEEP" />
@@ -27,6 +26,8 @@
   <uses-permission android:name="android.permission.health.READ_WEIGHT" />
   <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
   <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
+  <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+  <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
 
   ── 2. QUERIES (inside <manifest>, before <application>) ─────────────────────
   Required to open the Health Connect app for permission grants.

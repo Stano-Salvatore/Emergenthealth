@@ -263,11 +263,36 @@ function listWords(items: string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`
 }
 
-export function illnessSignal(anomalies: Anomaly[]): Anomaly | null {
+/**
+ * The illness signals this person's data can speak to: those with enough
+ * history to be judged. Counted over the window rather than one night, so a
+ * ring that missed a single reading does not lower the bar.
+ */
+export function availableIllnessParts(seriesByMetric: Record<string, DayValue[]>): string[] {
+  return ILLNESS_PARTS.map(p => p.key).filter(k => (seriesByMetric[k]?.length ?? 0) > MIN_HISTORY_DAYS)
+}
+
+/**
+ * With only two or three signals measurable (most Health Connect sources send
+ * resting heart rate and HRV alone), two can be enough, on stricter terms:
+ * both clearly off on the same night, and either held for a second night or
+ * both far off. One rough night after a hard workout stays below that.
+ */
+function twoAreEnough(hits: Anomaly[]): boolean {
+  const clear = hits.every(h => Math.abs(h.z) >= Z_THRESHOLD &&
+    Math.abs(h.value - h.baseline) >= (TRACKED_METRICS.find(m => m.key === h.metric)?.minAbsShift ?? 0))
+  if (!clear) return false
+  return hits.every(h => h.runLength >= 2) || hits.every(h => Math.abs(h.z) >= 3)
+}
+
+/** `available` is availableIllnessParts(); left out, all four are assumed. */
+export function illnessSignal(anomalies: Anomaly[], available?: string[]): Anomaly | null {
   const hits = ILLNESS_PARTS
     .map(p => anomalies.find(a => a.metric === p.key && a.direction === p.direction))
     .filter((a): a is Anomaly => a != null)
-  if (hits.length < ILLNESS_MIN_PARTS) return null
+  const total = available ? Math.max(hits.length, ILLNESS_PARTS.filter(p => available.includes(p.key)).length) : ILLNESS_PARTS.length
+  const reduced = total < ILLNESS_PARTS.length
+  if (hits.length < ILLNESS_MIN_PARTS && !(reduced && hits.length === 2 && twoAreEnough(hits))) return null
   // The same night, or it is two unrelated stories.
   const date = hits[0].date
   if (!hits.every(h => h.date === date)) return null
@@ -282,13 +307,13 @@ export function illnessSignal(anomalies: Anomaly[]): Anomaly | null {
     emoji: "🤒",
     unit: "",
     value: hits.length,
-    baseline: ILLNESS_PARTS.length,
+    baseline: total,
     z: Math.max(...hits.map(h => Math.abs(h.z))),
     direction: "above",
     concerning: true,
     runLength: Math.min(...hits.map(h => h.runLength)),
     date,
-    summary: `${listWords(names)} all moved the way they do at the start of an infection last night (${hits.length} of ${ILLNESS_PARTS.length} signs) — take it easy today. A pattern the ring sees, not a diagnosis.`,
+    summary: `${listWords(names)} ${hits.length === 2 ? "both" : "all"} moved the way they do at the start of an infection last night (${hits.length} of ${total} signs) — take it easy today. A pattern ${reduced ? "in your readings" : "the ring sees"}, not a diagnosis.`,
     parts: hits.map(h => h.metric),
   }
 }
@@ -310,13 +335,13 @@ export function detectEach(seriesByMetric: Record<string, DayValue[]>): Anomaly[
 
 /** Run every tracked metric over a map of series, strongest first. */
 export function detectAll(seriesByMetric: Record<string, DayValue[]>): Anomaly[] {
-  return withComposites(detectEach(seriesByMetric))
+  return withComposites(detectEach(seriesByMetric), availableIllnessParts(seriesByMetric))
 }
 
-export function withComposites(found: Anomaly[]): Anomaly[] {
+export function withComposites(found: Anomaly[], available?: string[]): Anomaly[] {
   // One composite stands in for its parts, so a push says "coming down with
   // something" once rather than "skin temp up" and "HRV down" separately.
-  const illness = illnessSignal(found)
+  const illness = illnessSignal(found, available)
   if (!illness) return found
   return [illness, ...found.filter(a => !illness.parts!.includes(a.metric))]
 }

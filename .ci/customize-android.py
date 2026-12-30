@@ -198,11 +198,9 @@ extra_permissions = """
         HeartRateVariabilityRmssd -> READ_HEART_RATE_VARIABILITY   (suffix dropped)
         SleepSession              -> READ_SLEEP                    (not READ_SLEEP_SESSION)
 
-      READ_HEART_RATE is deliberately absent. It grants HeartRateRecord, which
-      the plugin calls "HeartRateSeries" and nothing here reads; it does NOT
-      grant RestingHeartRate. Both halves of that mistake were invisible on the
-      account this was built from, where resting heart rate arrives from an Oura
-      ring whether Health Connect hands it over or not.
+      READ_HEART_RATE grants HeartRateRecord ("HeartRateSeries" to the plugin),
+      read for heart points. It does NOT grant RestingHeartRate, which needs
+      its own line.
 
       health-permissions-declared.test.ts fails if this list and READ_TYPES
       drift apart in either direction. Adding a type there is half a change.
@@ -215,6 +213,8 @@ extra_permissions = """
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
     <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />

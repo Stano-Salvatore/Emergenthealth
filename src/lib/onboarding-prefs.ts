@@ -15,6 +15,11 @@ export const NOTIF_CHOICE_PREF = "onboarding_notifications"
 /** Same choice, on the phone, so NativeBridge can honour it without a round trip. */
 export const NOTIF_CHOICE_LS = "eh_onboarding_notifications"
 
+/** Until when the "Notifications are off" banner stays quiet. */
+export const NOTIF_BANNER_SNOOZE_LS = "notif_banner_snoozed_until"
+/** How long an explicit "Not now" in onboarding keeps that banner away. */
+export const NOTIF_DECLINE_QUIET_MS = 14 * 24 * 60 * 60 * 1000
+
 export type NotifChoice = "granted" | "declined" | "skipped"
 
 export function isNotifChoice(v: unknown): v is NotifChoice {

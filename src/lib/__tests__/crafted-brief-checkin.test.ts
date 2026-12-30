@@ -22,7 +22,7 @@ describe("Crafted Brief", () => {
     expect(view).toMatch(/debtH/)
     expect(view).toMatch(/tabular-nums/)
     expect(today).toMatch(/debtH/)
-    expect(today).toMatch(/sleepDebt\(/)
+    expect(today).toMatch(/weeklySleepDebt\(/)
   })
 
   it("draws weather with stroke icons rather than emoji", () => {

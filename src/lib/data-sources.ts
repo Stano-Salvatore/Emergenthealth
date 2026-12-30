@@ -37,7 +37,7 @@ const one = (id: string, label: string, unit: MetricDef["unit"], sources: string
 export const METRICS: MetricDef[] = [
   { id: "sleep", label: "Sleep", primary: "sleepDuration", columns: [...NIGHT_CORE, ...NIGHT_EXTRA], unit: "duration", sources: ["oura", "hc", "apple", "phone", "manual", "import"] },
   one("steps", "Steps", "steps", ["oura", "hc", "apple", "manual", "import"]),
-  one("activeMinutes", "Active minutes", "min", ["oura", "apple", "manual"]),
+  one("activeMinutes", "Active minutes", "min", ["oura", "hc", "apple", "manual"]),
   one("caloriesBurned", "Active calories", "kcal", ["oura", "hc", "apple", "manual", "import"]),
   one("totalCalories", "Total calories", "kcal", ["oura", "hc"]),
   one("restingHR", "Resting heart rate", "bpm", ["oura", "hc", "apple", "manual"]),

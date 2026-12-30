@@ -62,6 +62,13 @@ export async function syncStravaForUser(userId: string): Promise<StravaSyncResul
       create: { userId, stravaId, ...fields },
       update: fields,
     })
+    // The same session imported from Health Connect gives way to Strava's.
+    await prisma.stravaActivity.deleteMany({
+      where: {
+        userId, source: "health_connect",
+        startDate: { gte: new Date(fields.startDate.getTime() - 15 * 60_000), lt: new Date(fields.startDate.getTime() + Math.max(60, fields.elapsedTimeSec) * 1000) },
+      },
+    }).catch(() => null)
     synced++
   }
 

@@ -105,6 +105,152 @@ for path in found:
             f.write(content)
         print(f"✓ Patched {path}: forced Kotlin jvmTarget=17, compileOptions VERSION_17")
 
+# ── Patch the plugin's Kotlin ─────────────────────────────────────────────────
+#
+# 1. Permissions. The plugin turns Health Connect's contract into an Intent and
+#    starts it with startActivityForResult. On Android 14+ that contract is the
+#    runtime-permission one, whose Intent only works through an
+#    ActivityResultLauncher, so no prompt ever appeared. A launcher registered
+#    in load() handles both Android versions. The answer is read back from
+#    Health Connect itself rather than from the result.
+# 2. Every coroutine rejects on failure. Upstream has no catch, so a quota or
+#    security error crashed the app or left the JS promise hanging.
+# 3. readHeartRateMinutes folds heart-rate samples into per-minute averages on
+#    the native side. A watch can write tens of thousands of samples a day,
+#    far too many to hand across the bridge one by one.
+
+kiwi_kt = glob.glob("node_modules/@kiwi-health/capacitor-health-connect/android/src/**/HealthConnectPlugin.kt", recursive=True)
+if not kiwi_kt:
+    sys.exit("ERROR: HealthConnectPlugin.kt not found; cannot patch Health Connect permissions")
+with open(kiwi_kt[0]) as f:
+    kt = f.read()
+
+def kt_swap(old, new):
+    global kt
+    if old not in kt:
+        sys.exit("ERROR: HealthConnectPlugin.kt changed upstream; cannot find: " + old.strip()[:80])
+    kt = kt.replace(old, new, 1)
+
+if "ehPermissionLauncher" not in kt:
+    kt = kt.replace("this.activity.lifecycleScope.launch {", "ehLaunch(call) {")
+    kt_swap("} while (pageToken != null)", "} while (!pageToken.isNullOrEmpty())")
+    kt_swap(
+        """        val intent = permissionContract.createIntent(
+            this.context,
+            readPermissions + writePermissions
+        )
+
+        startActivityForResult(call, intent, "handleRequestPermission")
+""",
+        """        val wanted = readPermissions + writePermissions
+        ehLaunch(call) {
+            val granted = healthConnectClient.permissionController.getGrantedPermissions()
+            if (granted.containsAll(wanted)) {
+                ehResolvePermissions(call, granted, wanted)
+            } else {
+                ehPending?.reject("Superseded by a newer permission request")
+                ehPending = call
+                ehWanted = wanted
+                try {
+                    ehPermissionLauncher.launch(wanted)
+                } catch (e: Exception) {
+                    ehPending = null
+                    throw e
+                }
+            }
+        }
+""")
+    kt_swap("    @PluginMethod\n    fun checkAvailability(", """    private lateinit var ehPermissionLauncher: androidx.activity.result.ActivityResultLauncher<Set<String>>
+    private var ehPending: PluginCall? = null
+    private var ehWanted: Set<String> = emptySet()
+
+    override fun load() {
+        ehPermissionLauncher = this.activity.activityResultRegistry.register(
+            "eh-health-connect-permissions", permissionContract
+        ) {
+            val call = ehPending
+            ehPending = null
+            if (call != null) {
+                val wanted = ehWanted
+                ehLaunch(call) {
+                    ehResolvePermissions(call, healthConnectClient.permissionController.getGrantedPermissions(), wanted)
+                }
+            }
+        }
+    }
+
+    override fun handleOnDestroy() {
+        if (::ehPermissionLauncher.isInitialized) ehPermissionLauncher.unregister()
+        super.handleOnDestroy()
+    }
+
+    private fun ehLaunch(call: PluginCall, block: suspend () -> Unit) {
+        this.activity.lifecycleScope.launch {
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                call.reject(e.message ?: "Health Connect request failed")
+            }
+        }
+    }
+
+    private fun ehResolvePermissions(call: PluginCall, granted: Set<String>, wanted: Set<String>) {
+        call.resolve(JSObject().apply {
+            put("grantedPermissions", JSArray(granted))
+            put("hasAllPermissions", granted.containsAll(wanted))
+        })
+    }
+
+    /** Tells the web code this APK carries the patched plugin. */
+    @PluginMethod
+    fun ehCapabilities(call: PluginCall) {
+        call.resolve(JSObject().apply { put("version", 2) })
+    }
+
+    /** Per-minute average heart rate: minutes[i] (epoch minutes) -> bpm[i]. */
+    @PluginMethod
+    fun readHeartRateMinutes(call: PluginCall) {
+        ehLaunch(call) {
+            val sums = HashMap<Long, LongArray>()
+            val range = call.data.getTimeRangeFilter("timeRangeFilter")
+            var pageToken: String? = null
+            do {
+                val result = healthConnectClient.readRecords(ReadRecordsRequest(
+                    recordType = HeartRateRecord::class,
+                    timeRangeFilter = range,
+                    pageSize = 1000,
+                    pageToken = pageToken,
+                ))
+                for (record in result.records) for (s in record.samples) {
+                    if (s.beatsPerMinute < 25 || s.beatsPerMinute > 240) continue
+                    val acc = sums.getOrPut(s.time.epochSecond / 60) { LongArray(2) }
+                    acc[0] = acc[0] + s.beatsPerMinute
+                    acc[1] = acc[1] + 1L
+                }
+                pageToken = result.pageToken
+            } while (!pageToken.isNullOrEmpty())
+            val minutes = JSONArray()
+            val bpm = JSONArray()
+            for (m in sums.keys.sorted()) {
+                val acc = sums[m]!!
+                minutes.put(m)
+                bpm.put(Math.round(acc[0].toDouble() / acc[1]))
+            }
+            call.resolve(JSObject().apply {
+                put("minutes", minutes)
+                put("bpm", bpm)
+            })
+        }
+    }
+
+    @PluginMethod
+    fun checkAvailability(""")
+    with open(kiwi_kt[0], "w") as f:
+        f.write(kt)
+    print("✓ Patched HealthConnectPlugin.kt: permission launcher, error handling, heart-rate minutes")
+
 # ── Add androidx.browser for Chrome Custom Tabs ───────────────────────────────
 app_build_gradle_path = "android/app/build.gradle"
 with open(app_build_gradle_path) as f:

@@ -12,7 +12,8 @@ January 2026 health-app enforcement.
 - The app reads Health Connect data types:
   `READ_STEPS`, `READ_SLEEP`, `READ_RESTING_HEART_RATE`,
   `READ_HEART_RATE_VARIABILITY`, `READ_OXYGEN_SATURATION`, `READ_WEIGHT`,
-  `READ_ACTIVE_CALORIES_BURNED`, `READ_TOTAL_CALORIES_BURNED`
+  `READ_ACTIVE_CALORIES_BURNED`, `READ_TOTAL_CALORIES_BURNED`,
+  `READ_EXERCISE`, `READ_HEART_RATE`
 - That list is not typed by hand. It is the manifest's, held to the record
   types in `lib/health-connect-service.ts` by
   `health-permissions-declared.test.ts`, which fails if this file, the manifest
@@ -21,6 +22,9 @@ January 2026 health-app enforcement.
   **primary function** — the daily brief, health dashboard, and the
   correlations engine that relates sleep/activity/vitals to mood, habits, and
   energy. No type is collected without a visible user-facing feature.
+  Exercise sessions appear on the Training page and count toward active
+  minutes; heart rate is reduced on the phone to minutes per heart-rate zone
+  and shown as the daily heart points ring.
 - Privacy policy must be reachable from the Health Connect permission
   rationale screen: `https://emergenthealth.vercel.app/privacy`.
   `PermissionsRationaleActivity` handles both forms — Health Connect's own APK
@@ -39,7 +43,7 @@ January 2026 health-app enforcement.
 Answer it from the permissions table in section 3 — every entry there either
 collects something or explains why it does not.
 
-- **Collected:** health & fitness data (the eight types in section 1);
+- **Collected:** health & fitness data (the types in section 1);
   personal info (email, name via Google sign-in); app activity (habits, mood,
   journal, chat — all user-entered); calendar events; photos the user attaches
   to a log; **precise and approximate location, including in the background**

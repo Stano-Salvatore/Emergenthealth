@@ -19,7 +19,7 @@ import { hydrationMl } from "@/lib/hydration"
 import { loadMoodSeries } from "@/lib/mood-series"
 import { weekTally } from "@/lib/habit-schedule"
 import { getVacationWindow, makeIsFrozen } from "@/lib/streak"
-import { sleepDebt } from "@/lib/sleep-rhythm"
+import { sleepDebtHours, weeklySleepDebt } from "@/lib/sleep-rhythm"
 import { wearableNights } from "@/lib/week-nights"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
@@ -88,7 +88,7 @@ export default async function WeekPage() {
       where: { userId, date: { gte: prevWeekStart, lte: prevWeekEnd } },
       orderBy: { date: "asc" },
       select: {
-        sleepDuration: true, steps: true, readinessScore: true,
+        date: true, sleepDuration: true, steps: true, readinessScore: true,
         hrv: true, activityScore: true,
       },
     }),
@@ -134,16 +134,20 @@ export default async function WeekPage() {
   // per night, a twelve-hour Saturday pays back nothing and the week can never
   // come out ahead. One definition now, in sleep-rhythm.ts, and it is the
   // signed one — "debt" is a word that implies repayment.
-  const debt = sleepDebt(thisWeekLogs.map(l => l.sleepDuration), SLEEP_GOAL_H)
+  // Last week's rows reach back far enough to fill the seven-night window.
+  const debt = weeklySleepDebt([...prevWeekLogs, ...thisWeekLogs], todayStr, SLEEP_GOAL_H)
   const sleepDebtMin = debt?.shortfallMin ?? 0
-  const sleepDebtH = (sleepDebtMin / 60).toFixed(1)
+  const sleepDebtH = (sleepDebtHours(debt) ?? 0).toFixed(1)
+
+  // Today's activity is still adding up, so averages use finished days only.
+  const fullDays = thisWeekLogs.filter(l => l.date < today)
 
   const thisWeekAvg = {
     sleep: avg(thisWeekLogs.map(l => l.sleepDuration != null ? l.sleepDuration/60 : null)),
-    steps: avg(thisWeekLogs.map(l => l.steps)),
+    steps: avg(fullDays.map(l => l.steps)),
     readiness: avg(thisWeekLogs.map(l => l.readinessScore)),
     hrv: avg(thisWeekLogs.map(l => l.hrv)),
-    activityScore: avg(thisWeekLogs.map(l => l.activityScore)),
+    activityScore: avg(fullDays.map(l => l.activityScore)),
     restingHR: avg(thisWeekLogs.map(l => l.restingHR)),
     spo2: avg(thisWeekLogs.map(l => l.spo2)),
   }
@@ -255,7 +259,7 @@ export default async function WeekPage() {
           icon={<Footprints className="h-4 w-4 text-green-400" />} label="Avg steps"
           value={thisWeekAvg.steps != null ? Math.round(thisWeekAvg.steps).toLocaleString() : "—"}
           ok={thisWeekAvg.steps != null && thisWeekAvg.steps >= STEP_GOAL}
-          target={`goal ${STEP_GOAL.toLocaleString()}`}
+          target={thisWeekAvg.steps == null && dowFromMonday === 0 ? "after the first full day" : `goal ${STEP_GOAL.toLocaleString()}`}
           trend={<TrendArrow current={thisWeekAvg.steps} prev={prevWeekAvg.steps} />}
         />
         <KpiCard
@@ -341,7 +345,7 @@ export default async function WeekPage() {
           <Moon className={`h-5 w-5 shrink-0 ${sleepDebtMin > 120 ? "text-red-400" : "text-amber-400"}`} />
           <div>
             <p className={`text-sm font-semibold ${sleepDebtMin > 120 ? "text-red-400" : "text-amber-400"}`}>
-              Sleep debt this week: {sleepDebtH}h
+              Sleep debt over the last 7 days: {sleepDebtH}h
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
               Across the {debt?.nights} {debt?.nights === 1 ? "night" : "nights"} with data, against your {SLEEP_GOAL_H}h goal · {sleepDebtMin > 120 ? "try to prioritise sleep" : "getting there"}

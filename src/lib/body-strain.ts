@@ -56,6 +56,8 @@ export interface StrainNight {
   readiness: number | null
   /** Readiness itself is off its usual, in the low direction. */
   readinessLow: boolean
+  /** Illness signals with enough history to judge (availableIllnessParts). */
+  available?: string[]
 }
 
 const HEADLINE: Record<StrainLevel, string> = {
@@ -96,7 +98,7 @@ export function bodyStrain(raw: Anomaly[], night: StrainNight): BodyStrain | nul
     .map(a => ({ metric: a.metric, label: a.label, z: a.z, runLength: a.runLength, points: points(a) }))
     .sort((a, b) => (b.points - a.points) || (Math.abs(b.z) - Math.abs(a.z)))
   const total = signs.reduce((n, s) => n + s.points, 0)
-  const illness = illnessSignal(tonight) != null
+  const illness = illnessSignal(tonight, night.available) != null
 
   const level: StrainLevel = illness || total >= MAJOR_AT ? "major" : total >= MINOR_AT ? "minor" : "none"
 
@@ -113,7 +115,7 @@ export function bodyStrain(raw: Anomaly[], night: StrainNight): BodyStrain | nul
     summary = readiness ? `${readiness}, and ${rest}` : capital(rest)
   } else if (illness) {
     const names = listWords(signs.filter(s => (BODY_METRICS as readonly string[]).includes(s.metric)).map(s => inSentence(s.label)))
-    summary = `${readiness ? `${readiness}. ` : ""}${capital(names)} moved together, the way they do at the start of an infection. A pattern the ring sees, not a diagnosis.`
+    summary = `${readiness ? `${readiness}. ` : ""}${capital(names)} moved together, the way they do at the start of an infection. A pattern ${night.available && night.available.length < 4 ? "in your readings" : "the ring sees"}, not a diagnosis.`
   } else {
     const named = signs.slice(0, MAX_NAMED).map(s => inSentence(s.label))
     const extra = signs.length - named.length

@@ -30,8 +30,8 @@ import { PatternsStep } from "@/components/onboarding/PatternsStep"
 import { AppleHealthQuickSetupStandalone } from "@/components/settings/AppleHealthQuickSetup"
 import { TimezoneSync } from "@/components/TimezoneSync"
 import { EmergyPortrait } from "@/components/emergy/EmergyPortrait"
-import { HEALTH_CONNECT_DISCLOSURE } from "@/lib/health-connect-labels"
-import { NOTIF_CHOICE_LS, type NotifChoice } from "@/lib/onboarding-prefs"
+import { HEALTH_CONNECT_DISCLOSURE, hcTypeNames } from "@/lib/health-connect-labels"
+import { NOTIF_BANNER_SNOOZE_LS, NOTIF_CHOICE_LS, NOTIF_DECLINE_QUIET_MS, type NotifChoice } from "@/lib/onboarding-prefs"
 
 type Sex = "male" | "female" | null
 
@@ -202,7 +202,12 @@ function ConnectRow({ icon: Icon, name, hint, connected, href, onClick, busy, la
 }
 
 function persistNotifChoice(choice: NotifChoice) {
-  try { localStorage.setItem(NOTIF_CHOICE_LS, choice) } catch { /* private mode */ }
+  try {
+    localStorage.setItem(NOTIF_CHOICE_LS, choice)
+    // They have just answered; asking again on the next screen ignores that.
+    if (choice === "granted") localStorage.removeItem(NOTIF_BANNER_SNOOZE_LS)
+    else localStorage.setItem(NOTIF_BANNER_SNOOZE_LS, String(Date.now() + NOTIF_DECLINE_QUIET_MS))
+  } catch { /* private mode */ }
 }
 
 // ── The wizard ───────────────────────────────────────────────────────────────
@@ -640,7 +645,7 @@ export function OnboardingWizard({ firstName, initial, connections, startAt, con
               )}
               {hc === "partial" && (
                 <p className="mt-3 text-xs text-status-watch">
-                  Some types weren&apos;t allowed{hcMissing.length ? ` (${hcMissing.join(", ")})` : ""}. The rest will sync. You can change this later in Settings.
+                  Some types weren&apos;t allowed{hcMissing.length ? ` (${hcTypeNames(hcMissing)})` : ""}. The rest will sync. You can change this later in Settings.
                 </p>
               )}
             </section>

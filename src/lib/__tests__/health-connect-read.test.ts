@@ -25,6 +25,8 @@ const hc = vi.hoisted(() => ({
 vi.mock("@/lib/native/shell", () => ({ isNativeShell: () => true }))
 vi.mock("@kiwi-health/capacitor-health-connect", () => ({
   HealthConnect: {
+    ehCapabilities: async () => ({ version: 2 }),
+    readHeartRateMinutes: async () => ({ minutes: [], bpm: [] }),
     checkHealthPermissions: async ({ read }: { read: string[] }) => ({
       hasAllPermissions: read.every(t => hc.granted.has(t)),
     }),
@@ -99,13 +101,13 @@ describe("steps and calories are one app's count, not every app's added", () => 
         { ...from("com.ouraring.oura"), startTime: iso(10), endTime: iso(20), count: 8000 },
       ],
       ActiveCaloriesBurned: [
-        { ...from("com.sec.android.app.shealth"), startTime: iso(9), endTime: iso(10), energy: { unit: "kilocalories", value: 300 } },
-        { ...from("com.ouraring.oura"), startTime: iso(9), endTime: iso(20), energy: { unit: "kilocalories", value: 420 } },
+        { ...from("com.sec.android.app.shealth"), startTime: iso(9), endTime: iso(10), energy: { unit: "kcal", value: 300 } },
+        { ...from("com.ouraring.oura"), startTime: iso(9), endTime: iso(20), energy: { unit: "kcal", value: 420 } },
       ],
       TotalCaloriesBurned: [
-        { ...from("com.sec.android.app.shealth"), startTime: iso(0), endTime: iso(12), energy: { unit: "kilocalories", value: 1100 } },
-        { ...from("com.sec.android.app.shealth"), startTime: iso(12), endTime: iso(23), energy: { unit: "kilocalories", value: 1200 } },
-        { ...from("com.ouraring.oura"), startTime: iso(0), endTime: iso(23), energy: { unit: "kilocalories", value: 2250 } },
+        { ...from("com.sec.android.app.shealth"), startTime: iso(0), endTime: iso(12), energy: { unit: "kcal", value: 1100 } },
+        { ...from("com.sec.android.app.shealth"), startTime: iso(12), endTime: iso(23), energy: { unit: "kcal", value: 1200 } },
+        { ...from("com.ouraring.oura"), startTime: iso(0), endTime: iso(23), energy: { unit: "kcal", value: 2250 } },
       ],
     }
     const { days } = await within(readLast30Days())

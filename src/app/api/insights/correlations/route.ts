@@ -2,7 +2,7 @@ import { NextResponse, after } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { computeCorrelations, ENGINE_VERSION, PERIOD_DAYS } from "@/lib/correlations"
-import { insightsCacheState, shareInFlight } from "@/lib/insights-cache"
+import { HEALTH_CHANGE_KEY, insightsCacheState, parseHealthChange, shareInFlight } from "@/lib/insights-cache"
 
 export const maxDuration = 60 // a year-window run is ~100 families × 1000 permutations
 
@@ -24,9 +24,10 @@ const cacheKey = (period: string) => `insights_cache:${period}`
 // that run may predate whatever they just logged.
 function recompute(userId: string, period: string, windowDays: number, refresh = false) {
   return shareInFlight(`${userId}:${period}${refresh ? ":refresh" : ""}`, async () => {
+    // Stamped at the start, so data synced during the run still counts as newer.
+    const at = Date.now()
     const { insights, totalDays } = await computeCorrelations(userId, windowDays)
     const payload = { insights, dataRange: { days: totalDays } }
-    const at = Date.now()
     await prisma.userPreference.upsert({
       where: { userId_key: { userId, key: cacheKey(period) } },
       create: { userId, key: cacheKey(period), value: JSON.stringify({ at, v: ENGINE_VERSION, payload }) },
@@ -55,7 +56,10 @@ export async function GET(req: Request) {
     if (cached) {
       try {
         const parsed = JSON.parse(cached.value)
-        const state = insightsCacheState(parsed, Date.now(), ENGINE_VERSION)
+        const synced = await prisma.userPreference.findUnique({
+          where: { userId_key: { userId, key: HEALTH_CHANGE_KEY } },
+        }).catch(() => null)
+        const state = insightsCacheState(parsed, Date.now(), ENGINE_VERSION, parseHealthChange(synced?.value))
         if (state !== "unusable") {
           if (state === "stale") after(() => recompute(userId, period, windowDays).then(() => undefined, () => undefined))
           return NextResponse.json({ ...parsed.payload, computedAt: new Date(parsed.at).toISOString(), cached: true })

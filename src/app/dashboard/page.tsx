@@ -48,7 +48,8 @@ import { ScreenTimeCard } from "@/components/dashboard/ScreenTimeCard"
 import { isFeatureEnabled } from "@/lib/features"
 import { isHomeOwner } from "@/lib/home-owner"
 import { getGoals } from "@/lib/goals"
-import { sleepDebt } from "@/lib/sleep-rhythm"
+import { sleepDebtHours, weeklySleepDebt } from "@/lib/sleep-rhythm"
+import { loadHeartPoints } from "@/lib/health-connect-import"
 import { MobileToday } from "@/components/dashboard/MobileToday"
 import { CraftedToday } from "@/components/crafted/CraftedToday"
 import { CraftedGettingStarted } from "@/components/crafted/CraftedGettingStarted"
@@ -898,6 +899,7 @@ export default async function DashboardPage() {
   // is the single source for these — drop their grid twins from the mobile stack.
   const craftedGreeting = `${getTimeGreeting(timezone).replace(/^\w/, c => c.toUpperCase())}, ${session!.user.name?.split(" ")[0] ?? "there"}`
   const craftedDate = format(today, "EEE d MMM")
+  const heartPts = await loadHeartPoints(userId, latestHealth?.date)
   const wearable = !!ouraToken || latestHealth?.readinessScore != null || latestHealth?.activityScore != null
 
   return (
@@ -914,13 +916,11 @@ export default async function DashboardPage() {
           activeMinutes: latestHealth?.activeMinutes ?? null,
           hrv: latestHealth?.hrv ?? null,
           ouraConnected: !!ouraToken,
+          heartPoints: heartPts,
         }}
         goals={{ sleepH: SLEEP_GOAL_H, steps: STEP_GOAL }}
         sourceLabel={wearable ? "Wearable" : "Phone"}
-        sleepDebtH={(() => {
-          const debt = sleepDebt(healthLogs.map(l => l.sleepDuration), SLEEP_GOAL_H)
-          return debt ? Math.round((debt.shortfallMin / 60) * 10) / 10 : null
-        })()}
+        sleepDebtH={sleepDebtHours(weeklySleepDebt(healthLogs, todayStr, SLEEP_GOAL_H))}
         vitals={
           <Suspense fallback={<p className="text-sm text-muted-foreground">Checking last night against your baselines…</p>}>
             <VitalsCard userId={userId} />

@@ -13,8 +13,8 @@
 // made-up one.
 
 import { prisma } from "@/lib/prisma"
-import { localTimeStr } from "@/lib/local-date"
-import { sleepDebt, MIN_DEBT_NIGHTS } from "@/lib/sleep-rhythm"
+import { localDateStr, localTimeStr } from "@/lib/local-date"
+import { sleepDebtFrom, sleepDebtHours, weeklySleepDebt, MIN_DEBT_NIGHTS } from "@/lib/sleep-rhythm"
 import { getGoals } from "@/lib/goals"
 import { phoneDownTimes } from "@/lib/phone-day"
 
@@ -102,9 +102,15 @@ export async function suggestBedtime(userId: string, timezone: string): Promise<
   let debtH: number | null = null
   try {
     const goals = await getGoals(userId)
-    const debt = sleepDebt(rows.slice(0, 7).map(r => r.sleepDuration), goals.sleepH)
+    const today = localDateStr(timezone)
+    // Every night in the window, including ones stored without a bedtime.
+    const week = await prisma.healthLog.findMany({
+      where: { userId, date: { gte: new Date(sleepDebtFrom(today) + "T00:00:00Z"), lte: new Date(today + "T00:00:00Z") } },
+      select: { date: true, sleepDuration: true },
+    })
+    const debt = weeklySleepDebt(week, today, goals.sleepH)
     if (debt && debt.nights >= MIN_DEBT_NIGHTS && debt.shortfallMin > 60) {
-      debtH = Math.round((debt.shortfallMin / 60) * 10) / 10
+      debtH = sleepDebtHours(debt)
     }
   } catch { /* the target stands without the nudge */ }
 

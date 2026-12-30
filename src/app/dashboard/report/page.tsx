@@ -223,7 +223,7 @@ export default function ReportPage() {
 
           <p className="report-section mt-3 text-[11px] leading-snug text-muted-foreground print:text-black/70 border border-border print:border-black/20 rounded-lg print:rounded-none p-2.5">
             <strong>About this report.</strong> Self-tracked data from a personal health app, not a medical
-            device or diagnostic tool. Vitals come from a consumer wearable (Oura ring); medications,
+            device or diagnostic tool. Vitals come from {report.vitalsSource || "the patient's connected devices and apps"}; medications,
             symptoms and laboratory values were entered by the patient. Medication adherence counts only
             doses recorded in the app and is a lower bound. Nothing here is a diagnosis or a treatment
             recommendation.

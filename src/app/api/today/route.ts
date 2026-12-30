@@ -11,7 +11,7 @@ import { getGoals } from "@/lib/goals"
 import { HYDRATING_TYPES, resolveWaterGoal, sumHydration } from "@/lib/hydration"
 import { isDueOn } from "@/lib/habit-schedule"
 import { readSyncStatus } from "@/lib/sync-status-store"
-import { sleepDebt } from "@/lib/sleep-rhythm"
+import { sleepDebtFrom, sleepDebtHours, weeklySleepDebt } from "@/lib/sleep-rhythm"
 
 /** The two-day outlook an evening brief needs: tonight's low, tomorrow's shape. */
 export interface DayOutlook { date: string; max: number; min: number; code: number; rainPct: number }
@@ -68,14 +68,11 @@ export async function GET() {
   // Health, so the Brief card cannot disagree with that page. Independent of
   // the bedtime nudge, which only fires when the shortfall is large.
   const weekNights = await prisma.healthLog.findMany({
-    where: { userId },
-    orderBy: { date: "desc" },
-    take: 7,
-    select: { sleepDuration: true },
-  }).catch(() => [] as { sleepDuration: number | null }[])
+    where: { userId, date: { gte: new Date(sleepDebtFrom(todayStr) + "T00:00:00Z"), lte: new Date(todayStr + "T00:00:00Z") } },
+    select: { date: true, sleepDuration: true },
+  }).catch(() => [] as { date: Date; sleepDuration: number | null }[])
   const sleepGoals = await getGoals(userId).catch(() => null)
-  const debt = sleepGoals ? sleepDebt(weekNights.map(n => n.sleepDuration), sleepGoals.sleepH) : null
-  const debtH = debt ? Math.round((debt.shortfallMin / 60) * 10) / 10 : null
+  const debtH = sleepGoals ? sleepDebtHours(weeklySleepDebt(weekNights, todayStr, sleepGoals.sleepH)) : null
   const sleep = {
     hours: sleepHours ? Math.round(sleepHours * 10) / 10 : null,
     sleepScore: lastNight?.sleepScore ?? null,
