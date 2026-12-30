@@ -69,7 +69,7 @@ public class EmergyHeadService extends Service {
             if (isEmoji(cp)) continue;
             sb.appendCodePoint(cp);
         }
-        String out = sb.toString().replaceAll("(?U)\\s{2,}", " ").trim();
+        String out = sb.toString().replaceAll("\\s{2,}", " ").trim();
         // A title that was only an emoji leaves its dash behind.
         while (out.startsWith("\u2014")) out = out.substring(1).trim();
         return out;
