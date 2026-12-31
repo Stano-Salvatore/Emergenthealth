@@ -36,6 +36,12 @@ export function InstallPrompt() {
       if (cap?.isNativePlatform?.()) return
     } catch { /* */ }
 
+    // Hide the mobile PWA install card on desktop browsers
+    const isDesktop =
+      window.matchMedia("(pointer: fine)").matches ||
+      window.matchMedia("(min-width: 1024px)").matches
+    if (isDesktop) return
+
     // Don't show if already installed (standalone mode)
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
@@ -83,7 +89,7 @@ export function InstallPrompt() {
   if (!show) return null
 
   return (
-    <div className="fixed bottom-36 lg:bottom-4 left-4 right-4 lg:left-auto lg:right-6 lg:w-80 z-50">
+    <div className="fixed bottom-36 left-4 right-4 z-50 lg:hidden">
       <div className="rounded-2xl border border-border bg-card shadow-2xl shadow-black/40 p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">

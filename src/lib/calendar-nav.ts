@@ -90,14 +90,25 @@ export function anchorAfterViewChange(
  * current-time line has context above it. Any other window: 07:00, the
  * start of a typical day, rather than midnight.
  */
-export function timelineScrollHour(now: Date, viewingToday: boolean): number {
+export function timelineScrollHour(now: Date, viewingToday: boolean, firstEventHour?: number | null): number {
+  if (typeof firstEventHour === "number") {
+    return Math.max(0, Math.min(8, Math.floor(firstEventHour) - 1))
+  }
+  if (firstEventHour === null) {
+    return viewingToday ? Math.min(Math.max(0, now.getHours() - 1), 8) : 7
+  }
   if (!viewingToday) return 7
   return Math.max(0, now.getHours() - 1)
 }
 
 /** Pixel offset for `timelineScrollHour`, matching the grid's hour height. */
-export function timelineScrollTop(now: Date, viewingToday: boolean, hourHeight: number): number {
-  return timelineScrollHour(now, viewingToday) * hourHeight
+export function timelineScrollTop(
+  now: Date,
+  viewingToday: boolean,
+  hourHeight: number,
+  firstEventHour?: number | null,
+): number {
+  return timelineScrollHour(now, viewingToday, firstEventHour) * hourHeight
 }
 
 /**

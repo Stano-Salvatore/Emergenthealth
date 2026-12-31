@@ -81,6 +81,13 @@ describe("timeline scroll and month selection", () => {
     expect(timelineScrollHour(now, false)).toBe(7)
   })
 
+  it("opens above the first timed event or at working hours so morning events are never clipped", () => {
+    const evening = new Date(2026, 11, 31, 19, 0, 0)
+    expect(timelineScrollHour(evening, true, 9.5)).toBe(8)
+    expect(timelineScrollHour(evening, true, 6.5)).toBe(5)
+    expect(timelineScrollHour(evening, true, null)).toBe(8)
+  })
+
   it("keeps the selected day when paging within the same month", () => {
     const month = new Date(2026, 11, 1)
     const selected = new Date(2026, 11, 27)
