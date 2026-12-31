@@ -410,6 +410,7 @@ function CraftedPeekBrief({ mood, children }: { mood: ComponentProps<typeof Emer
         </svg>
         <div className="relative z-[1]">{children}</div>
       </div>
+      {/* The arms copy sits 14px lower than the body, so his hands come down onto the card edge and rest over it. */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute left-1/2 top-0 z-[2] -translate-x-1/2 overflow-hidden"
@@ -418,7 +419,7 @@ function CraftedPeekBrief({ mood, children }: { mood: ComponentProps<typeof Emer
         <div
           ref={armsRef}
           className={"absolute left-1/2 top-0" + rise}
-          style={{ width: PEEK_W, height: PEEK_H, top: -14, transform: "translateX(-50%)", filter: "drop-shadow(0 2px 1.5px color-mix(in srgb, var(--foreground) 23%, transparent))" }}
+          style={{ width: PEEK_W, height: PEEK_H, top: 0, transform: "translateX(-50%)", filter: "drop-shadow(0 2px 1.5px color-mix(in srgb, var(--foreground) 23%, transparent))" }}
         >
           <EmergyAvatar mood={mood} fit="peek" pose="peek" layer="arms" size={PEEK_W} height={PEEK_H} />
         </div>
