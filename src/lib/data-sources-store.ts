@@ -11,6 +11,7 @@ import { getUserTimezone, userToday } from "@/lib/user-timezone"
 import { addDaysISO } from "@/lib/local-date"
 import { BULK_SYNC_DAYS, isNewHealthData } from "@/lib/insights-cache"
 import { markHealthDataChanged } from "@/lib/insights-invalidate"
+import { withPhoneNightIfRingPartial } from "@/lib/sleep-fallback"
 import {
   AUTO, BEFORE, METRICS, applyChoices, autoValues, chosenWins, daySources,
   diffValues, mergeSample, metricById, toColumns, toValues,
@@ -178,7 +179,8 @@ async function openBatch(userId: string, days: string[] | null, choices: Choices
     prisma.healthLog.findMany({ where: { userId, ...(range ? { date: range } : {}) } }) as unknown as Promise<SourceRow[]>,
     loadSamples(userId, range),
   ])
-  const needsSide = Object.values(choices).some(c => c === "phone" || c === "manual")
+  // The phone's own sleep estimate is also a stand-in for a ring night that stopped early.
+  const needsSide = true
   const first = days ? [...days].sort()[0] : "2000-01-02"
   const side = needsSide && first ? await loadSideSources(userId, new Date(dayDate(first).getTime() - 86_400_000)) : new Map<string, DaySources>()
   return new Batch(choices, new Map(rows.map(r => [dayKey(r.date), r])), samples, side)
@@ -253,11 +255,13 @@ export async function openSourceWrite(userId: string, dates: Date[]): Promise<So
         changed.add(k)
         if (!Object.keys(before).length) added.add(k)
       }
-      if (!active && !batch.samples.get(k)?.[AUTO]) return allowed
+      const partial = <U extends object>(w: U) =>
+        withPhoneNightIfRingPartial(w, sourcesFor(batch.rows.get(k), batch.day(k), batch.side.get(k)), choices.sleep)
+      if (!active && !batch.samples.get(k)?.[AUTO]) return partial(allowed)
       const written = toValues(allowed, true)
       const auto = { ...batch.auto(k) }
       for (const [c, v] of Object.entries(written)) { if (v === null) delete auto[c]; else auto[c] = v }
-      return { ...allowed, ...toColumns(batch.settle(k, auto, written)) }
+      return partial({ ...allowed, ...toColumns(batch.settle(k, auto, written)) })
     },
     held(date, column) { return column in (batch.samples.get(dayKey(date))?.[AUTO]?.values ?? {}) },
     chosen: metric => choices[metric],
