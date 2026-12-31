@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
-import { ChevronDown, TrendingUp, TrendingDown, Minus, Microscope } from "lucide-react"
+import { ChevronDown, TrendingUp, TrendingDown, Minus, Microscope, Info } from "lucide-react"
 
 // What moved between draws, and what was going on in between.
 //
@@ -64,6 +64,7 @@ function DirectionIcon({ d }: { d: Trend["direction"] }) {
 export function LabTrendsCard() {
   const [data, setData] = useState<{ trends: Trend[]; notable: Trend[] } | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [showInfo, setShowInfo] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -83,10 +84,21 @@ export function LabTrendsCard() {
     <Card className="border-border bg-card">
       <CardContent className="pt-3 pb-3 space-y-2.5">
         <div>
-          <p className="text-xs font-semibold flex items-center gap-1.5">
-            <Microscope className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-            What changed since last time
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold flex items-center gap-1.5">
+              <Microscope className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+              What changed since last time
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowInfo(v => !v)}
+              aria-label="About blood work comparisons"
+              aria-expanded={showInfo}
+              className="text-muted-foreground hover:text-foreground transition-colors p-0.5 rounded"
+            >
+              <Info className="h-3.5 w-3.5" />
+            </button>
+          </div>
           <p className="text-[11px] text-muted-foreground">
             {data.notable.length > 0 && !showAll
               ? `${data.notable.length} marker${data.notable.length === 1 ? "" : "s"} outside the range your report printed, or newly crossed it`
@@ -144,13 +156,15 @@ export function LabTrendsCard() {
           </button>
         )}
 
-        <p className="text-[10px] text-muted-foreground/70 leading-snug">
-          Two facts side by side, not a cause: one person without a control group can&apos;t show
-          that a supplement moved a marker. Reference ranges are the ones printed on your own
-          reports. Whether a change counts is judged against how much that marker naturally
-          varies between draws — a published population estimate, not yours. Take anything here
-          to the doctor who ordered the test.
-        </p>
+        {showInfo && (
+          <p className="text-[11px] text-muted-foreground leading-snug rounded-lg border border-border/60 bg-secondary/20 px-2.5 py-2">
+            Two facts side by side, not a cause: one person without a control group can&apos;t show
+            that a supplement moved a marker. Reference ranges are the ones printed on your own
+            reports. Whether a change counts is judged against how much that marker naturally
+            varies between draws — a published population estimate, not yours. Take anything here
+            to the doctor who ordered the test.
+          </p>
+        )}
       </CardContent>
     </Card>
   )

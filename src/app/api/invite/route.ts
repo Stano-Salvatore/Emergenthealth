@@ -30,7 +30,15 @@ export async function GET() {
   `.catch(() => [] as { count: bigint }[])
 
   const referralCount = Number(rows[0]?.count ?? 0)
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://emergenthealth.app"
+  const rawUrl = (process.env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "")
+  const isPrivateHost = (u: string) => {
+    try {
+      const h = new URL(u).hostname.toLowerCase()
+      return h === "localhost" || h === "127.0.0.1" || h.endsWith(".local")
+        || /^10\./.test(h) || /^192\.168\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h)
+    } catch { return true }
+  }
+  const appUrl = rawUrl && !isPrivateHost(rawUrl) ? rawUrl : "https://ryzen.tail49f5d9.ts.net:10000"
 
   return NextResponse.json({ code, inviteUrl: `${appUrl}/invite/${code}`, referralCount })
 }

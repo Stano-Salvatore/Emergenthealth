@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { EuroDateInput } from "@/components/ui/EuroDateInput"
 import { cn } from "@/lib/utils"
 import { Trash2, Plus, ChevronDown, ChevronUp } from "lucide-react"
 import { format } from "date-fns"
@@ -341,10 +342,9 @@ export default function LabsPage() {
               onChange={e => setUnit(e.target.value)}
               className="bg-background/50"
             />
-            <Input
-              type="date"
+            <EuroDateInput
               value={date}
-              onChange={e => setDate(e.target.value)}
+              onChange={setDate}
               className="bg-background/50"
             />
             <Input
