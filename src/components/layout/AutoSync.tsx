@@ -9,13 +9,25 @@ const SYNC_KEY = "eh_last_sync"
 
 const TAG_ISSUE_DISMISSED = "eh_tag_issue_dismissed"
 
-export function AutoSync() {
+export interface ConnectedSources {
+  oura: boolean
+  strava: boolean
+  lastfm: boolean
+  rescuetime: boolean
+}
+
+export function AutoSync({ connected }: { connected?: ConnectedSources }) {
   const [syncing, setSyncing] = useState(false)
   const [tagIssue, setTagIssue] = useState<string | null>(null)
   const router = useRouter()
   const running = useRef(false)
+  const hasOura = connected?.oura ?? false
+  const hasStrava = connected?.strava ?? false
+  const hasLastfm = connected?.lastfm ?? false
+  const hasRescuetime = connected?.rescuetime ?? false
 
   const runSync = useCallback(async (force = false) => {
+    if (!hasOura && !hasStrava && !hasLastfm && !hasRescuetime) return
     if (running.current) return
     const last = parseInt(localStorage.getItem(SYNC_KEY) ?? "0", 10)
     if (!force && Date.now() - last < SYNC_INTERVAL_MS) return
@@ -25,33 +37,25 @@ export function AutoSync() {
     try {
       const jsonPost = (url: string, body: unknown) =>
         fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-      const ouraSync = fetch("/api/sync/oura", { method: "POST" })
-      const syncs: Promise<unknown>[] = [
-        ouraSync,
-        // No calendar call here. /api/sync/calendar is a read despite the
-        // name: it asks Google for events and returns them, storing nothing,
-        // so there is no local copy for a background call to refresh. This
-        // posted to it on every app open and got a 405 every time, because
-        // that route only exports GET — and allSettled below meant nobody
-        // ever heard about it. The calendar page fetches live when it renders.
-        //
-        // Connected-service syncs answer with a quick 4xx when not set up, so
-        // it's safe to just attempt them all — everything fresh on app open.
-        fetch("/api/sync/strava", { method: "POST" }),
-        jsonPost("/api/lastfm", { action: "sync" }),
-        jsonPost("/api/rescuetime", { action: "sync" }),
-      ]
+      const ouraSync = hasOura ? fetch("/api/sync/oura", { method: "POST" }) : null
+      const syncs: Promise<unknown>[] = []
+      if (ouraSync) syncs.push(ouraSync)
+      if (hasStrava) syncs.push(fetch("/api/sync/strava", { method: "POST" }))
+      if (hasLastfm) syncs.push(jsonPost("/api/lastfm", { action: "sync" }))
+      if (hasRescuetime) syncs.push(jsonPost("/api/rescuetime", { action: "sync" }))
       await Promise.allSettled(syncs)
 
       // Tags silently failing (usually a pre-"tag"-scope Oura connection) is
       // invisible unless someone surfaces it — this is that someone.
-      try {
-        const res = await ouraSync
-        const data = res.ok ? await res.clone().json() : null
-        if (data?.tagsError && sessionStorage.getItem(TAG_ISSUE_DISMISSED) !== "1") {
-          setTagIssue(String(data.tagsError))
-        }
-      } catch { /* sync result unavailable — skip the banner */ }
+      if (ouraSync) {
+        try {
+          const res = await ouraSync
+          const data = res.ok ? await res.clone().json() : null
+          if (data?.tagsError && sessionStorage.getItem(TAG_ISSUE_DISMISSED) !== "1") {
+            setTagIssue(String(data.tagsError))
+          }
+        } catch { /* sync result unavailable — skip the banner */ }
+      }
 
       localStorage.setItem(SYNC_KEY, String(Date.now()))
       // Pages are server-rendered from the DB *before* this sync runs, so
@@ -62,7 +66,7 @@ export function AutoSync() {
       running.current = false
       setSyncing(false)
     }
-  }, [router])
+  }, [router, hasOura, hasStrava, hasLastfm, hasRescuetime])
 
   useEffect(() => {
     runSync()

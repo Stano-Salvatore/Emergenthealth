@@ -129,3 +129,5 @@ describe("a B- that is part of the name is not a sample prefix", () => {
     expect(canonicalMarker("S-25-OH vitamín D")).toBe(canonicalMarker("25-OH vitamín D"))
   })
 })
+
+it("maps U-Gluk to Glucose (urine)", () => { expect(canonicalMarker("U-Gluk")).toBe("Glucose (urine)") })

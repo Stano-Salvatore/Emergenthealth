@@ -48,7 +48,7 @@ const ALIASES: Record<string, string[]> = {
   "LDL": ["ldl", "ldl cholesterol", "ldl-c", "ldl cholesterol vypocitany", "cholesterol ldl", "cholesterol v ldl"],
   "HDL": ["hdl", "hdl cholesterol", "hdl-c", "cholesterol hdl", "cholesterol v hdl"],
   "Triglycerides": ["triglycerides", "triacylglyceroly", "trigylcerides", "tag", "tg", "triglyceridy"],
-  "Glucose": ["glucose", "glukoza", "glu", "blood sugar", "glykemia", "fasting glucose", "glukoza nalacno"],
+  "Glucose": ["glucose", "glukoza", "glu", "gluk", "blood sugar", "glykemia", "fasting glucose", "glukoza nalacno"],
   "HbA1c": ["hba1c", "a1c", "hb a1c", "hemoglobin a1c", "glycated hemoglobin", "glykovany hemoglobin", "glykovany hemoglobin a1c"],
   "Insulin": ["insulin", "inzulin"],
   "Creatinine": ["creatinine", "kreatinin", "krea", "crea"],

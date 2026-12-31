@@ -44,6 +44,11 @@ describe("suggestFromNights", () => {
     const nights = [{ startMin: m("23:00"), score: 80 }, { startMin: m("23:30"), score: 70 }]
     expect(suggestFromNights(nights)).toBeNull()
   })
+
+  it("ignores daytime sleep starts so it never suggests an afternoon bedtime", () => {
+    const afternoon = Array(6).fill(0).map(() => ({ startMin: m("15:45"), score: 80 }))
+    expect(suggestFromNights(afternoon)).toBeNull()
+  })
 })
 
 describe("the suggestion reaches the evening surfaces", () => {

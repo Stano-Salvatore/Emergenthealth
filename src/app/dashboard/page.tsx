@@ -901,6 +901,22 @@ export default async function DashboardPage() {
   // is the single source for these — drop their grid twins from the mobile stack.
   const craftedGreeting = `${getTimeGreeting(timezone).replace(/^\w/, c => c.toUpperCase())}, ${session!.user.name?.split(" ")[0] ?? "there"}`
   const craftedDate = format(today, "EEE d MMM")
+  const latestIsToday = latestHealth != null && latestHealth.date.toISOString().slice(0, 10) === todayStr
+  let phoneNightMin: number | null = null
+  if (!latestIsToday || latestHealth?.sleepDuration == null) {
+    const phoneSegs = await prisma.phoneSleepSegment.findMany({
+      where: { userId, status: 0, end: { gte: todayStart, lte: todayEnd } },
+      select: { start: true, end: true },
+    }).catch(() => [] as { start: Date; end: Date }[])
+    const longest = phoneSegs
+      .map(s => Math.round((s.end.getTime() - s.start.getTime()) / 60_000))
+      .sort((a, b) => b - a)[0]
+    if (longest != null && longest >= 180) phoneNightMin = longest
+  }
+  const hasTodaySleep = (latestIsToday && latestHealth?.sleepDuration != null) || phoneNightMin != null
+  const ringsHeading = hasTodaySleep || latestIsToday || !latestHealth
+    ? "Today"
+    : "Latest · " + format(latestHealth.date, "EEE d MMM")
   const heartPts = await loadHeartPoints(userId, latestHealth?.date)
   const wearable = !!ouraToken || latestHealth?.readinessScore != null || latestHealth?.activityScore != null
 
@@ -909,9 +925,12 @@ export default async function DashboardPage() {
       <CraftedToday
         greeting={craftedGreeting}
         dateLabel={craftedDate}
+        ringsHeading={ringsHeading}
         source={{
-          sleepScore: latestHealth?.sleepScore ?? null,
-          sleepDurationMin: latestHealth?.sleepDuration ?? null,
+          sleepScore: latestIsToday ? (latestHealth?.sleepScore ?? null) : (phoneNightMin != null ? null : (latestHealth?.sleepScore ?? null)),
+          sleepDurationMin: latestIsToday
+            ? (latestHealth?.sleepDuration ?? phoneNightMin)
+            : (phoneNightMin ?? latestHealth?.sleepDuration ?? null),
           readinessScore: latestHealth?.readinessScore ?? null,
           activityScore: latestHealth?.activityScore ?? null,
           steps: latestHealth?.steps ?? null,
