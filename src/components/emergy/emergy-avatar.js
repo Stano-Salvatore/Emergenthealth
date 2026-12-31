@@ -79,8 +79,8 @@ function applyPeekPose(model, felt, rest) {
   model.group.rotation.x = felt ? 0.12 : 0
   if (!rest || !model.arms) return
   if (felt) {
-    model.arms.left.rotation.set(0, -0.65, 1.25)
-    model.arms.right.rotation.set(0, 0.65, -1.25)
+    model.arms.left.rotation.set(0, -0.35, 1.05)
+    model.arms.right.rotation.set(0, 0.35, -1.05)
   } else {
     model.arms.left.rotation.set(-0.9, 0, model.arms.left.rotation.z)
     model.arms.right.rotation.set(-0.9, 0, model.arms.right.rotation.z)
@@ -166,6 +166,11 @@ class EmergyAvatarElement extends HTMLElement {
     const mood = this.getAttribute("mood") || "okay"
     if (ctx.state === "loading") {
       const c = this._canvas, img = ctx.poster
+      // The body poster is enough; a second full poster in front would cover the card.
+      if (this.getAttribute("layer") === "arms") {
+        this._ctx2d.clearRect(0, 0, c.width, c.height)
+        return
+      }
       if (!img.complete || !img.naturalWidth) return
       const i = POSTER_MOODS.indexOf(POSTER_MOODS.includes(mood) ? mood : "okay")
       const d = Math.min(c.width, c.height)
@@ -205,9 +210,22 @@ class EmergyAvatarElement extends HTMLElement {
     const shadow = scene.getObjectByName("ground-shadow")
     const shadowWas = shadow ? shadow.visible : false
     if (shadow && peek) shadow.visible = false
+    // Move his resting arms down to the sides of his face so the hands drape
+    // over the card. The model is shared, so restore them after this render.
+    const movedArms = []
+    if (peek && felt && rest && model.arms) {
+      for (const side of ["left", "right"]) {
+        const arm = model.arms[side]
+        movedArms.push([arm, arm.position.clone()])
+        arm.position.x += side === "left" ? -0.04 : 0.04
+        arm.position.y -= 0.12
+        arm.position.z += 0.05
+      }
+    }
     const layer = this.getAttribute("layer")
     const saved = layer === "arms" ? showArmsOnly(model) : layer === "body" ? hideArms(model) : null
     renderer.render(scene, camera)
+    for (const [arm, position] of movedArms) arm.position.copy(position)
     if (saved) for (const [o, v] of saved) o.visible = v
     if (shadow) shadow.visible = shadowWas
     const c = this._canvas

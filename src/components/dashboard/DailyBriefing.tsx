@@ -321,15 +321,16 @@ function endPeekIntro() {
   for (const l of peekIntroListeners) l()
 }
 
-/** The card outline: rounded card, a soft dip in the top edge where he leans, and a small tail beside him. */
+/** The card outline: rounded card, a wide soft curve in front of his lower body, and a small tail beside him. */
 function peekShapePath(W: number, H: number): string {
   const c = W / 2
   const x = (d: number) => Math.round((c + d) * 10) / 10
-  return `M 34 0 L ${x(-47)} 0 C ${x(-35)} 0 ${x(-35)} 4 ${x(-30)} 12 C ${x(-23)} 22 ${x(-12)} 22 ${x(0)} 22 C ${x(15)} 22 ${x(25)} 20 ${x(31)} 11 C ${x(36)} 3 ${x(38)} 0 ${x(50)} 0 L ${x(64)} 0 C ${x(70)} -7 ${x(71)} -12 ${x(73)} -15 C ${x(79)} -7 ${x(85)} 0 ${x(99)} 0 L ${W - 34} 0 C ${W - 12} 0 ${W} 12 ${W} 34 L ${W} ${H - 34} C ${W} ${H - 12} ${W - 12} ${H} ${W - 34} ${H} L 34 ${H} C 12 ${H} 0 ${H - 12} 0 ${H - 34} L 0 34 C 0 12 12 0 34 0 Z`
+  return `M 34 0 L ${x(-65)} 0 C ${x(-53)} 0 ${x(-51)} 2 ${x(-43)} 7 C ${x(-33)} 14 ${x(-18)} 14 ${x(0)} 14 C ${x(18)} 14 ${x(33)} 14 ${x(43)} 7 C ${x(51)} 2 ${x(53)} 0 ${x(65)} 0 L ${x(74)} 0 C ${x(80)} -7 ${x(81)} -12 ${x(83)} -15 C ${x(89)} -7 ${x(95)} 0 ${x(109)} 0 L ${W - 34} 0 C ${W - 12} 0 ${W} 12 ${W} 34 L ${W} ${H - 34} C ${W} ${H - 12} ${W - 12} ${H} ${W - 34} ${H} L 34 ${H} C 12 ${H} 0 ${H - 12} 0 ${H - 34} L 0 34 C 0 12 12 0 34 0 Z`
 }
 
 const PEEK_W = 118
 const PEEK_H = Math.round(PEEK_W * 550 / 360)
+const PEEK_TOP = -17
 
 /**
  * Emergy peeking over the middle of his brief, both arms resting over its
@@ -389,13 +390,18 @@ function CraftedPeekBrief({ mood, children }: { mood: ComponentProps<typeof Emer
           100% { transform: translate(-50%, 0); }
         }
         .eh-peek-rise { animation: eh-peek-rise ${PEEK_INTRO_MS}ms cubic-bezier(.22,.8,.3,1) both; }
-        @media (prefers-reduced-motion: reduce) { .eh-peek-rise { animation: none; } }
+        @keyframes eh-peek-arms {
+          0%, 14% { z-index: 0; }
+          15%, 100% { z-index: 2; }
+        }
+        .eh-peek-arms { animation: eh-peek-arms ${PEEK_INTRO_MS}ms linear both; }
+        @media (prefers-reduced-motion: reduce) { .eh-peek-rise, .eh-peek-arms { animation: none; } }
       `}</style>
       <div
         ref={backRef}
         aria-hidden="true"
         className={person + rise}
-        style={{ width: PEEK_W, height: PEEK_H, top: -14, transform: "translateX(-50%)", filter: "drop-shadow(0 2px 3px color-mix(in srgb, var(--foreground) 10%, transparent))" }}
+        style={{ width: PEEK_W, height: PEEK_H, top: PEEK_TOP, transform: "translateX(-50%)", filter: "drop-shadow(0 2px 3px color-mix(in srgb, var(--foreground) 10%, transparent))" }}
       >
         <EmergyAvatar mood={mood} fit="peek" pose="peek" layer="body" size={PEEK_W} height={PEEK_H} />
       </div>
@@ -410,16 +416,16 @@ function CraftedPeekBrief({ mood, children }: { mood: ComponentProps<typeof Emer
         </svg>
         <div className="relative z-[1]">{children}</div>
       </div>
-      {/* The arms copy sits 14px lower than the body, so his hands come down onto the card edge and rest over it. */}
+      {/* Both copies share one position. The whole rounded arms lie over the card, without a clipping box. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-0 z-[2] -translate-x-1/2 overflow-hidden"
-        style={{ width: PEEK_W + 32, height: 94 }}
+        className={"pointer-events-none absolute left-1/2 top-0 z-[2] -translate-x-1/2" + (intro ? " eh-peek-arms" : "")}
+        style={{ width: PEEK_W + 32, height: PEEK_H }}
       >
         <div
           ref={armsRef}
           className={"absolute left-1/2 top-0" + rise}
-          style={{ width: PEEK_W, height: PEEK_H, top: 0, transform: "translateX(-50%)", filter: "drop-shadow(0 2px 1.5px color-mix(in srgb, var(--foreground) 23%, transparent))" }}
+          style={{ width: PEEK_W, height: PEEK_H, top: PEEK_TOP, transform: "translateX(-50%)", filter: "drop-shadow(0 2px 1.5px color-mix(in srgb, var(--foreground) 23%, transparent))" }}
         >
           <EmergyAvatar mood={mood} fit="peek" pose="peek" layer="arms" size={PEEK_W} height={PEEK_H} />
         </div>
