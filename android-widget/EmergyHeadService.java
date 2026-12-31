@@ -730,7 +730,8 @@ public class EmergyHeadService extends Service {
         return new Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_emergy)
             .setColor(0xFFBE6D3D)
-            .setLargeIcon(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_emergy_large))
+            .setLargeIcon("samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER) ? (android.graphics.drawable.Icon) null
+                : android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_emergy_large))
             .setContentTitle("Emergy is floating")
             .setContentText(text)
             .setStyle(new Notification.BigTextStyle().bigText(text))
