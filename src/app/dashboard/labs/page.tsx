@@ -10,7 +10,7 @@ import { format } from "date-fns"
 import { LabImportCard } from "@/components/labs/LabImportCard"
 import { LabTrendsCard } from "@/components/labs/LabTrendsCard"
 import { canonicalMarker, CANONICAL_MARKERS } from "@/lib/lab-markers"
-import { convertLabValue, normalizeUnit } from "@/lib/lab-units"
+import { convertLabValue, formatLabUnit, normalizeUnit } from "@/lib/lab-units"
 import { implausibleJump, suggestedUnit } from "@/lib/lab-entry"
 import { rangeStatus } from "@/lib/lab-trends"
 import { labValueText, parseLabFlag, parseLabQualifier } from "@/lib/lab-flags"
@@ -129,12 +129,12 @@ function MarkerCard({
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
         </div>
-        <div className="flex items-end gap-3 mt-1">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-1">
           <span className="text-3xl font-semibold tabular-nums text-foreground">
             {labValueText(latest.value, latest.qualifier)}
           </span>
           <span className={cn("mb-2 inline-block h-2.5 w-2.5 rounded-full", statusDot(color))} aria-hidden />
-          <span className="text-muted-foreground text-sm mb-1">{latest.unit}</span>
+          <span className="text-muted-foreground text-sm">{formatLabUnit(latest.unit)}</span>
           {(latest.referenceMin != null || latest.referenceMax != null) && (
             <span className="text-muted-foreground text-xs mb-1">
               ref: {latest.referenceMin ?? "—"}–{latest.referenceMax ?? "—"}
@@ -163,7 +163,7 @@ function MarkerCard({
               </span>
               <span className="inline-flex items-center gap-1.5 font-medium tabular-nums text-foreground">
                 <span className={cn("inline-block h-2 w-2 rounded-full", statusDot(statusColor(e)))} aria-hidden />
-                {labValueText(e.value, e.qualifier)} {e.unit}
+                {labValueText(e.value, e.qualifier)} {formatLabUnit(e.unit)}
               </span>
               {e.notes && <span className="text-muted-foreground text-xs flex-1 truncate">{e.notes}</span>}
               <button
@@ -282,7 +282,7 @@ export default function LabsPage() {
   const jump = marker && value ? implausibleJump(marker, parseFloat(value), unit, grouped) : null
 
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-8">
+    <div className="max-w-4xl mx-auto px-4 py-5 sm:p-6 space-y-8">
       <div>
         <h1 className="text-2xl font-semibold text-foreground">Lab results</h1>
         <p className="text-muted-foreground text-sm mt-1">Track your blood work and biomarkers over time.</p>
