@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { format, parseISO } from "date-fns"
 import { X } from "lucide-react"
+import { EuroDateInput } from "@/components/ui/EuroDateInput"
 import { Button } from "@/components/ui/button"
 import { createDeviceEvent } from "@/lib/native/device-calendar"
 import { resyncNotifications } from "@/lib/native/notifications"
@@ -118,7 +119,7 @@ export function NewEventSheet({ day, startHour, initial, canUseDevice, onClose, 
       >
         <p className="text-sm font-medium">{editing ? (initial?.repeat ? "Edit series" : "Edit event") : "New event"}</p>
         <input className={field} placeholder="Title" value={title} onChange={e => setTitle(e.target.value)} autoFocus />
-        <input className={field} type="date" value={date} onChange={e => setDate(e.target.value)} />
+        <EuroDateInput className={field} value={date} onChange={setDate} />
         <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input type="checkbox" checked={allDay} onChange={e => setAllDay(e.target.checked)} />
           All day
@@ -144,7 +145,7 @@ export function NewEventSheet({ day, startHour, initial, canUseDevice, onClose, 
               {repeat && (
                 <div className="flex items-center gap-2 mt-2">
                   <span className="text-[11px] text-muted-foreground shrink-0">Until</span>
-                  <input className={field} type="date" value={repeatUntil} min={date} onChange={e => setRepeatUntil(e.target.value)} />
+                  <EuroDateInput className={field} value={repeatUntil} min={date} onChange={setRepeatUntil} ariaLabel="Repeat until (DD/MM/YYYY)" />
                   {repeatUntil && <button type="button" onClick={() => setRepeatUntil("")} className="text-muted-foreground" aria-label="No end"><X className="h-3 w-3" /></button>}
                 </div>
               )}

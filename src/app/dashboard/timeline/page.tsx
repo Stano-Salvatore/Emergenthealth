@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { format, parseISO, subDays, addDays } from "date-fns"
+import { EuroDateInput } from "@/components/ui/EuroDateInput"
 import {
   ChevronLeft, ChevronRight, Moon, Footprints, Heart, Shield, Zap, RefreshCw, X, Plus, Camera,
   Calendar, Sunrise, NotebookPen, MapPin, Target, Droplets, Coffee, Tag, Dumbbell, Pin,
@@ -567,12 +568,11 @@ export default function TimelinePage() {
             className="h-8 w-8 flex items-center justify-center rounded-lg border border-border bg-secondary/50 hover:bg-accent transition-colors">
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <input
-            type="date"
+          <EuroDateInput
             value={date}
             max={format(new Date(), "yyyy-MM-dd")}
-            onChange={e => { setDate(e.target.value); load(e.target.value) }}
-            className="h-8 px-3 text-sm rounded-lg border border-border bg-secondary/50 text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
+            onChange={v => { setDate(v); load(v) }}
+            className="h-8 w-36 px-3 text-sm rounded-lg border border-border bg-secondary/50 text-foreground focus:outline-none focus:ring-1 focus:ring-primary/50"
           />
           <button onClick={() => go(1)} disabled={isToday}
             className="h-8 w-8 flex items-center justify-center rounded-lg border border-border bg-secondary/50 hover:bg-accent transition-colors disabled:opacity-30">

@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { EuroDateInput } from "@/components/ui/EuroDateInput"
 import { Label } from "@/components/ui/label"
 import {
   Dialog,
@@ -106,7 +107,7 @@ export function HealthEntryForm({ onSaved }: HealthEntryFormProps) {
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2">
               <Label>Date</Label>
-              <Input type="date" value={form.date} onChange={set("date")} className="mt-1" />
+              <EuroDateInput value={form.date} onChange={v => setForm(f => ({ ...f, date: v }))} className="mt-1" />
             </div>
             <div>
               <Label>Sleep (hours)</Label>

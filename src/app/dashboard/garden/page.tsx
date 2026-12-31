@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo, useRef } from "react"
 import { weatherEmoji, weatherLabel } from "@/lib/weather-codes"
-import { RefreshCw, Leaf, X, Check, Send, Sparkles } from "lucide-react"
+import { RefreshCw, Leaf, X, Check, Send, Sparkles, Sprout, Flower2, Droplets, Utensils, Hand, Mountain, Move, RotateCw, Home, CloudRain } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Garden3DCanvas } from "@/components/garden3d/Garden3DCanvas"
 import { plantSpriteKey, type EngineData } from "@/components/garden/engine"
@@ -572,7 +572,7 @@ export default function GardenPage() {
               <div className="flex items-center gap-2.5 rounded-2xl px-3.5 py-2 pl-2.5"
                 style={{ background: "rgba(22,26,22,0.82)", backdropFilter: "blur(6px)", border: "1px solid rgba(255,255,255,0.08)" }}>
                 <div className="flex items-center justify-center rounded-xl" style={{ width: 34, height: 34, background: "rgba(255,255,255,0.1)", fontSize: 19 }}>
-                  {data.level.emoji}
+                  <Sprout className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
@@ -622,7 +622,7 @@ export default function GardenPage() {
               background: "radial-gradient(circle at 35% 30%, #6f9c50, #46702f)",
               border: showEmergy ? "3px solid #ffe9b0" : "3px solid rgba(240,240,220,0.85)",
               boxShadow: "0 4px 12px rgba(0,0,0,0.5)" }}>
-            <span style={{ fontSize: 19 }}>✨</span>
+            <Sparkles className="h-5 w-5 text-[#f4f2e2]" aria-hidden />
             <span className="font-bold" style={{ color: "#f4f2e2", fontSize: 8.5 }}>Emergy</span>
           </button>
 
@@ -634,7 +634,7 @@ export default function GardenPage() {
                 style={{ width: 72, background: "linear-gradient(180deg,#faf4e2,#efe6cc)",
                   border: data.watered.today ? "2px solid #b9d89a" : "2px solid #8fd05e",
                   boxShadow: "0 3px 8px rgba(0,0,0,0.35)", opacity: data.watered.today ? 0.75 : 1 }}>
-                <span style={{ fontSize: 24, lineHeight: 1 }}>💧</span>
+                <Droplets className="h-6 w-6 text-sky-600" aria-hidden />
                 <span className="font-bold" style={{ color: "#4a3f2c", fontSize: 10 }}>
                   {data.watered.today ? "Watered" : watering ? "…" : "Water"}
                 </span>
@@ -647,7 +647,7 @@ export default function GardenPage() {
                 style={{ width: 72, background: "linear-gradient(180deg,#faf4e2,#efe6cc)",
                   border: data.fed?.today ? "2px solid #d8c48f" : "2px solid #e8a94d",
                   boxShadow: "0 3px 8px rgba(0,0,0,0.35)", opacity: data.fed?.today ? 0.75 : 1 }}>
-                <span style={{ fontSize: 24, lineHeight: 1 }}>🥣</span>
+                <Utensils className="h-6 w-6 text-amber-700" aria-hidden />
                 <span className="font-bold" style={{ color: "#4a3f2c", fontSize: 10 }}>
                   {data.fed?.today ? "Fed" : feeding ? "…" : "Feed"}
                 </span>
@@ -696,7 +696,7 @@ export default function GardenPage() {
                 : "radial-gradient(circle at 35% 30%, #6f9c50, #46702f)",
               border: moveMode ? "3px solid #ffe9b0" : "3px solid rgba(240,240,220,0.85)",
               boxShadow: "0 4px 12px rgba(0,0,0,0.5)" }}>
-            <span style={{ fontSize: 17 }}>🖐</span>
+            <Hand className="h-4 w-4 text-[#f4f2e2]" aria-hidden />
             <span className="font-bold" style={{ color: "#f4f2e2", fontSize: 8 }}>{moveMode ? "Done" : "Move"}</span>
           </button>
 
@@ -706,7 +706,7 @@ export default function GardenPage() {
               background: "radial-gradient(circle at 35% 30%, #6f9c50, #46702f)",
               border: showDecos ? "3px solid #ffe9b0" : "3px solid rgba(240,240,220,0.85)",
               boxShadow: "0 4px 12px rgba(0,0,0,0.5)" }}>
-            <span style={{ fontSize: 17 }}>🪨</span>
+            <Mountain className="h-4 w-4 text-[#f4f2e2]" aria-hidden />
             <span className="font-bold" style={{ color: "#f4f2e2", fontSize: 8 }}>Decorate</span>
           </button>
         </div>
@@ -747,20 +747,23 @@ export default function GardenPage() {
         <div className="rounded-2xl border border-border/50 bg-card/50 px-4 py-4">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">How your garden grows</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {[
-              ["🌱 → 🌿", "Seed → Sprout", "Complete 1–2 days"],
-              ["🌿 → 🌻", "Seedling → Growing", "3–13 day streak"],
-              ["🌻 → ✨", "Blooming", "14+ day streak, glows!"],
-              ["🥀", "Wilting", "3+ consecutive missed days"],
-              ["💧", "Daily watering", "One tap a day, +5 XP each"],
-              ["🥣", "Feed the animals", "Fill the bowl daily — everyone gathers, +5 XP"],
-              ["🖐 ↔", "Rearrange", "Move mode: tap a plant or decoration, then a tile"],
-              ["🖐", "Orbit view", "Drag to spin the garden, pinch to zoom"],
-              ["🏡 ⛲", "Level scenery", "Ponds, decks & trees unlock as you level"],
-              ["🌧️ 🌙", "Weather & night", "Real weather + day/night lighting"],
-            ].map(([icon, label, desc]) => (
+            {([
+              [Sprout, "Seed → Sprout", "Complete 1–2 days"],
+              [Flower2, "Seedling → Growing", "3–13 day streak"],
+              [Sparkles, "Blooming", "14+ day streak, glows!"],
+              [Leaf, "Wilting", "3+ consecutive missed days"],
+              [Droplets, "Daily watering", "One tap a day, +5 XP each"],
+              [Utensils, "Feed the animals", "Fill the bowl daily — everyone gathers, +5 XP"],
+              [Move, "Rearrange", "Move mode: tap a plant or decoration, then a tile"],
+              [RotateCw, "Orbit view", "Drag to spin the garden, pinch to zoom"],
+              [Home, "Level scenery", "Ponds, decks & trees unlock as you level"],
+              [CloudRain, "Weather & night", "Real weather + day/night lighting"],
+            ] as const).map(([Icon, label, desc]) => (
               <div key={label} className="flex flex-col gap-0.5">
-                <p className="text-sm">{icon} <span className="font-medium text-xs">{label}</span></p>
+                <p className="text-xs font-medium flex items-center gap-1.5">
+                  <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" aria-hidden />
+                  <span>{label}</span>
+                </p>
                 <p className="text-xs text-muted-foreground">{desc}</p>
               </div>
             ))}

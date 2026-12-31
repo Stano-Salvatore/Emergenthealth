@@ -200,7 +200,7 @@ export default function StreaksPage() {
   )
   if (!data) return null
 
-  const { xp, level, levelName, levelEmoji, progress, xpToNext, habitStreaks, achievements, githubStreak, checkinStreak } = data
+  const { xp, level, levelName, progress, xpToNext, habitStreaks, achievements, githubStreak, checkinStreak } = data
   const total = xp.total
   const cats = Object.entries(xp.byCategory).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
 
@@ -265,7 +265,7 @@ export default function StreaksPage() {
           <LevelBadge level={level} />
           <div className="flex-1 min-w-0">
             <div className="flex items-baseline justify-between mb-2">
-              <span className="font-bold text-lg">{levelEmoji} {levelName ?? `Level ${level}`}</span>
+              <span className="font-bold text-lg inline-flex items-center gap-1.5"><Sprout className="h-4 w-4 text-primary" aria-hidden />{levelName ?? `Level ${level}`}</span>
               <span className="text-sm text-muted-foreground">{total.toLocaleString()} XP total</span>
             </div>
             <div className="h-3 rounded-full bg-secondary overflow-hidden">

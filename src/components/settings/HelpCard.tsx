@@ -6,6 +6,8 @@ import { ChevronDown, ChevronRight, Mail, MessageSquarePlus } from "lucide-react
 import { FeedbackForm } from "@/components/dashboard/FeedbackForm"
 import { cn } from "@/lib/utils"
 
+const SUPPORT_EMAIL = (process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "").trim()
+
 const FAQS = [
   {
     q: "How do I sync my Oura Ring data?",
@@ -69,16 +71,18 @@ export function HelpCard() {
         <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Help &amp; Support</p>
 
         <div className="flex flex-col sm:flex-row gap-3">
-          <a
-            href="mailto:hello@emergenthealth.app"
-            className="flex items-center gap-2.5 flex-1 rounded-xl border border-border hover:border-primary/40 bg-secondary/20 hover:bg-secondary/40 px-4 py-3 transition-all"
-          >
-            <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
-            <div>
-              <p className="text-sm font-medium">Email support</p>
-              <p className="text-[11px] text-muted-foreground">hello@emergenthealth.app</p>
-            </div>
-          </a>
+          {SUPPORT_EMAIL && (
+            <a
+              href={"mailto:" + SUPPORT_EMAIL}
+              className="flex items-center gap-2.5 flex-1 rounded-xl border border-border hover:border-primary/40 bg-secondary/20 hover:bg-secondary/40 px-4 py-3 transition-all"
+            >
+              <Mail className="h-4 w-4 text-muted-foreground shrink-0" />
+              <div>
+                <p className="text-sm font-medium">Email support</p>
+                <p className="text-[11px] text-muted-foreground">{SUPPORT_EMAIL}</p>
+              </div>
+            </a>
+          )}
           {/* In-app, not a GitHub issue: a tester on a phone has no GitHub
               account to hand, and the inbox this feeds is where the owner
               actually looks. The floating "Suggest" button is desktop-only,

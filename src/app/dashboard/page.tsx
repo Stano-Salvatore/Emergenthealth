@@ -515,10 +515,10 @@ export default async function DashboardPage() {
           <Card className="border-primary/30 bg-primary/5 hover:bg-primary/10 transition-colors cursor-pointer">
             <CardContent className="pt-4 pb-3 flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium">🌅 Morning check-in</p>
+                <p className="text-sm font-medium">Morning check-in</p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {checkinStreak > 0
-                    ? `🔥 ${checkinStreak}-day streak — keep it going!`
+                    ? `${checkinStreak}-day streak — keep it going!`
                     : "Log your energy, mood, and focus — takes 10 seconds"}
                 </p>
               </div>
