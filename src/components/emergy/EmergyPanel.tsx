@@ -320,7 +320,7 @@ export function EmergyPanel() {
   return (
     <>
       {/* Speech bubble + button row — desktop only */}
-      <div className="fixed right-6 z-50 flex items-center gap-3 bottom-10">
+      <div className="fixed right-6 z-50 flex items-center gap-3 bottom-20">
         {/* Speech bubble — appears to the left when Emergy has something to say */}
         {showBubble && emergy?.message && (
           <div
@@ -367,7 +367,7 @@ export function EmergyPanel() {
 
       {/* Chat panel */}
       {open && (
-        <div className="fixed bottom-[148px] lg:bottom-[128px] right-6 z-50 w-80 h-[480px] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden">
+        <div className="fixed bottom-[148px] lg:bottom-[156px] right-6 z-50 w-80 h-[480px] flex flex-col rounded-2xl border border-border bg-card shadow-2xl overflow-hidden">
           {/* Header */}
           <div className="flex items-center gap-2 px-3 py-2 border-b border-border bg-card shrink-0">
             <EmergyAvatar mood={state} fit="icon" size={40} />

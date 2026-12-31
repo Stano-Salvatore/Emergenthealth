@@ -400,7 +400,7 @@ export default function IntakePage() {
   const dateLabel = isToday ? "Today" : format(new Date(date + "T12:00:00"), "EEE, MMM d")
 
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="space-y-5 max-w-4xl mx-auto">
       <CraftedHeader />
       {/* header */}
       <div className="flex items-start justify-between gap-3 flex-wrap">

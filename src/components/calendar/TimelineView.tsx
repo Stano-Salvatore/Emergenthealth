@@ -49,14 +49,28 @@ export function TimelineView({
     return () => window.removeEventListener("resize", update)
   }, [])
 
+  const firstEventHour = useMemo(() => {
+    let earliest: number | null = null
+    for (const day of days) {
+      for (const e of events) {
+        if (e.isAllDay || !e.start || !eventCoversDay(e, day)) continue
+        const d = parseISO(e.start)
+        const h = d.getHours() + d.getMinutes() / 60
+        if (earliest === null || h < earliest) earliest = h
+      }
+    }
+    return earliest
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, weekStart.getTime(), dayCount])
+
   useEffect(() => {
     setAllDayOpen(null)
     if (gridRef.current) {
-      gridRef.current.scrollTop = timelineScrollTop(now, todayInWeek, HOUR_HEIGHT)
+      gridRef.current.scrollTop = timelineScrollTop(now, todayInWeek, HOUR_HEIGHT, firstEventHour)
     }
-  // Open on the current hour (or 07:00). Re-run when the window itself moves.
+  // Open at working hours or just above the first event so nothing is clipped by the header.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weekStart.getTime(), dayCount])
+  }, [weekStart.getTime(), dayCount, firstEventHour])
 
   function timedEventsFor(day: Date) {
     return events.filter(e => !e.isAllDay && e.start && eventCoversDay(e, day))

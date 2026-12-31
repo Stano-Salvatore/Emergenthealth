@@ -112,7 +112,7 @@ export function CraftedBrief({
   const showLastNight = today?.sleep.hours != null || today?.sleep.readiness != null || today?.sleep.debtH != null
 
   return (
-    <div className="crafted-only space-y-4 max-w-2xl">
+    <div className="crafted-only space-y-4 max-w-4xl mx-auto">
       {loading ? (
         <div className="space-y-3">
           {[0, 1, 2].map(i => <div key={i} className="h-24 rounded-2xl bg-secondary/40 animate-pulse" />)}

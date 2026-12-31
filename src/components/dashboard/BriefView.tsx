@@ -158,7 +158,7 @@ export function BriefView({ name }: { name: string }) {
       loading={loading}
       renderedAt={renderedAt}
     />
-    <div className="original-only space-y-5 max-w-2xl">
+    <div className="original-only space-y-5 max-w-4xl mx-auto">
       {/* Header */}
       <div className="flex items-center gap-3">
         <div className="h-11 w-11 rounded-xl bg-primary/15 flex items-center justify-center shrink-0">

@@ -77,7 +77,7 @@ function Progress({ step, keys }: { step: Step; keys: StepKey[] }) {
             key={label}
             className={cn(
               "text-xs transition-colors",
-              i < current ? "text-primary" : i === current ? "text-foreground font-medium" : "text-muted-foreground/50",
+              i < current ? "text-primary" : i === current ? "text-foreground font-medium" : "text-muted-foreground",
             )}
           >
             {label}

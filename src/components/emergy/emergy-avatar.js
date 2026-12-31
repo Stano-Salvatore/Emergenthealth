@@ -79,8 +79,8 @@ function applyPeekPose(model, felt, rest) {
   model.group.rotation.x = felt ? 0.12 : 0
   if (!rest || !model.arms) return
   if (felt) {
-    model.arms.left.rotation.set(0, -0.35, 1.05)
-    model.arms.right.rotation.set(0, 0.35, -1.05)
+    model.arms.left.rotation.set(0, -0.35, 1.24)
+    model.arms.right.rotation.set(0, 0.35, -1.24)
   } else {
     model.arms.left.rotation.set(-0.9, 0, model.arms.left.rotation.z)
     model.arms.right.rotation.set(-0.9, 0, model.arms.right.rotation.z)
@@ -218,7 +218,7 @@ class EmergyAvatarElement extends HTMLElement {
         const arm = model.arms[side]
         movedArms.push([arm, arm.position.clone()])
         arm.position.x += side === "left" ? -0.04 : 0.04
-        arm.position.y -= 0.12
+        arm.position.y -= 0.08
         arm.position.z += 0.05
       }
     }

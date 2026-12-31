@@ -169,7 +169,7 @@ export default async function SettingsPage({
   }))
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-w-4xl mx-auto">
       <CraftedHeader eyebrow="Account, devices and preferences" title="Settings" />
       <div className="original-only">
         <h1 className="text-2xl font-bold">Settings</h1>
