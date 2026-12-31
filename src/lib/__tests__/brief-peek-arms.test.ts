@@ -25,7 +25,7 @@ describe("the peeking brief", () => {
   })
 
   it("keeps his arms behind the card while he first rises", () => {
-    expect(src).toMatch(/@keyframes eh-peek-arms\s*\{\s*0%, 24% \{ z-index: 0; \}/)
+    expect(src).toMatch(/@keyframes eh-peek-arms\s*\{\s*0%, 14% \{ z-index: 0; \}/)
     expect(src).toContain('intro ? " eh-peek-arms" : ""')
   })
 
