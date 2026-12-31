@@ -12,6 +12,7 @@ import { RelevantPatterns } from "@/components/insights/RelevantPatterns"
 export function CraftedToday({
   greeting,
   dateLabel,
+  ringsHeading = "Today",
   source,
   goals,
   sourceLabel,
@@ -21,6 +22,7 @@ export function CraftedToday({
 }: {
   greeting: string
   dateLabel: string
+  ringsHeading?: string
   source: RingSource
   goals: { sleepH: number; steps: number }
   sourceLabel: string
@@ -99,7 +101,7 @@ export function CraftedToday({
       ) : (
         <div className="rounded-2xl border border-border bg-card px-2.5 pt-3 pb-2.5">
           <div className="mb-2 flex items-center justify-between px-1.5">
-            <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Today</span>
+            <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{ringsHeading}</span>
             <span className="text-[11px] text-muted-foreground tabular-nums">{sourceLabel}</span>
           </div>
           <div className={`grid ${ringColumns(rings.length)} gap-1`}>

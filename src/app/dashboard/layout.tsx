@@ -22,9 +22,22 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   if (await needsOnboarding(session.user.id)) redirect("/onboarding")
 
-  const account = session.user.id
-    ? await prisma.user.findUnique({ where: { id: session.user.id }, select: { createdAt: true } }).catch(() => null)
-    : null
+  const uid = session.user.id
+  const [account, ouraConn, stravaConn, lastfmConn, rescuetimeConn] = uid
+    ? await Promise.all([
+        prisma.user.findUnique({ where: { id: uid }, select: { createdAt: true } }).catch(() => null),
+        prisma.ouraToken.findUnique({ where: { userId: uid }, select: { userId: true } }).catch(() => null),
+        prisma.stravaToken.findUnique({ where: { userId: uid }, select: { userId: true } }).catch(() => null),
+        prisma.lastfmKey.findUnique({ where: { userId: uid }, select: { userId: true } }).catch(() => null),
+        prisma.rescuetimeKey.findUnique({ where: { userId: uid }, select: { userId: true } }).catch(() => null),
+      ])
+    : [null, null, null, null, null]
+  const connected = {
+    oura: !!ouraConn,
+    strava: !!stravaConn,
+    lastfm: !!lastfmConn,
+    rescuetime: !!rescuetimeConn,
+  }
 
   return (
     <>
@@ -35,7 +48,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       />
       <EmergyPanel />
       <TimezoneSync />
-      <AutoSync />
+      <AutoSync connected={connected} />
       <HealthConnectAutoSync />
       <DeviceCalendarAutoSync />
       <NativeBridge />

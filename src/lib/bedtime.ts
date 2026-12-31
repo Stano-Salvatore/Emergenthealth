@@ -60,8 +60,14 @@ export interface NightStart {
  * median score. With no scores at all, the median of every start — a real
  * answer from thinner evidence, which the caller words accordingly.
  */
+/** Plausible nighttime bedtimes in minutes-since-noon: 19:00 (420) through 05:00 (1020). */
+const MIN_BEDTIME_MIN = 7 * 60
+const MAX_BEDTIME_MIN = 17 * 60
+
 export function suggestFromNights(nights: NightStart[]): { targetMin: number; sample: number } | null {
-  if (nights.length < MIN_NIGHTS) return null
+  const plausible = nights.filter(n => n.startMin >= MIN_BEDTIME_MIN && n.startMin <= MAX_BEDTIME_MIN)
+  if (plausible.length < MIN_NIGHTS) return null
+  nights = plausible
   const scored = nights.filter((n): n is NightStart & { score: number } => n.score != null)
   if (scored.length >= MIN_NIGHTS) {
     const scores = scored.map(n => n.score).sort((a, b) => a - b)
