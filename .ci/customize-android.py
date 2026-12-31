@@ -1003,5 +1003,21 @@ if os.path.isdir(pkg_java_dir):
         sys.exit(1)
     print("✓ every component class compiled into the app is declared in the manifest")
 
+# Samsung already shows the Emergy launcher icon. Remove the duplicate large
+# icon from reminders too, including reminders scheduled before this update.
+local_notification_path = "node_modules/@capacitor/local-notifications/android/src/main/java/com/capacitorjs/plugins/localnotifications/LocalNotification.java"
+if os.path.isfile(local_notification_path):
+    with open(local_notification_path) as f:
+        local_notification = f.read()
+    getter = "    public Bitmap getLargeIcon(Context context) {\n"
+    guarded = getter + '        if ("samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)) return null;\n'
+    if guarded not in local_notification:
+        if getter not in local_notification:
+            print("::error::Could not update the large icon of local notifications.")
+            sys.exit(1)
+        with open(local_notification_path, "w") as f:
+            f.write(local_notification.replace(getter, guarded, 1))
+    print("✓ Samsung reminders show a single app icon")
+
 print("All Android customizations applied successfully.")
 

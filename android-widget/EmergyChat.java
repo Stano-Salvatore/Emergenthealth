@@ -73,6 +73,15 @@ final class EmergyChat {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
     }
 
+    /**
+     * Samsung overlays its full-colour launcher icon on a separate avatar or
+     * large icon. Emergy is the launcher icon too, so give the system no second
+     * picture: one notification, one Emergy.
+     */
+    static boolean singleIcon() {
+        return "samsung".equalsIgnoreCase(Build.MANUFACTURER);
+    }
+
     /** Whether Emergy's messages arrive as a conversation. On unless switched off. */
     static boolean enabled(Context ctx) {
         return prefs(ctx).getBoolean(ENABLED, true);
@@ -343,8 +352,22 @@ final class EmergyChat {
             .setOnlyAlertOnce(quiet)
             .addAction(action.build());
 
-        Icon icon = avatar(ctx);
-        if (Build.VERSION.SDK_INT >= 28) {
+        Icon icon = singleIcon() ? null : avatar(ctx);
+        if (singleIcon()) {
+            // MessagingStyle still draws a sender avatar (or generates one),
+            // even without setLargeIcon. Samsung does not support system
+            // bubbles; Emergy's floating head is a separate overlay service.
+            StringBuilder history = new StringBuilder();
+            for (int i = 0; i < all.length(); i++) {
+                JSONObject m = all.optJSONObject(i);
+                if (history.length() > 0) history.append("\n\n");
+                if (all.length() > 1) history.append(m.optBoolean("me") ? "You: " : "Emergy: ");
+                history.append(m.optString("t"));
+            }
+            b.setStyle(new Notification.BigTextStyle()
+                .bigText(history.length() == 0 ? last : history.toString()))
+                .setAutoCancel(true);
+        } else if (Build.VERSION.SDK_INT >= 28) {
             Person me = new Person.Builder().setName("You").setKey("me").build();
             Person him = emergy(icon);
             Notification.MessagingStyle style = new Notification.MessagingStyle(me);
@@ -367,7 +390,8 @@ final class EmergyChat {
         // the system as its own bubble, and the system stamps that bubble with
         // the app icon — a second, smaller Emergy in the corner of the first.
         // So with the head on, the message stays an ordinary notification.
-        if (bubblesSupported() && !EmergyBubblePlugin.keepHead(ctx)) {
+        // Samsung: no conversation shortcut either, since it carries an avatar.
+        if (!singleIcon() && bubblesSupported() && !EmergyBubblePlugin.keepHead(ctx)) {
             pushShortcut(ctx);
             Intent target = new Intent(ctx, BubbleActivity.class)
                 .setAction(Intent.ACTION_VIEW)

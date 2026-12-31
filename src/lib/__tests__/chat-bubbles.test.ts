@@ -40,3 +40,30 @@ describe("chat bubbles", () => {
     expect(src).not.toContain("waiting for the next upload")
   })
 })
+
+describe("single Emergy on Samsung notifications", () => {
+  it("uses a standard message notification without a second avatar and keeps replies", () => {
+    const src = java("EmergyChat")
+    const start = src.indexOf("if (singleIcon()) {")
+    const end = src.indexOf("} else if (Build.VERSION.SDK_INT >= 28) {", start)
+    expect(start).toBeGreaterThan(-1)
+    expect(end).toBeGreaterThan(start)
+    const samsung = src.slice(start, end)
+    expect(samsung).toContain("new Notification.BigTextStyle()")
+    expect(samsung).not.toContain("new Notification.MessagingStyle")
+    expect(samsung).not.toContain(".setLargeIcon(")
+    expect(samsung).not.toContain(".setIcon(")
+    expect(src).toContain("if (!singleIcon() && bubblesSupported() && !EmergyBubblePlugin.keepHead(ctx)) {")
+    expect(src.slice(0, start)).toContain(".addAction(action.build())")
+    expect(src).toContain("new RemoteInput.Builder(REPLY_KEY)")
+  })
+
+  it("also removes duplicate pictures from service notifications and previously scheduled reminders", () => {
+    for (const f of ["EmergyHeadService", "EmergyWakeService"]) {
+      expect(java(f)).toContain('"samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER) ? (android.graphics.drawable.Icon) null')
+    }
+    const build = readFileSync(".ci/customize-android.py", "utf8")
+    expect(build).toContain("public Bitmap getLargeIcon(Context context)")
+    expect(build).toContain("android.os.Build.MANUFACTURER)) return null;")
+  })
+})
