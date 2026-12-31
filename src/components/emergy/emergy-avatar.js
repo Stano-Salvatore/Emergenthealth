@@ -58,7 +58,7 @@ function boot() {
     last = now
     const t = (now - t0) / 1000
     // render fit-by-fit so the renderer resizes a few times per frame, not per slot
-    for (const fit of ["full", "icon", "bust"]) {
+    for (const fit of ["full", "icon", "bust", "peek"]) {
       for (const el of instances) if (el._fit === fit && el._visible) el._draw(ctx, t)
     }
   }
@@ -66,8 +66,55 @@ function boot() {
   return ctx
 }
 
+// The brief's peek: frontal, slightly from above, the same framing as the
+// approved mockup. Tall portrait so the pot stays in frame below the card edge.
+const PEEK_FIT = { w: 360, h: 550, fov: 28, cam: [0, 1.55, 4.5], target: [0, 0.84, 0] }
+
+/**
+ * Peeking over the brief, he leans a little toward it. At rest his arms come
+ * forward and down so they lie over the card's top edge; while he waves they
+ * keep the wave.
+ */
+function applyPeekPose(model, felt, rest) {
+  model.group.rotation.x = felt ? 0.12 : 0
+  if (!rest || !model.arms) return
+  if (felt) {
+    model.arms.left.rotation.set(0, -0.65, 1.25)
+    model.arms.right.rotation.set(0, 0.65, -1.25)
+  } else {
+    model.arms.left.rotation.set(-0.9, 0, model.arms.left.rotation.z)
+    model.arms.right.rotation.set(-0.9, 0, model.arms.right.rotation.z)
+  }
+}
+
+/** Hide every mesh except the two arms, remembering what was visible. */
+function showArmsOnly(model) {
+  const arms = model.arms ? [model.arms.left, model.arms.right] : []
+  const isArm = o => { for (let p = o; p; p = p.parent) if (arms.includes(p)) return true; return false }
+  const saved = []
+  model.group.traverse(o => {
+    if (!o.isMesh) return
+    saved.push([o, o.visible])
+    if (!isArm(o)) o.visible = false
+  })
+  return saved
+}
+
+/** Hide the two arms, remembering what was visible. */
+function hideArms(model) {
+  const arms = model.arms ? [model.arms.left, model.arms.right] : []
+  const isArm = o => { for (let p = o; p; p = p.parent) if (arms.includes(p)) return true; return false }
+  const saved = []
+  model.group.traverse(o => {
+    if (!o.isMesh || !isArm(o)) return
+    saved.push([o, o.visible])
+    o.visible = false
+  })
+  return saved
+}
+
 class EmergyAvatarElement extends HTMLElement {
-  static observedAttributes = ["mood", "fit", "gesture"]
+  static observedAttributes = ["mood", "fit", "gesture", "pose", "layer"]
 
   connectedCallback() {
     if (!this._canvas) {
@@ -94,7 +141,7 @@ class EmergyAvatarElement extends HTMLElement {
 
   attributeChangedCallback() { /* read live in _draw */ }
 
-  get _fit() { const f = this.getAttribute("fit"); return f === "full" || f === "icon" || f === "bust" ? f : "icon" }
+  get _fit() { const f = this.getAttribute("fit"); return f === "full" || f === "icon" || f === "bust" || f === "peek" ? f : "icon" }
 
   _resize() {
     const r = this.getBoundingClientRect()
@@ -110,7 +157,8 @@ class EmergyAvatarElement extends HTMLElement {
   /** Play a one-off gesture (default 4.4s for a wave, 6.2s for a sigh). */
   play(gesture, ms) {
     this._forced = gesture
-    this._forcedUntil = performance.now() + (ms ?? (gesture === "sigh" ? 6400 : 4600))
+    this._forcedAt = performance.now()
+    this._forcedUntil = this._forcedAt + (ms ?? (gesture === "sigh" ? 6400 : 4600))
   }
 
   _draw(ctx, t) {
@@ -128,24 +176,40 @@ class EmergyAvatarElement extends HTMLElement {
     // slots of 44 CSS px or less (nav icons, incl. the raised 40px centre tab) get a tighter framing
     const tiny = !!felt && this._fit === "icon" && this._canvas.width <= 88
     const fit = tiny ? "tiny" : this._fit
-    const f = felt ? felt.FELT_FITS[fit] : FITS[fit]
-    if (ctx.lastFit !== fit) {
+    const peek = fit === "peek"
+    const f = peek ? PEEK_FIT : felt ? felt.FELT_FITS[fit] : FITS[fit]
+    const camKey = peek ? (felt ? "peek-felt" : "peek") : fit
+    if (ctx.lastFit !== camKey) {
       renderer.setSize(f.w, f.h, false)
       camera.aspect = f.w / f.h
+      camera.fov = f.fov ?? 30
       camera.position.set(...f.cam)
       camera.lookAt(...f.target)
       camera.updateProjectionMatrix()
-      ctx.lastFit = fit
+      ctx.lastFit = camKey
     }
-    const forced = this._forcedUntil > performance.now() ? this._forced : (this.getAttribute("gesture") || null)
+    const now = performance.now()
+    const forced = this._forcedUntil > now ? this._forced : (this.getAttribute("gesture") || null)
+    // A forced wave starts at the beginning of its swing, whenever it is asked for.
+    const pt = forced && this._forcedUntil > now && this._forcedAt != null ? (now - this._forcedAt) / 1000 : t
     if (felt) {
       felt.setFeltMood(model, mood)
-      felt.poseFelt(model, mood, t, forced, tiny)
+      felt.poseFelt(model, mood, pt, forced, tiny)
     } else {
       setMood(model, mood)
-      poseEmergy(model, mood, t, forced)
+      poseEmergy(model, mood, pt, forced)
     }
+    const rest = this.getAttribute("pose") === "peek" && forced !== "wave"
+    if (peek) applyPeekPose(model, !!felt, rest)
+    else if (model.group.rotation.x !== 0) model.group.rotation.x = 0
+    const shadow = scene.getObjectByName("ground-shadow")
+    const shadowWas = shadow ? shadow.visible : false
+    if (shadow && peek) shadow.visible = false
+    const layer = this.getAttribute("layer")
+    const saved = layer === "arms" ? showArmsOnly(model) : layer === "body" ? hideArms(model) : null
     renderer.render(scene, camera)
+    if (saved) for (const [o, v] of saved) o.visible = v
+    if (shadow) shadow.visible = shadowWas
     const c = this._canvas
     this._ctx2d.clearRect(0, 0, c.width, c.height)
     const s = Math.min(c.width / f.w, c.height / f.h)

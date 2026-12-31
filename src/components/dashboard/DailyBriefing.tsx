@@ -1,9 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react"
 import { RefreshCw } from "lucide-react"
 import { generatedLabel } from "@/lib/generated-label"
-import { EmergyAvatar } from "@/components/emergy/EmergyAvatar"
+import { EmergyAvatar, playEmergyGesture } from "@/components/emergy/EmergyAvatar"
 import { useEmergyState } from "@/lib/emergy-store"
 import { ChatMarkdown } from "@/components/emergy/ChatMarkdown"
 import { waitForPhoneDrain } from "@/lib/native/phone-uploads"
@@ -73,6 +73,7 @@ async function loadBriefing(force: boolean): Promise<BriefingState> {
   }
 }
 
+
 /**
  * The daily briefing, spoken by Emergy.
  *
@@ -137,9 +138,8 @@ export function DailyBriefing({ layout = "bubble" }: { layout?: "bubble" | "craf
   if (state.status === "loading") {
     if (layout === "crafted") {
       return (
-        <div className="flex items-start gap-2.5">
-          <div className="h-10 w-10 rounded-full bg-secondary/60 animate-pulse shrink-0" />
-          <div className="flex-1 border-l-2 border-border pl-3 space-y-2">
+        <div className="relative mt-[78px] rounded-[24px] bg-card px-[18px] pt-[28px] pb-[14px]">
+          <div className="space-y-2">
             <div className="h-3 rounded bg-secondary/80 w-11/12 animate-pulse" />
             <div className="h-3 rounded bg-secondary/80 w-3/4 animate-pulse" />
           </div>
@@ -168,24 +168,18 @@ export function DailyBriefing({ layout = "bubble" }: { layout?: "bubble" | "craf
   if (state.status === "unavailable") {
     if (layout === "crafted") {
       return (
-        <div className="flex items-start gap-2.5">
-          <div className="shrink-0 pt-0.5">
-            <EmergyAvatar mood={mood} fit="icon" size={38} />
-          </div>
-          <div className="flex-1 min-w-0 border-l-2 border-primary pl-3">
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-primary">Emergy</p>
-            <p className="mt-1.5 text-[13.5px] leading-[1.55] text-muted-foreground">
-              The brief couldn&apos;t refresh just now. Your rings and vitals below are still your own data.
-            </p>
-            <button
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="mt-1 text-[11px] text-muted-foreground hover:text-foreground"
-            >
-              Try again
-            </button>
-          </div>
-        </div>
+        <CraftedPeekBrief mood={mood}>
+          <p className="text-[13.5px] leading-[1.55] text-muted-foreground">
+            The brief couldn&apos;t refresh just now. Your rings and vitals below are still your own data.
+          </p>
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="mt-1 text-[11px] text-muted-foreground hover:text-foreground"
+          >
+            Try again
+          </button>
+        </CraftedPeekBrief>
       )
     }
     return (
@@ -220,30 +214,24 @@ export function DailyBriefing({ layout = "bubble" }: { layout?: "bubble" | "craf
 
   if (layout === "crafted") {
     return (
-      <div className="flex items-start gap-2.5">
-        <div className="shrink-0 pt-0.5">
-          <EmergyAvatar mood={mood} fit="icon" size={38} />
+      <CraftedPeekBrief mood={mood}>
+        <div className="text-[13.5px] leading-[1.55] text-foreground">
+          <ChatMarkdown text={briefing} />
         </div>
-        <div className="flex-1 min-w-0 border-l-2 border-primary pl-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-primary">Emergy</span>
-            <span className="text-[11px] text-muted-foreground tabular-nums">
-              {staleFrom === "saved" ? "Saved" : generatedLabel(generatedAt)}
-            </span>
-          </div>
-          <div className="mt-1.5 text-[13.5px] leading-[1.55] text-foreground">
-            <ChatMarkdown text={briefing} />
-          </div>
+        <div className="mt-[14px] flex items-center justify-between gap-2">
           <button
             onClick={handleRefresh}
             disabled={refreshing}
-            className="mt-1 text-[11px] text-muted-foreground/70 hover:text-foreground"
+            className="text-[11px] text-muted-foreground/70 hover:text-foreground"
             aria-label="Refresh briefing"
           >
             Refresh
           </button>
+          <span className="text-[11px] text-muted-foreground tabular-nums">
+            {staleFrom === "saved" ? "Saved" : generatedLabel(generatedAt)}
+          </span>
         </div>
-      </div>
+      </CraftedPeekBrief>
     )
   }
 
@@ -275,6 +263,164 @@ export function DailyBriefing({ layout = "bubble" }: { layout?: "bubble" | "craf
           >
             <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />
           </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const PEEK_INTRO_KEY = "eh_brief_peek_intro"
+const PEEK_INTRO_MS = 1900
+let peekIntroDecided: boolean | null = null
+
+/**
+ * The pop-out-and-wave plays once per app launch. sessionStorage lives as long
+ * as the app's tab or WebView does, so switching tabs or pages inside the app
+ * does not replay it; the in-memory answer keeps a remount in the same load
+ * from changing its mind after the flag is written.
+ */
+function takePeekIntro(): boolean {
+  if (peekIntroDecided !== null) return peekIntroDecided
+  if (typeof window === "undefined") return false
+  try {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      peekIntroDecided = false
+      return false
+    }
+  } catch { /* no matchMedia: animate */ }
+  try {
+    if (sessionStorage.getItem(PEEK_INTRO_KEY) === "1") {
+      peekIntroDecided = false
+      return false
+    }
+    sessionStorage.setItem(PEEK_INTRO_KEY, "1")
+  } catch { /* storage blocked: still once per page load */ }
+  peekIntroDecided = true
+  return true
+}
+
+const peekIntroListeners = new Set<() => void>()
+let peekIntroPlaying = false
+
+function subscribePeekIntro(onChange: () => void) {
+  peekIntroListeners.add(onChange)
+  // Decided on the client only, after hydration, so the server HTML matches.
+  if (takePeekIntro() && !peekIntroPlaying) {
+    peekIntroPlaying = true
+    queueMicrotask(() => { for (const l of peekIntroListeners) l() })
+  }
+  return () => { peekIntroListeners.delete(onChange) }
+}
+
+function getPeekIntro() {
+  return peekIntroPlaying
+}
+
+function endPeekIntro() {
+  peekIntroPlaying = false
+  for (const l of peekIntroListeners) l()
+}
+
+/** The card outline: rounded card, a soft dip in the top edge where he leans, and a small tail beside him. */
+function peekShapePath(W: number, H: number): string {
+  const c = W / 2
+  const x = (d: number) => Math.round((c + d) * 10) / 10
+  return `M 34 0 L ${x(-47)} 0 C ${x(-35)} 0 ${x(-35)} 4 ${x(-30)} 12 C ${x(-23)} 22 ${x(-12)} 22 ${x(0)} 22 C ${x(15)} 22 ${x(25)} 20 ${x(31)} 11 C ${x(36)} 3 ${x(38)} 0 ${x(50)} 0 L ${x(64)} 0 C ${x(70)} -7 ${x(71)} -12 ${x(73)} -15 C ${x(79)} -7 ${x(85)} 0 ${x(99)} 0 L ${W - 34} 0 C ${W - 12} 0 ${W} 12 ${W} 34 L ${W} ${H - 34} C ${W} ${H - 12} ${W - 12} ${H} ${W - 34} ${H} L 34 ${H} C 12 ${H} 0 ${H - 12} 0 ${H - 34} L 0 34 C 0 12 12 0 34 0 Z`
+}
+
+const PEEK_W = 118
+const PEEK_H = Math.round(PEEK_W * 550 / 360)
+
+/**
+ * Emergy peeking over the middle of his brief, both arms resting over its
+ * curved top edge. The body sits behind the card, so his pot is hidden and the
+ * edge cuts him off naturally; a second copy that draws only his arms sits in
+ * front, so the arms lie on the card.
+ *
+ * On the first open of the app he starts down behind the card, rises up out of
+ * his pot, waves, and settles into the resting pose.
+ */
+function CraftedPeekBrief({ mood, children }: { mood: ComponentProps<typeof EmergyAvatar>["mood"]; children: ReactNode }) {
+  const cardRef = useRef<HTMLDivElement>(null)
+  const pathRef = useRef<SVGPathElement>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
+  const backRef = useRef<HTMLDivElement>(null)
+  const armsRef = useRef<HTMLDivElement>(null)
+  const intro = useSyncExternalStore(subscribePeekIntro, getPeekIntro, () => false)
+
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    if (!card) return
+    const draw = () => {
+      const W = card.offsetWidth, H = card.offsetHeight
+      if (!W || !H || !pathRef.current || !svgRef.current) return
+      svgRef.current.setAttribute("viewBox", `0 -60 ${W} ${H + 120}`)
+      pathRef.current.setAttribute("d", peekShapePath(W, H))
+    }
+    draw()
+    const ro = new ResizeObserver(draw)
+    ro.observe(card)
+    return () => ro.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!intro) return
+    const wave = window.setTimeout(() => {
+      for (const host of [backRef.current, armsRef.current]) {
+        playEmergyGesture(host?.querySelector("emergy-avatar"), "wave", 950)
+      }
+    }, 560)
+    const done = window.setTimeout(() => endPeekIntro(), PEEK_INTRO_MS)
+    return () => {
+      window.clearTimeout(wave)
+      window.clearTimeout(done)
+    }
+  }, [intro])
+
+  const person = "pointer-events-none absolute left-1/2 top-0 z-0"
+  const rise = intro ? " eh-peek-rise" : ""
+  return (
+    <div className="relative isolate pt-[78px]">
+      <style>{`
+        @keyframes eh-peek-rise {
+          0% { transform: translate(-50%, 92px); }
+          34% { transform: translate(-50%, -5px); }
+          46% { transform: translate(-50%, 0); }
+          100% { transform: translate(-50%, 0); }
+        }
+        .eh-peek-rise { animation: eh-peek-rise ${PEEK_INTRO_MS}ms cubic-bezier(.22,.8,.3,1) both; }
+        @media (prefers-reduced-motion: reduce) { .eh-peek-rise { animation: none; } }
+      `}</style>
+      <div
+        ref={backRef}
+        aria-hidden="true"
+        className={person + rise}
+        style={{ width: PEEK_W, height: PEEK_H, top: -14, transform: "translateX(-50%)", filter: "drop-shadow(0 2px 3px color-mix(in srgb, var(--foreground) 10%, transparent))" }}
+      >
+        <EmergyAvatar mood={mood} fit="peek" pose="peek" layer="body" size={PEEK_W} height={PEEK_H} />
+      </div>
+      <div ref={cardRef} className="relative z-[1] px-[18px] pt-[28px] pb-[14px]">
+        <svg
+          ref={svgRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-[-60px] z-0 h-[calc(100%+120px)] w-full overflow-visible"
+          style={{ filter: "drop-shadow(0 3px 5px color-mix(in srgb, var(--foreground) 7%, transparent))" }}
+        >
+          <path ref={pathRef} className="fill-card" />
+        </svg>
+        <div className="relative z-[1]">{children}</div>
+      </div>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-0 z-[2] -translate-x-1/2 overflow-hidden"
+        style={{ width: PEEK_W + 32, height: 94 }}
+      >
+        <div
+          ref={armsRef}
+          className={"absolute left-1/2 top-0" + rise}
+          style={{ width: PEEK_W, height: PEEK_H, top: -14, transform: "translateX(-50%)", filter: "drop-shadow(0 2px 1.5px color-mix(in srgb, var(--foreground) 23%, transparent))" }}
+        >
+          <EmergyAvatar mood={mood} fit="peek" pose="peek" layer="arms" size={PEEK_W} height={PEEK_H} />
         </div>
       </div>
     </div>
