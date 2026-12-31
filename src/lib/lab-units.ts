@@ -65,8 +65,9 @@ const UNITS: Record<string, UnitDef> = {
   "/ul": { dim: "count", toBase: 1e6 },
   "/l": { dim: "count", toBase: 1 },
 
-  // ── fractions ──
+  // ── fractions (base %) ──
   "%": { dim: "fraction", toBase: 1 },
+  "l/l": { dim: "fraction", toBase: 100 },
 
   // ── international units: hormone assays, never mass-convertible ──
   "iu/ml": { dim: "iu", toBase: 1e3 },
@@ -148,7 +149,7 @@ const SUPERSCRIPT = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 
 /**
  * Fold the many ways a lab prints the same unit onto one key: case, spacing,
- * the micro sign vs "u" vs "mcg", "x10^9/L" vs "10*9/L" vs "10⁹/l" vs "G/L",
+ * the micro sign vs "u" vs "mcg", "10x9/l" vs "x10^9/L" vs "10*9/L" vs "10⁹/l" vs "G/L",
  * and "per".
  */
 export function normalizeUnit(raw: string): string {
@@ -160,10 +161,13 @@ export function normalizeUnit(raw: string): string {
     .replace(/mcg/g, "ug")
     .replace(/per/g, "/")
     .replace(/litre|liter/g, "l")
+    .replace(/po[cč]et\//g, "/") // Slovak urine sediment "počet/ul" → "/ul"
     .replace(/^[x×·]/, "")       // "x10^9/L", "×10^9/L"
+    .replace(/10[x×·](\d)/g, "10^$1") // Slovak Medirex "10x9/l", "10x12/l"
     .replace(/\*/g, "^")         // "10*9/L"
     .replace(/10e(\d)/g, "10^$1")
     .replace(/10([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (_, sup: string) => "10^" + [...sup].map(c => SUPERSCRIPT.indexOf(c)).join(""))
+    .replace(/m³/g, "m3")
     .replace(/^g\/l$/, "g/l")
   // "G/L" for 10^9/L and "T/L" for 10^12/L are a European convention for cell
   // counts, but "g/l" is also grams per litre — so only the uppercase original
@@ -174,12 +178,68 @@ export function normalizeUnit(raw: string): string {
   return u
 }
 
+/** Clean display spelling for common OCR/lab unit strings. */
+const DISPLAY_UNITS: Record<string, string> = {
+  "10^9/l": "×10⁹/L",
+  "10^12/l": "×10¹²/L",
+  "10^3/ul": "×10³/µL",
+  "10^6/ul": "×10⁶/µL",
+  "/ul": "/µL",
+  "/l": "/L",
+  "g/l": "g/L",
+  "g/dl": "g/dL",
+  "mg/l": "mg/L",
+  "mg/dl": "mg/dL",
+  "ug/l": "µg/L",
+  "ug/dl": "µg/dL",
+  "ug/ml": "µg/mL",
+  "ng/l": "ng/L",
+  "ng/dl": "ng/dL",
+  "ng/ml": "ng/mL",
+  "pg/l": "pg/L",
+  "pg/ml": "pg/mL",
+  "mol/l": "mol/L",
+  "mmol/l": "mmol/L",
+  "umol/l": "µmol/L",
+  "nmol/l": "nmol/L",
+  "pmol/l": "pmol/L",
+  "meq/l": "mEq/L",
+  "u/l": "U/L",
+  "iu/l": "IU/L",
+  "ukat/l": "µkat/L",
+  "iu/ml": "IU/mL",
+  "miu/l": "mIU/L",
+  "uiu/ml": "µIU/mL",
+  "miu/ml": "mIU/mL",
+  "mu/l": "mIU/L",
+  "uu/ml": "µIU/mL",
+  "l/l": "L/L",
+  "fl": "fL",
+  "ml/s": "mL/s",
+  "kg/m3": "kg/m³",
+  "kg/m³": "kg/m³",
+  "mmol/mol": "mmol/mol",
+  "%": "%",
+}
+
+/**
+ * Format a raw lab unit string for display ("10x9/l" → "×10⁹/L",
+ * "umol/l" → "µmol/L", "ukat/l" → "µkat/L", "kg/m3" → "kg/m³").
+ * Returns the trimmed original when the unit isn't in the display table.
+ */
+export function formatLabUnit(raw: string): string {
+  const trimmed = (raw ?? "").trim()
+  if (!trimmed) return ""
+  const key = normalizeUnit(trimmed)
+  return DISPLAY_UNITS[key] ?? trimmed
+}
+
 export function unitDimension(raw: string): Dimension | null {
   return UNITS[normalizeUnit(raw)]?.dim ?? null
 }
 
 /**
- * Convert `value` from one unit to another for a given marker. Returns null
+ * Convert value from one unit to another for a given marker. Returns null
  * when the conversion isn't defined — unknown unit, incompatible dimensions,
  * or a mass/molar crossing for a marker whose molar mass we don't hold.
  */
