@@ -1,6 +1,7 @@
 import { optionalNumber } from "@/lib/optional-number"
 import { prisma } from "@/lib/prisma"
 import { recordPlaceVisits, DETECTION_LOOKBACK_MIN } from "@/lib/place-visits"
+import { checkPlaceOrderPrompts } from "@/lib/place-order-prompts"
 
 // Where the phone's own background tracking lands, whichever path it took.
 //
@@ -88,6 +89,7 @@ export async function ingestLocationPoints(userId: string, points: unknown): Pro
     const to = new Date(Math.max(...times))
     const visits = await recordPlaceVisits(userId, from, to).catch(() => ({ created: 0, detected: 0 }))
     checkIns = visits.created
+    await checkPlaceOrderPrompts(userId).catch(() => 0)
   }
 
   return { inserted: res.count, received: raw.length, checkIns }

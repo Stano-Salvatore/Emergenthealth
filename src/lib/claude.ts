@@ -40,6 +40,8 @@ import { musicRange } from "@/lib/music-days"
 import { dailyTagsKey, mergeTags, resolveTagDate, MAX_TAGS_PER_DAY } from "@/lib/daily-tags"
 import { resolveReminderWhen, parseHhMm } from "@/lib/reminder-when"
 import { distanceM } from "@/lib/places"
+import { cleanItems, describeItems, findOrderByName, findPlaceByName, listOrders, logOrder, saveOrder, nameKey } from "@/lib/place-orders"
+import { answerPrompt } from "@/lib/place-order-prompts"
 import { randomUUID } from "crypto"
 import { rankRecallHits, recallTerms, RECALL_MAX_HITS, trimForRecall } from "@/lib/chat-recall"
 import { addFact, forgetFact, MEMORY_KEY, parseFacts, renderFacts, serialiseFacts } from "@/lib/emergy-memory"
@@ -293,11 +295,12 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "log_usual",
-    description: "Log the user's usual order at one of their saved places — e.g. 'log my usual' or 'log my usual at Vták' logs the drink they've stored for that café, feeding the intake and caffeine trackers. Without a place name it uses the place they most recently checked in at that has a usual set.",
+    description: "Log one of the user's saved orders at a saved place — e.g. 'log my usual at Vták' or 'Vták 2'. A place can have several named orders, each with several drinks (Vták 1 = batch brew 200 ml + water 200 ml). If the place has several orders and the user didn't say which, this returns the list: ask which one, don't guess. Without a place name it uses the place they most recently checked in at that has orders. If they are answering Emergy's 'At …? Log … or nothing?' question, pass that visit so the drinks are logged at the visit time.",
     input_schema: {
       type: "object" as const,
       properties: {
         placeName: { type: "string", description: "Saved place name or a part of it (optional)" },
+        orderName: { type: "string", description: "Which named order, e.g. 'Vták 2' (optional)" },
         minutesAgo: { type: "number", description: "How long ago they had it; 0 or omitted means just now" },
       },
       required: [],
@@ -737,6 +740,45 @@ const TOOLS: Anthropic.Tool[] = [
         weightPaceKgWk: { type: "number", description: "How fast, kg per week (0.1–1.0; 0.25–0.75 is sustainable). Default 0.5" },
       },
       required: [],
+    },
+  },
+  {
+    name: "manage_place_orders",
+    description: "Save, change, delete or list the named orders at a saved place. An order is a name plus one or more drinks, e.g. 'Vták 1 = batch brew 200 ml and water 200 ml'. Use action 'save' when the user says what they usually have somewhere ('at Vták I have batch brew 200 and water 200, call it Vták 1'); saving an existing name replaces its drinks. Use 'delete' to remove an order, 'list' to show the orders (all places if no place is named). Once a place has orders, a stay of 20+ minutes there makes Emergy ask which order to log.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        action: { type: "string", enum: ["save", "delete", "list"] },
+        placeName: { type: "string", description: "Saved place name or part of it, e.g. 'Vták'" },
+        orderName: { type: "string", description: "The order's name, e.g. 'Vták 1'" },
+        drinks: {
+          type: "array",
+          description: "The drinks in the order (for save)",
+          items: {
+            type: "object",
+            properties: {
+              type: { type: "string", description: "water, coffee, tea, matcha, juice, soda, milk, beer, wine, spirits, other" },
+              ml: { type: "number", description: "Amount in ml" },
+              note: { type: "string", description: "Drink name, e.g. 'Batch brew' (optional)" },
+            },
+            required: ["type", "ml"],
+          },
+        },
+      },
+      required: ["action"],
+    },
+  },
+  {
+    name: "get_place_visits",
+    description: "List the user's visits to a saved place over a date range, and the drinks logged during each visit. Use it for 'when was I at Vták in November and December?' or 'did I log coffee every time I was at Vták?'. Visits are stays of 20+ minutes detected from location history. For each visit it shows the day, arrival and leaving time, length, and drinks logged from 15 minutes before arrival to 45 minutes after leaving.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        placeName: { type: "string", description: "Saved place name or part of it, e.g. 'Vták'" },
+        from: { type: "string", description: "First day, YYYY-MM-DD in the user's local time" },
+        to: { type: "string", description: "Last day, YYYY-MM-DD. Defaults to today." },
+      },
+      required: ["placeName", "from"],
     },
   },
   {
@@ -1277,45 +1319,142 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
 
   if (name === "log_usual") {
     const places = await prisma.savedPlace.findMany({ where: { userId } })
-    const withUsual = places.filter(p => p.usualType && p.usualMl)
-    if (withUsual.length === 0) {
-      return "No saved place has a usual order yet — one can be set from the place banner on the dashboard (⭐ Save place → pick the usual)."
+    const orders = await listOrders(userId)
+    const placesWithOrders = places.filter(p => orders.some(o => o.placeId === p.id))
+    if (placesWithOrders.length === 0) {
+      return "No saved place has an order yet. The user can tell you what they usually have there (e.g. 'at Vták I have batch brew 200 ml and water 200 ml') and you save it with manage_place_orders."
     }
-    let place: (typeof withUsual)[number] | null = null
-    const q = (input.placeName ?? "").trim().toLowerCase()
+    let place: (typeof places)[number] | null = null
+    const q = String(input.placeName ?? "").trim()
+    const orderQ = String(input.orderName ?? "").trim()
     if (q) {
-      place = withUsual.find(p => p.name.toLowerCase().includes(q)) ?? null
-      if (!place) {
-        return `No saved place matching "${input.placeName}" has a usual order. Places with a usual: ${withUsual.map(p => p.name).join(", ")}.`
-      }
-    } else {
-      // default to where they last checked in; unambiguous single place also works.
-      // A failed read only means asking which place, but it is logged, not
-      // silenced — a swallowed failure is how the 26 Sept meal vanished.
+      place = findPlaceByName(placesWithOrders, q)
+    }
+    // "log Vták 2" may arrive as the place name or as the order name.
+    if (!place && (orderQ || q)) {
+      const byOrder = placesWithOrders.filter(p => findOrderByName(orders.filter(o => o.placeId === p.id), orderQ || q))
+      if (byOrder.length === 1) place = byOrder[0]
+    }
+    if (!place && q) {
+      return `No saved place matching "${q}" has orders. Places with orders: ${placesWithOrders.map(p => p.name).join(", ")}.`
+    }
+    if (!place) {
       const lastCheckin = await prisma.checkIn.findFirst({
-        where: { userId, savedPlaceId: { in: withUsual.map(p => p.id) } },
+        where: { userId, savedPlaceId: { in: placesWithOrders.map(p => p.id) } },
         orderBy: { checkedAt: "desc" },
-      }).catch((e: unknown) => { console.error("[chat-tools] last check-in read failed:", e); return null })
-      place = withUsual.find(p => p.id === lastCheckin?.savedPlaceId)
-        ?? (withUsual.length === 1 ? withUsual[0] : null)
+      }).catch(() => null)
+      place = placesWithOrders.find(p => p.id === lastCheckin?.savedPlaceId)
+        ?? (placesWithOrders.length === 1 ? placesWithOrders[0] : null)
       if (!place) {
-        return `Which place? Usuals are set at: ${withUsual.map(p => p.name).join(", ")}. Ask the user, then call log_usual with the placeName.`
+        return `Which place? Orders are set at: ${placesWithOrders.map(p => p.name).join(", ")}. Ask the user, then call log_usual with the placeName.`
       }
+    }
+    const placeOrders = orders.filter(o => o.placeId === place!.id)
+    let order = placeOrders.length === 1 ? placeOrders[0] : null
+    if (orderQ) order = findOrderByName(placeOrders, orderQ)
+    else if (!order && q) {
+      // the place name itself may carry the order, e.g. placeName "Vták 2"
+      const exact = placeOrders.find(o => nameKey(o.name) === nameKey(q))
+      if (exact) order = exact
+    }
+    if (!order) {
+      return `${place.name} has ${placeOrders.length} orders: ${placeOrders.map(o => `${o.name} (${describeItems(o.items)})`).join("; ")}. Ask which one, then call log_usual with orderName.`
+    }
+
+    // Answering the open "At …?" question for this place logs at the visit time.
+    const open = await prisma.placeOrderPrompt.findFirst({
+      where: { userId, placeId: place.id, status: "pending" },
+      orderBy: { createdAt: "desc" },
+    }).catch(() => null)
+    if (open && input.minutesAgo == null) {
+      const r = await answerPrompt(userId, open.id, order.id)
+      if (r.ok) return `${r.message} — logged at the time of that visit. It can be undone from the question on the Today page.`
     }
     const usual = loggedAtFrom(input)
-    const log = await recordDrink({
-      userId,
-      type: place.usualType!,
-      amountMl: place.usualMl!,
-      note: `${place.usualNote || "the usual"} @ ${place.name}`,
-      // The note names the place; the estimate must not read it. A café called
-      // Espresso House would otherwise turn every drink bought there into a
-      // shot, and one called Cold Brew Club would double the milligrams.
-      caffeineLabel: place.usualNote ?? "",
-      at: usual.at,
+    const { ids, caffeineMg } = await logOrder(userId, place.name, order, usual.at)
+    if (ids.length === 0) return "Couldn't save that — the log didn't write. Worth retrying."
+    return `Logged ${order.name} at ${place.name}: ${describeItems(order.items)}${agoSuffix(usual.minutesAgo)}.${caffeineMg ? ` Tracked ${caffeineMg} mg caffeine.` : ""}${await drinkDayTotals(userId)}`
+  }
+
+  if (name === "manage_place_orders") {
+    const action = String(input.action ?? "list")
+    const places = await prisma.savedPlace.findMany({ where: { userId } })
+    const placeQ = String(input.placeName ?? "").trim()
+    const orderName = String(input.orderName ?? "").trim().slice(0, 40)
+    if (action === "list" || !placeQ) {
+      const orders = await listOrders(userId)
+      if (!placeQ) {
+        if (orders.length === 0) return "No saved orders yet."
+        return places.filter(p => orders.some(o => o.placeId === p.id)).map(p =>
+          `${p.name}: ${orders.filter(o => o.placeId === p.id).map(o => `${o.name} = ${describeItems(o.items)}`).join("; ")}`).join("\n")
+      }
+    }
+    const place = findPlaceByName(places, placeQ)
+    if (!place) return `No saved place matching "${placeQ}". Saved places: ${places.map(p => p.name).join(", ")}.`
+    const placeOrders = await listOrders(userId, place.id)
+    if (action === "list") {
+      return placeOrders.length === 0
+        ? `${place.name} has no saved orders.`
+        : `${place.name}: ${placeOrders.map(o => `${o.name} = ${describeItems(o.items)}`).join("; ")}`
+    }
+    if (!orderName) return "Which order? Give its name, e.g. 'Vták 1'."
+    if (action === "delete") {
+      const target = findOrderByName(placeOrders, orderName)
+      if (!target) return `${place.name} has no order called "${orderName}".`
+      await prisma.placeOrder.delete({ where: { id: target.id } })
+      const left = await prisma.placeOrder.count({ where: { placeId: place.id } })
+      if (left === 0) await prisma.savedPlace.update({ where: { id: place.id }, data: { usualType: null, usualMl: null, usualNote: null } })
+      return `Deleted ${target.name} at ${place.name}.`
+    }
+    if (action === "save") {
+      const items = cleanItems(input.drinks)
+      if (typeof items === "string") return items
+      const saved = await saveOrder(userId, place.id, orderName, items)
+      return `Saved ${saved.name} at ${place.name}: ${describeItems(saved.items)}. Next time a stay there passes 20 minutes, Emergy will ask whether to log it.`
+    }
+    return "Unknown action. Use save, delete or list."
+  }
+
+  if (name === "get_place_visits") {
+    const places = await prisma.savedPlace.findMany({ where: { userId } })
+    const placeQ = String(input.placeName ?? "").trim()
+    const place = findPlaceByName(places, placeQ)
+    if (!place) return `No saved place matching "${placeQ}". Saved places: ${places.map(p => p.name).join(", ")}.`
+    const tz = await getUserTimezone(userId)
+    const fromStr = String(input.from ?? "").trim()
+    const toStr = String(input.to ?? "").trim()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fromStr)) return "Give the first day as YYYY-MM-DD."
+    const from = zonedDayRange(tz, fromStr).start
+    const to = zonedDayRange(tz, /^\d{4}-\d{2}-\d{2}$/.test(toStr) ? toStr : localDateStr(tz)).end
+    const visits = await prisma.checkIn.findMany({
+      where: {
+        userId,
+        checkedAt: { gte: from, lte: to },
+        OR: [{ savedPlaceId: place.id }, { place: { equals: place.name, mode: "insensitive" } }],
+      },
+      orderBy: { checkedAt: "asc" },
     })
-    if (!log) return "Couldn't save that — the log didn't write. Worth retrying."
-    return `Logged the usual at ${place.name}: ${place.usualNote || place.usualType}, ${place.usualMl} ml${agoSuffix(usual.minutesAgo)}.${log.caffeineMg ? ` Tracked ${log.caffeineMg} mg caffeine.` : ""}${caffeineMissing(log)}${await drinkDayTotals(userId)}`
+    if (visits.length === 0) return `No visits to ${place.name} recorded from ${fromStr} to ${localDateStr(tz, to)}.`
+    const lines: string[] = []
+    let withCoffee = 0
+    for (const v of visits) {
+      const minutes = Number(v.note?.match(/(\d+) min/)?.[1] ?? 0)
+      const half = (minutes * 60_000) / 2
+      const start = new Date(v.checkedAt.getTime() - half)
+      const end = new Date(v.checkedAt.getTime() + half)
+      const drinks = await prisma.intakeLog.findMany({
+        where: { userId, loggedAt: { gte: new Date(start.getTime() - 15 * 60_000), lte: new Date(end.getTime() + 45 * 60_000) } },
+        orderBy: { loggedAt: "asc" },
+      })
+      if (drinks.some(d => ["coffee", "tea", "matcha"].includes(d.type))) withCoffee++
+      const day = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(v.checkedAt)
+      const span = minutes > 0 ? `${localTimeStr(tz, start)}–${localTimeStr(tz, end)} (${minutes} min)` : localTimeStr(tz, v.checkedAt)
+      const drank = drinks.length === 0
+        ? "no drinks logged"
+        : drinks.map(d => `${d.note || d.type} ${d.amountMl} ml at ${localTimeStr(tz, d.loggedAt)}`).join(", ")
+      lines.push(`- ${day}, ${span}: ${drank}`)
+    }
+    return `Visits to ${place.name}, ${fromStr} to ${localDateStr(tz, to)}: ${visits.length}. Coffee or tea logged during ${withCoffee} of them.\n${lines.join("\n")}`
   }
 
   if (name === "log_mood") {

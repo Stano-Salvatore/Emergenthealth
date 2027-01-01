@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { requireCronSecret } from "@/lib/cron-auth"
 import { prisma } from "@/lib/prisma"
 import { recordPlaceVisits, DETECTION_LOOKBACK_MIN } from "@/lib/place-visits"
+import { checkPlaceOrderPrompts } from "@/lib/place-order-prompts"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -46,6 +47,8 @@ export async function GET(req: NextRequest) {
     const res = await recordPlaceVisits(userId, since, now).catch(() => ({ created: 0, detected: 0 }))
     created += res.created
     detected += res.detected
+    // A stay at a place with saved orders gets one "log it?" question.
+    await checkPlaceOrderPrompts(userId).catch(() => 0)
   }
 
   return NextResponse.json({ ok: true, users: rows.length, detected, created })

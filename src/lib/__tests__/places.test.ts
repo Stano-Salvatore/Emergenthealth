@@ -31,12 +31,19 @@ describe("matchSavedPlace", () => {
     expect(m?.place.id).toBe("b")
   })
 
-  it("gives GPS accuracy some slack, but never more than 100 m", () => {
-    // ~120 m away from a 75 m-radius place
-    const lat = 48.1447 + 0.00108
+  it("gives GPS accuracy some slack, but never more than 25 m", () => {
+    // ~90 m away from a 75 m-radius place
+    const lat = 48.1447 + 0.00081
     expect(matchSavedPlace(lat, 17.1077, [VTAK], 0)).toBeNull()
-    expect(matchSavedPlace(lat, 17.1077, [VTAK], 60)).not.toBeNull()  // 75+60 ≥ 120
+    expect(matchSavedPlace(lat, 17.1077, [VTAK], 20)).not.toBeNull()  // 75+20 ≥ 90
     const farLat = 48.1447 + 0.0018 // ~200 m
-    expect(matchSavedPlace(farLat, 17.1077, [VTAK], 500)).toBeNull()  // slack capped at 100
+    expect(matchSavedPlace(farLat, 17.1077, [VTAK], 500)).toBeNull()  // slack capped at 25
+  })
+
+  it("does not count a fix ~190 m away with 100 m accuracy as Kaviareň Vták", () => {
+    // Evening stays ~180-195 m down the street were logged as visits there.
+    const vtak = { ...VTAK, radiusM: 150 }
+    const lat = vtak.lat - 0.0017 // ~190 m
+    expect(matchSavedPlace(lat, vtak.lng, [vtak], 100)).toBeNull()
   })
 })

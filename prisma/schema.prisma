@@ -40,6 +40,8 @@ model User {
   tags                 Tag[]
   checkIns             CheckIn[]
   savedPlaces          SavedPlace[]
+  placeOrders          PlaceOrder[]
+  placeOrderPrompts    PlaceOrderPrompt[]
   dailyNotes           DailyNote[]
   intakeLogs           IntakeLog[]
   foodLogs             FoodLog[]
@@ -446,7 +448,8 @@ model SavedPlace {
   usualNote String? // e.g. "Flat white"
   createdAt DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders PlaceOrder[]
 
   @@index([userId])
 }
@@ -1572,4 +1575,49 @@ model HealthSourceSettings {
   excludeOuraSince  DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ─── Place orders ────────────────────────────────────────────────────────────
+//
+// Named orders at a saved place, each one or more drinks: "Vták 1" = batch
+// brew 200 ml + water 200 ml. The older single "usual" on SavedPlace is copied
+// into an order the first time the place's orders are read.
+
+model PlaceOrder {
+  id        String   @id @default(cuid())
+  userId    String
+  placeId   String
+  name      String
+  /// JSON array of { type, ml, note } — the drinks in this order.
+  items     String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  place SavedPlace @relation(fields: [placeId], references: [id], onDelete: Cascade)
+
+  @@index([placeId])
+  @@index([userId])
+}
+
+/// One "At Vták? Log Vták 1, Vták 2, or nothing?" question per visit.
+model PlaceOrderPrompt {
+  id         String    @id @default(cuid())
+  userId     String
+  placeId    String
+  /// The visit's auto check-in; unique, so a visit is asked about once.
+  checkInId  String    @unique
+  visitStart DateTime
+  visitEnd   DateTime
+  /// pending | logged | dismissed | skipped
+  status     String    @default("pending")
+  orderId    String?
+  /// JSON array of the IntakeLog ids this prompt logged, for undo.
+  intakeIds  String?   @db.Text
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
 }
