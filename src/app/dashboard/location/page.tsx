@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, MapPin, Clock, Zap, Navigation, RefreshCw, T
 import { CraftedGlyph } from "@/components/crafted/CraftedGlyph"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
 import { Button } from "@/components/ui/button"
+import { PlaceOrdersEditor } from "@/components/location/PlaceOrdersEditor"
 import { Input } from "@/components/ui/input"
 import { trackToSvgPath } from "@/lib/gpx"
 import { cn } from "@/lib/utils"
@@ -257,7 +258,8 @@ function SavedPlacesManager({ onClose }: { onClose: () => void }) {
       ) : (
         <div className="space-y-2">
           {places.map(p => (
-            <div key={p.id} className="flex items-center gap-3 group rounded-xl px-3 py-2.5 hover:bg-secondary/40 transition-colors">
+            <div key={p.id} className="group rounded-xl px-3 py-2.5 hover:bg-secondary/40 transition-colors">
+            <div className="flex items-center gap-3">
               <span className="text-xl shrink-0">{p.emoji}</span>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium">{p.name}</p>
@@ -275,6 +277,8 @@ function SavedPlacesManager({ onClose }: { onClose: () => void }) {
                 )}>
                 <Trash2 className="h-3.5 w-3.5"/>
               </button>
+            </div>
+            <div className="pl-9"><PlaceOrdersEditor placeId={p.id} placeName={p.name} /></div>
             </div>
           ))}
         </div>

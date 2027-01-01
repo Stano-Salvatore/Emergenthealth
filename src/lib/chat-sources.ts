@@ -131,6 +131,8 @@ const TOOL_ACTIVITY: Record<string, string> = {
   log_drink:          "logging that drink",
   log_food:           "logging that food",
   log_usual:          "logging your usual",
+  manage_place_orders: "saving that place order",
+  get_place_visits:   "looking up your visits there",
   log_mood:           "logging your mood",
   log_weight:         "logging your weight",
   log_dose:           "logging that dose",

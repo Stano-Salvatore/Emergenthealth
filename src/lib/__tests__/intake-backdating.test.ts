@@ -49,7 +49,12 @@ describe("backdating an intake", () => {
     // drifted apart in the first place. The tools call recordDrink now, and a
     // new one that writes intakeLog directly would be the fifth.
     expect(src).not.toMatch(/intakeLog\.create/)
-    expect(src.match(/recordDrink\(/g)?.length ?? 0).toBeGreaterThanOrEqual(4)
+    // log_usual writes through logOrder, which calls recordDrink in place-orders.ts.
+    const orders = readFileSync("src/lib/place-orders.ts", "utf8")
+    expect(orders).toMatch(/recordDrink\(/)
+    expect(orders).not.toMatch(/intakeLog\.create/)
+    const calls = (src.match(/recordDrink\(/g)?.length ?? 0) + (src.match(/logOrder\(/g)?.length ?? 0)
+    expect(calls).toBeGreaterThanOrEqual(4)
   })
 
   it("bounds how far back a log can be filed", () => {

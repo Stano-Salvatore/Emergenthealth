@@ -11,6 +11,9 @@ export interface PlaceLike {
 
 const EARTH_R = 6371000 // m
 
+/** The most a fix's claimed accuracy may widen a saved place's radius. */
+export const MAX_ACCURACY_SLACK_M = 25
+
 /** Great-circle distance in metres. */
 export function distanceM(aLat: number, aLng: number, bLat: number, bLng: number): number {
   const toRad = (d: number) => (d * Math.PI) / 180
@@ -33,7 +36,10 @@ export function matchSavedPlace<T extends PlaceLike>(
   accuracyM = 0,
 ): { place: T; distanceM: number } | null {
   let best: { place: T; distanceM: number } | null = null
-  const slack = Math.min(accuracyM, 100) // terrible GPS shouldn't match half the city
+  // Was capped at 100 m, which let a fix ~190 m away with 100 m accuracy count
+  // as Kaviareň Vták (radius 150 m): evening stays at a spot down the street
+  // were logged as visits there. 25 m still absorbs ordinary GPS wobble.
+  const slack = Math.min(accuracyM, MAX_ACCURACY_SLACK_M)
   for (const p of places) {
     const d = distanceM(lat, lng, p.lat, p.lng)
     if (d > p.radiusM + slack) continue

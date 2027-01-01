@@ -36,6 +36,7 @@ import { ReconnectGoogleButton } from "@/components/ui/ReconnectGoogleButton"
 import { DashboardGrid } from "@/components/dashboard/DashboardGrid"
 import { QuickHabits } from "@/components/dashboard/QuickHabits"
 import { PlaceDetector } from "@/components/dashboard/PlaceDetector"
+import { PlaceOrderPromptCard } from "@/components/dashboard/PlaceOrderPromptCard"
 import { InsightsPanel } from "@/components/dashboard/InsightsPanel"
 import { TodayStrip } from "@/components/dashboard/TodayStrip"
 import { QuickStart } from "@/components/dashboard/QuickStart"
@@ -529,6 +530,7 @@ export default async function DashboardPage() {
       )}
 
       <PlaceDetector />
+      <PlaceOrderPromptCard />
 
       {/* Vora-style mobile Today view — pillar rings + day timeline. Replaces
           the schedule strip on phones; desktop keeps the strip + card grid. */}
