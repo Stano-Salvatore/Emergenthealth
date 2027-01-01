@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowUp, Maximize2, RotateCw, X } from "lucide-react"
 import { ChatMarkdown } from "./ChatMarkdown"
 import { EmergyPortrait } from "./EmergyPortrait"
+import { PhotoAttachButton, PhotoPreviewStrip, useChatPhotos } from "./ChatPhotoAttach"
 
 type Msg = { id: string; role: "user" | "assistant"; content: string }
 type Bridge = {
@@ -29,6 +30,7 @@ export function BubbleChat() {
   const [input, setInput] = useState("")
   const [sending, setSending] = useState(false)
   const [panel, setPanel] = useState(false)
+  const photoAttach = useChatPhotos()
   const inFlight = useRef(false)
   const loading = useRef(false)
   const again = useRef(false)
@@ -86,15 +88,18 @@ export function BubbleChat() {
 
   async function send() {
     const text = input.trim()
-    if (!text || inFlight.current) return
+    const photos = photoAttach.payload()
+    if ((!text && !photos) || inFlight.current) return
     inFlight.current = true
     turns.current++
     setSending(true)
     setInput("")
+    photoAttach.clearPhotos()
     const history = messages.filter(m => m.content).map(({ role, content }) => ({ role, content }))
     const now = Date.now()
     const replyId = `a${now}`
-    setMessages(prev => [...prev, { id: `u${now}`, role: "user", content: text }, { id: replyId, role: "assistant", content: "" }])
+    const photoNote = photos ? (photos.length === 1 ? "[sent a photo]" : `[sent ${photos.length} photos]`) : ""
+    setMessages(prev => [...prev, { id: `u${now}`, role: "user", content: [text, photoNote].filter(Boolean).join(" ") }, { id: replyId, role: "assistant", content: "" }])
     const show = (content: string) => setMessages(prev => prev.map(m => (m.id === replyId ? { ...m, content } : m)))
 
     let full = ""
@@ -102,7 +107,7 @@ export function BubbleChat() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, history, conversationId }),
+        body: JSON.stringify({ message: text, history, conversationId, ...(photos ? { images: photos } : {}) }),
       })
       if (res.status === 401) { setState("signed-out"); return }
       if (!res.ok || !res.body) {
@@ -211,7 +216,13 @@ export function BubbleChat() {
       </div>
 
       {state === "ready" && (
-        <form className="flex shrink-0 items-center gap-2 border-t border-border px-3 py-2" onSubmit={e => { e.preventDefault(); void send() }}>
+        <div className="shrink-0 border-t border-border">
+        <div className="px-3">
+          <PhotoPreviewStrip photos={photoAttach.photos} onRemove={photoAttach.removePhoto} />
+          {photoAttach.photoError && <p className="pt-1 text-xs text-amber-400">{photoAttach.photoError}</p>}
+        </div>
+        <form className="flex items-center gap-2 px-3 py-2" onSubmit={e => { e.preventDefault(); void send() }}>
+          <PhotoAttachButton onFiles={files => void photoAttach.addFiles(files)} disabled={sending} className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:text-foreground disabled:opacity-40" />
           <input
             value={input}
             onChange={e => setInput(e.target.value)}
@@ -221,12 +232,13 @@ export function BubbleChat() {
             autoComplete="off"
             className="h-10 min-w-0 flex-1 rounded-full border border-border bg-secondary px-4 text-base outline-none placeholder:text-muted-foreground focus:border-primary/50"
           />
-          <button type="submit" disabled={!input.trim() || sending} aria-label="Send"
+          <button type="submit" disabled={(!input.trim() && photoAttach.photos.length === 0) || sending} aria-label="Send"
             onMouseDown={e => e.preventDefault()}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-40">
             <ArrowUp className="h-5 w-5" />
           </button>
         </form>
+        </div>
       )}
     </div>
   )

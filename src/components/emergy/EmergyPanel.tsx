@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState, useCallback } from "react"
 import { subscribeWebPush } from "@/lib/web-push"
 import { usePathname } from "next/navigation"
-import { X, Send, Bell, Mic, Square, Volume2, VolumeX, ImagePlus } from "lucide-react"
+import { X, Send, Bell, Mic, Square, Volume2, VolumeX } from "lucide-react"
 import {
   dictationSupport, startDictation, speak, stopSpeaking, speechSupported,
   listVoices, resolveVoice, getSavedVoiceUri, getVoiceRate, getAutoSpeak, saveAutoSpeak,
   type DictationHandle, type DictationSupport,
 } from "@/lib/voice"
 import { EmergyAvatar } from "./EmergyAvatar"
+import { PhotoAttachButton, PhotoPreviewStrip, useChatPhotos } from "./ChatPhotoAttach"
 import { ChatMarkdown } from "./ChatMarkdown"
 import { useEmergy } from "@/lib/emergy-store"
 import { todaysThread } from "@/lib/chat-thread"
@@ -49,8 +50,7 @@ export function EmergyPanel() {
   const [autoSpeak, setAutoSpeak] = useState(false)
   const [speaking, setSpeaking] = useState(false)
   const dictationRef = useRef<DictationHandle | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [pendingImage, setPendingImage] = useState<{ mediaType: string; base64: string; preview: string } | null>(null)
+  const photoAttach = useChatPhotos()
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | null>(null)
   const [showBubble, setShowBubble] = useState(false)
   const [lastShownMessage, setLastShownMessage] = useState<string | null>(null)
@@ -191,40 +191,22 @@ export function EmergyPanel() {
     })
   }
 
-  async function pickImage(file: File) {
-    setVoiceError(null)
-    const bitmap = await createImageBitmap(file).catch(() => null)
-    if (!bitmap) { setVoiceError("Couldn't read that image."); return }
-
-    const MAX = 1280
-    const scale = Math.min(1, MAX / Math.max(bitmap.width, bitmap.height))
-    const canvas = document.createElement("canvas")
-    canvas.width = Math.round(bitmap.width * scale)
-    canvas.height = Math.round(bitmap.height * scale)
-    const ctx = canvas.getContext("2d")
-    if (!ctx) { setVoiceError("Couldn't read that image."); return }
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    bitmap.close()
-
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.85)
-    setPendingImage({ mediaType: "image/jpeg", base64: dataUrl.split(",")[1] ?? "", preview: dataUrl })
-  }
-
   async function sendMessage() {
     const text = input.trim()
     // A photo alone is a valid message.
-    if ((!text && !pendingImage) || sending) return
+    const photos = photoAttach.payload()
+    if ((!text && !photos) || sending) return
     setInput("")
     setSending(true)
     sendCount.current++
     inFlight.current = true
 
-    const sentImage = pendingImage
-    setPendingImage(null)
+    photoAttach.clearPhotos()
+    const photoNote = photos ? (photos.length === 1 ? "[sent a photo]" : `[sent ${photos.length} photos]`) : ""
     const userMsg: ChatMessage = {
       id: Date.now().toString(),
       role: "user",
-      content: text || (sentImage ? "📷 Photo" : ""),
+      content: [text, photoNote].filter(Boolean).join(" "),
     }
     // What came before this message in this thread, as the chat page sends
     // it. The server keeps the last twenty turns.
@@ -247,7 +229,7 @@ export function EmergyPanel() {
           message: text,
           history,
           conversationId,
-          ...(sentImage ? { images: [{ mediaType: sentImage.mediaType, base64: sentImage.base64 }] } : {}),
+          ...(photos ? { images: photos } : {}),
         }),
       })
       // Error replies are plain JSON, not a stream.
@@ -461,42 +443,12 @@ export function EmergyPanel() {
           {voiceError && (
             <p className="px-3 pt-2 text-[10px] text-amber-400 shrink-0">{voiceError}</p>
           )}
-          {pendingImage && (
-            <div className="flex items-center gap-2 px-3 pt-2 shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={pendingImage.preview} alt="Attached" className="h-12 w-12 rounded-lg object-cover border border-border" />
-              <span className="text-[11px] text-muted-foreground flex-1">Photo attached</span>
-              <button
-                onClick={() => setPendingImage(null)}
-                aria-label="Remove photo"
-                className="p-1 rounded text-muted-foreground hover:text-red-400 transition-colors"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
+          <div className="px-3 shrink-0">
+            <PhotoPreviewStrip photos={photoAttach.photos} onRemove={photoAttach.removePhoto} />
+            {photoAttach.photoError && <p className="pt-1 text-[10px] text-amber-400">{photoAttach.photoError}</p>}
+          </div>
           <div className="flex gap-2 px-3 py-2 border-t border-border shrink-0 items-center">
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              onChange={e => {
-                const file = e.target.files?.[0]
-                if (file) void pickImage(file)
-                e.target.value = ""
-              }}
-            />
-            <button
-              onClick={() => fileRef.current?.click()}
-              disabled={sending}
-              aria-label="Attach a photo"
-              title="Attach a photo — a lab printout, a med box, a meal"
-              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40"
-            >
-              <ImagePlus className="h-3.5 w-3.5" />
-            </button>
+            <PhotoAttachButton onFiles={files => void photoAttach.addFiles(files)} disabled={sending} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground transition-colors disabled:opacity-40" />
             {/* Speak replies aloud. Hidden where the device has no speech at
                 all rather than offering a button that does nothing. */}
             {speechSupported() && (
@@ -542,7 +494,7 @@ export function EmergyPanel() {
             />
             <button
               onClick={sendMessage}
-              disabled={sending || (!input.trim() && !pendingImage)}
+              disabled={sending || (!input.trim() && photoAttach.photos.length === 0)}
               aria-label="Send"
               className="p-1.5 rounded-lg bg-primary text-primary-foreground disabled:opacity-50 hover:bg-primary/90 transition-colors"
             >

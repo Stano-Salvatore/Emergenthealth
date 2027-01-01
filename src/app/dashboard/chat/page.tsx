@@ -18,6 +18,7 @@ import type { SourceChip } from "@/lib/chat-sources"
 import { resyncNotifications } from "@/lib/native/notifications"
 import { freshConversation, replyLanded, todaysThread, type TurnToFind } from "@/lib/chat-thread"
 import { CraftedHeader } from "@/components/crafted/CraftedHeader"
+import { PhotoAttachButton, PhotoPreviewStrip, imageFilesFrom, useChatPhotos } from "@/components/emergy/ChatPhotoAttach"
 
 // An error we already have a human sentence for — shown to the user verbatim
 // instead of the generic fallback. Thrown only where no server turn is left
@@ -202,6 +203,8 @@ export default function ChatPage() {
   const emergyState = useEmergyState()
   const [listening, setListening] = useState(false)
   const [voiceError, setVoiceError] = useState<string | null>(null)
+  // Photos waiting to go with the next message.
+  const photoAttach = useChatPhotos()
   /** Seconds until dictation sends itself; null when not counting. */
   const [silenceLeft, setSilenceLeft] = useState<number | null>(null)
   // Reading replies aloud. lib/voice has done this all along and the floating
@@ -539,11 +542,15 @@ export default function ChatPage() {
 
   async function sendMessage(overrideText?: string) {
     const text = (overrideText ?? input).trim()
-    if (!text || sending) return
+    // A photo on its own is a message too ("what is this?" is implied).
+    // Voice and other automatic sends never carry the attached photos.
+    const photos = overrideText ? undefined : photoAttach.payload()
+    if ((!text && !photos) || sending) return
 
-    const userMsg: Message = { role: "user", content: overrideText ?? text, createdAt: new Date().toISOString() }
+    const photoNote = photos ? (photos.length === 1 ? "[sent a photo]" : `[sent ${photos.length} photos]`) : ""
+    const userMsg: Message = { role: "user", content: [overrideText ?? text, photoNote].filter(Boolean).join(" "), createdAt: new Date().toISOString() }
     setMessages((m) => [...m, userMsg])
-    if (!overrideText) setInput("")
+    if (!overrideText) { setInput(""); photoAttach.clearPhotos() }
     setSending(true)
 
     const history = messages.map((m) => ({ role: m.role, content: m.content, at: m.createdAt }))
@@ -580,7 +587,7 @@ export default function ChatPage() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, history, conversationId }),
+        body: JSON.stringify({ message: text, history, conversationId, ...(photos ? { images: photos } : {}) }),
       })
       responded = true
 
@@ -950,13 +957,23 @@ export default function ChatPage() {
         </p>
       )}
 
+      <PhotoPreviewStrip photos={photoAttach.photos} onRemove={photoAttach.removePhoto} />
+      {photoAttach.photoError && (
+        <p className="mt-2 px-1 text-xs text-amber-400">{photoAttach.photoError}</p>
+      )}
+
       <div className="mt-4 flex gap-2 items-end">
+        <PhotoAttachButton onFiles={(files) => void photoAttach.addFiles(files)} disabled={sending} className="flex h-10 w-10 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-foreground disabled:opacity-40" />
         <Textarea
           ref={textareaRef}
           placeholder="Talk to Emergy..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
+          onPaste={(e) => {
+            const files = imageFilesFrom(e.clipboardData?.items)
+            if (files.length > 0) { e.preventDefault(); void photoAttach.addFiles(files) }
+          }}
           rows={2}
           className="resize-none flex-1 bg-secondary border-border"
         />
@@ -976,7 +993,7 @@ export default function ChatPage() {
         </Button>
         <Button
           onClick={() => sendMessage()}
-          disabled={!input.trim() || sending}
+          disabled={(!input.trim() && photoAttach.photos.length === 0) || sending}
           size="icon"
           className="h-10 w-10 shrink-0"
         >
