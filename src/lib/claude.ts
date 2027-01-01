@@ -1342,7 +1342,7 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
       const lastCheckin = await prisma.checkIn.findFirst({
         where: { userId, savedPlaceId: { in: placesWithOrders.map(p => p.id) } },
         orderBy: { checkedAt: "desc" },
-      }).catch(() => null)
+      }).catch((e: unknown) => { console.error("[chat-tools] last check-in read failed:", e); return null })
       place = placesWithOrders.find(p => p.id === lastCheckin?.savedPlaceId)
         ?? (placesWithOrders.length === 1 ? placesWithOrders[0] : null)
       if (!place) {
@@ -1365,7 +1365,11 @@ async function executeToolScoped(name: string, input: Record<string, string>, us
     const open = await prisma.placeOrderPrompt.findFirst({
       where: { userId, placeId: place.id, status: "pending" },
       orderBy: { createdAt: "desc" },
-    }).catch(() => null)
+    }).catch((e: unknown) => {
+      console.error("[chat-tools] place prompt read failed:", e)
+      return "failed" as const
+    })
+    if (open === "failed") return "Couldn't check whether a visit question is open — the log didn't write. Worth retrying."
     if (open && input.minutesAgo == null) {
       const r = await answerPrompt(userId, open.id, order.id)
       if (r.ok) return `${r.message} — logged at the time of that visit. It can be undone from the question on the Today page.`
