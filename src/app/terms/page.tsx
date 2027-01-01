@@ -1,3 +1,4 @@
+import { SupportContact } from "@/components/SupportContact"
 import Link from "next/link"
 import type { Metadata } from "next"
 
@@ -142,15 +143,7 @@ export default function TermsPage() {
             <p className="mt-3">
               <span className="font-medium text-foreground">Refunds.</span> Google Play purchases
               follow Google Play&apos;s refund rules; request those refunds through Google Play.
-              For web subscriptions billed by Stripe, email{" "}
-              <a href="mailto:legal@emergenthealth.app" className="text-primary hover:underline">
-                legal@emergenthealth.app
-              </a>{" "}
-              or{" "}
-              <a href="mailto:hello@emergenthealth.app" className="text-primary hover:underline">
-                hello@emergenthealth.app
-              </a>
-              . Nothing in these terms limits mandatory refund, withdrawal, or other consumer
+              For web subscriptions billed by Stripe, <SupportContact lead="" /> Nothing in these terms limits mandatory refund, withdrawal, or other consumer
               rights that apply in your country of residence. If you are a consumer in the European
               Union, you may have a 14-day right of withdrawal for a distance contract. Where the
               law allows that right to end once digital content or a digital service has started
@@ -235,14 +228,7 @@ export default function TermsPage() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-3">Contact</h2>
             <p>
-              Questions about these terms? Email us at{" "}
-              <a
-                href="mailto:legal@emergenthealth.app"
-                className="text-primary hover:underline"
-              >
-                legal@emergenthealth.app
-              </a>
-              .
+              <SupportContact lead="Questions about these terms?" />
             </p>
           </section>
         </div>

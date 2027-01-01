@@ -95,6 +95,7 @@ public class EmergyLocationService extends Service {
     private static final String QUIET_TEXT = "In the background";
     private static final String RELINK_TEXT = "Open the app once to keep saving";
     private static final int NOTIFICATION_ID = 920004;
+    private static final String ACTION_REFRESH = "app.emergenthealth.LOCATION_REFRESH";
     private static final int RESTART_REQUEST = 920005;
 
     /** How often the provider is asked; it may deliver less often on its own. */
@@ -284,6 +285,44 @@ public class EmergyLocationService extends Service {
         }
     }
 
+    /** No stored fix for this long while tracking is wanted means the listener died. */
+    private static final long STALE_FIX_MS = 30 * 60_000L;
+
+    static long lastFixAt(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LAST_AT, 0L);
+    }
+
+    /**
+     * The service can stay "running" after the location listener stops delivering.
+     * The watchdog calls this: if tracking is wanted and the last stored fix is
+     * older than half an hour, stop and start again so updates are requested anew.
+     */
+    static void restartIfStale(Context ctx) {
+        if (!keep(ctx) || !hasFineLocation(ctx)) return;
+        if (!running) { ensureRunning(ctx); return; }
+        long last = lastFixAt(ctx);
+        if (last == 0L || System.currentTimeMillis() - last < STALE_FIX_MS) return;
+        try {
+            ctx.startService(new Intent(ctx, EmergyLocationService.class).setAction(ACTION_REFRESH));
+        } catch (Exception e) {
+            noteRestartFault(ctx, "a stale-tracking refresh was refused: " + describe(e));
+        }
+    }
+
+    private void refreshUpdates() {
+        if (client == null || callback == null) return;
+        try { client.removeLocationUpdates(callback); } catch (Exception ignored) {}
+        LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, INTERVAL_MS)
+            .setMinUpdateIntervalMillis(30_000)
+            .setMinUpdateDistanceMeters(0f)
+            .build();
+        try {
+            client.requestLocationUpdates(request, callback, Looper.getMainLooper());
+        } catch (SecurityException e) {
+            noteFault(this, "the location provider refused to open: " + describe(e));
+        }
+    }
+
     // ---------------------------------------------------------- lifecycle
 
     @Override
@@ -355,6 +394,10 @@ public class EmergyLocationService extends Service {
             HeadAlarmReceiver.cancelWatchdogIfIdle(this);
             stopSelf();
             return START_NOT_STICKY;
+        }
+        if (intent != null && ACTION_REFRESH.equals(intent.getAction())) {
+            refreshUpdates();
+            return keep(this) ? START_STICKY : START_NOT_STICKY;
         }
         if (intent != null && ACTION_FLUSH.equals(intent.getAction())) {
             // Already running, already foreground, already armed: the only

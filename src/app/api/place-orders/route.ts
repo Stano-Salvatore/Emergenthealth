@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
-import { cleanItems, listOrders, saveOrder } from "@/lib/place-orders"
+import { cleanItems, describeItems, listOrders, logOrder, saveOrder } from "@/lib/place-orders"
 
 // Named orders for saved places. GET lists them (optionally for one place);
 // POST creates an order or replaces the one with the same name at that place;
@@ -18,6 +18,14 @@ export async function POST(req: NextRequest) {
   const session = await auth()
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const body = await req.json().catch(() => null)
+  if (typeof body?.logOrderId === "string" && body.logOrderId) {
+    const placeId = typeof body?.placeId === "string" ? body.placeId : ""
+    const place = await prisma.savedPlace.findFirst({ where: { id: placeId, userId: session.user.id }, select: { name: true } })
+    const order = (await listOrders(session.user.id, placeId)).find(o => o.id === body.logOrderId)
+    if (!place || !order) return NextResponse.json({ error: "Not found" }, { status: 404 })
+    const { ids } = await logOrder(session.user.id, place.name, order, new Date())
+    return NextResponse.json({ ok: ids.length > 0, ids, message: `Logged ${order.name}: ${describeItems(order.items)}` })
+  }
   const placeId = typeof body?.placeId === "string" ? body.placeId : ""
   const name = typeof body?.name === "string" ? body.name.trim().slice(0, 40) : ""
   if (!placeId || !name) return NextResponse.json({ error: "placeId and name required" }, { status: 400 })

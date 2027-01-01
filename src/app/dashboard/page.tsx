@@ -20,7 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import Link from "next/link"
 import {
-  Activity, CheckSquare, Moon,
+  Activity, Bell, CalendarDays, CheckSquare, Mail, Moon,
   Footprints, ChevronRight, Heart, Clock,
   Shield,
   Wind, Droplets, Timer,
@@ -37,6 +37,7 @@ import { DashboardGrid } from "@/components/dashboard/DashboardGrid"
 import { QuickHabits } from "@/components/dashboard/QuickHabits"
 import { PlaceDetector } from "@/components/dashboard/PlaceDetector"
 import { PlaceOrderPromptCard } from "@/components/dashboard/PlaceOrderPromptCard"
+import { LocationGapWarning } from "@/components/dashboard/LocationGapWarning"
 import { InsightsPanel } from "@/components/dashboard/InsightsPanel"
 import { TodayStrip } from "@/components/dashboard/TodayStrip"
 import { QuickStart } from "@/components/dashboard/QuickStart"
@@ -531,6 +532,7 @@ export default async function DashboardPage() {
 
       <PlaceDetector />
       <PlaceOrderPromptCard />
+      <LocationGapWarning />
 
       {/* Vora-style mobile Today view — pillar rings + day timeline. Replaces
           the schedule strip on phones; desktop keeps the strip + card grid. */}
@@ -704,7 +706,7 @@ export default async function DashboardPage() {
         <Card className="card-calendar hover:border-blue-500/40 transition-all cursor-pointer h-full group hover:shadow-lg hover:shadow-blue-500/5">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
-              <span className="flex items-center gap-1.5">🗓️ {format(today,"MMMM yyyy")}</span>
+              <span className="flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5" aria-hidden /> {format(today,"MMMM yyyy")}</span>
               <ChevronRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
             </CardTitle>
           </CardHeader>
@@ -773,7 +775,7 @@ export default async function DashboardPage() {
         <Card className={`card-reminders hover:border-primary/40 transition-all cursor-pointer h-full group hover:shadow-lg hover:shadow-primary/5 ${overdueReminders.length>0?"border-red-500/30":""}`}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
-              <span className="flex items-center gap-1.5">🔔 Reminders</span>
+              <span className="flex items-center gap-1.5"><Bell className="h-3.5 w-3.5" aria-hidden /> Reminders</span>
               <div className="flex items-center gap-1">
                 {overdueReminders.length>0 && <Badge variant="destructive" className="text-xs py-0 px-1.5">{overdueReminders.length} overdue</Badge>}
                 <ChevronRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
@@ -819,7 +821,7 @@ export default async function DashboardPage() {
         <Card className="card-gmail hover:border-rose-500/40 transition-all cursor-pointer h-full group hover:shadow-lg hover:shadow-rose-500/5">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground flex items-center justify-between">
-              <span className="flex items-center gap-1.5">📬 Gmail</span>
+              <span className="flex items-center gap-1.5"><Mail className="h-3.5 w-3.5" aria-hidden /> Gmail</span>
               <div className="flex items-center gap-1">
                 {gmailData.unreadCount > 0 && <Badge className="text-xs bg-rose-500 hover:bg-rose-500">{gmailData.unreadCount} unread</Badge>}
                 <ChevronRight className="h-4 w-4 group-hover:translate-x-0.5 transition-transform" />
@@ -926,6 +928,7 @@ export default async function DashboardPage() {
     <>
       <div className="crafted-only">
         <PlaceOrderPromptCard />
+      <LocationGapWarning />
       </div>
       <CraftedToday
         greeting={craftedGreeting}

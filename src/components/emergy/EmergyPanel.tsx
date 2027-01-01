@@ -68,7 +68,7 @@ export function EmergyPanel() {
   }, [emergy])
 
   useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)")
+    const mq = window.matchMedia("(min-width: 768px)")
     const apply = () => setIsDesktop(mq.matches)
     apply()
     mq.addEventListener("change", apply)

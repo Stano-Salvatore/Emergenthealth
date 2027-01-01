@@ -44,7 +44,7 @@ const LS_ORDER      = "sidebar-order-v3"
 const LS_APPS_OPEN  = "sidebar-apps-open"
 
 function closeIfDrawer(onClose?: () => void) {
-  if (onClose && window.innerWidth < 1024) onClose()
+  if (onClose && window.innerWidth < 768) onClose()
 }
 
 function pathActive(pathname: string, href: string) {

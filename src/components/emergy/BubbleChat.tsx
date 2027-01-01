@@ -1,7 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { ArrowUp, Maximize2, RotateCw, X } from "lucide-react"
+import { ArrowUp, Check, Copy, Maximize2, Mic, RotateCcw, RotateCw, Square, Volume2, VolumeX, X } from "lucide-react"
+import { speak, speechSupported, startDictation, stopSpeaking, type DictationHandle } from "@/lib/voice"
+import { imageFilesFrom } from "./ChatPhotoAttach"
 import { ChatMarkdown } from "./ChatMarkdown"
 import { EmergyPortrait } from "./EmergyPortrait"
 import { PhotoAttachButton, PhotoPreviewStrip, useChatPhotos } from "./ChatPhotoAttach"
@@ -31,6 +33,11 @@ export function BubbleChat() {
   const [sending, setSending] = useState(false)
   const [panel, setPanel] = useState(false)
   const photoAttach = useChatPhotos()
+  const [listening, setListening] = useState(false)
+  const [speakingId, setSpeakingId] = useState<string | null>(null)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [voiceError, setVoiceError] = useState("")
+  const dictation = useRef<DictationHandle | null>(null)
   const inFlight = useRef(false)
   const loading = useRef(false)
   const again = useRef(false)
@@ -86,8 +93,8 @@ export function BubbleChat() {
     return () => ro.disconnect()
   }, [])
 
-  async function send() {
-    const text = input.trim()
+  async function send(override?: string) {
+    const text = (override ?? input).trim()
     const photos = photoAttach.payload()
     if ((!text && !photos) || inFlight.current) return
     inFlight.current = true
@@ -204,12 +211,38 @@ export function BubbleChat() {
         {state === "ready" && messages.length === 0 && (
           <p className="px-6 pt-8 text-center text-sm text-muted-foreground">Ask about your sleep, your day, or anything on your mind.</p>
         )}
-        {state === "ready" && messages.map(m => (
+        {state === "ready" && messages.map((m, i) => (
           <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
             <div className={`max-w-[85%] break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
               m.role === "user" ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-secondary"
             }`}>
               {m.role === "user" ? m.content : m.content ? <ChatMarkdown text={m.content} /> : <span className="animate-pulse text-muted-foreground">Thinking</span>}
+              {m.role === "assistant" && m.content && !sending && (
+                <div className="mt-1 flex gap-1">
+                  <button type="button" aria-label="Copy reply" className="p-1 text-muted-foreground" onClick={() => {
+                    void navigator.clipboard?.writeText(m.content).then(() => { setCopiedId(m.id); setTimeout(() => setCopiedId(null), 1600) }).catch(() => {})
+                  }}>
+                    {copiedId === m.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  </button>
+                  <button type="button" aria-label={speakingId === m.id ? "Stop speaking" : "Read reply aloud"} className="p-1 text-muted-foreground" onClick={() => {
+                    if (speakingId === m.id) { stopSpeaking(); setSpeakingId(null); return }
+                    if (!speechSupported()) { setVoiceError("This device cannot read replies aloud."); return }
+                    setSpeakingId(m.id)
+                    const ok = speak(m.content, { onEnd: () => setSpeakingId(null) })
+                    if (!ok) setSpeakingId(null)
+                  }}>
+                    {speakingId === m.id ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                  </button>
+                  {i === messages.length - 1 && (
+                    <button type="button" aria-label="Ask again" className="p-1 text-muted-foreground" onClick={() => {
+                      const prev = [...messages.slice(0, i)].reverse().find(x => x.role === "user")
+                      if (prev?.content) void send(prev.content.replace(/\s*\[sent (a photo|\d+ photos)\]$/, ""))
+                    }}>
+                      <RotateCcw className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -217,12 +250,26 @@ export function BubbleChat() {
 
       {state === "ready" && (
         <div className="shrink-0 border-t border-border">
-        <div className="px-3">
+        <div className="px-3">{voiceError && <p className="pt-1 text-xs text-amber-400">{voiceError}</p>}
           <PhotoPreviewStrip photos={photoAttach.photos} onRemove={photoAttach.removePhoto} />
           {photoAttach.photoError && <p className="pt-1 text-xs text-amber-400">{photoAttach.photoError}</p>}
         </div>
         <form className="flex items-center gap-2 px-3 py-2" onSubmit={e => { e.preventDefault(); void send() }}>
           <PhotoAttachButton onFiles={files => void photoAttach.addFiles(files)} disabled={sending} className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground hover:text-foreground disabled:opacity-40" />
+          <button type="button" aria-label={listening ? "Stop listening" : "Speak instead of typing"} disabled={sending}
+            onClick={() => {
+              if (listening) { dictation.current?.stop?.(); setListening(false); return }
+              setListening(true)
+              setVoiceError("")
+              void startDictation({
+                onPartial: text => setInput(text),
+                onFinal: text => { setInput(text); setListening(false); dictation.current = null },
+                onError: message => { setVoiceError(message); setListening(false); dictation.current = null },
+              }).then(handle => { if (handle) dictation.current = handle; else setListening(false) })
+            }}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${listening ? "animate-pulse text-primary" : "text-muted-foreground"}`}>
+            {listening ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          </button>
           <input
             value={input}
             onChange={e => setInput(e.target.value)}
@@ -230,6 +277,10 @@ export function BubbleChat() {
             aria-label="Message Emergy"
             enterKeyHint="send"
             autoComplete="off"
+            onPaste={e => {
+              const files = imageFilesFrom(e.clipboardData?.items)
+              if (files.length > 0) { e.preventDefault(); void photoAttach.addFiles(files) }
+            }}
             className="h-10 min-w-0 flex-1 rounded-full border border-border bg-secondary px-4 text-base outline-none placeholder:text-muted-foreground focus:border-primary/50"
           />
           <button type="submit" disabled={(!input.trim() && photoAttach.photos.length === 0) || sending} aria-label="Send"

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
 import { widgetKeyUser } from "@/lib/widget-key"
 import { recordDrink } from "@/lib/intake-write"
 import { markHealthDataChanged } from "@/lib/insights-invalidate"
+import { decideUsual, logNamedOrder, orderSummary, placeNow, rememberUsualChoice } from "@/lib/usual-at-place"
+import { describeItems } from "@/lib/place-orders"
 
 const ALLOWED_TYPES = ["water", "coffee", "beer", "wine"] as const
 type AllowedType = (typeof ALLOWED_TYPES)[number]
@@ -28,43 +29,40 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
   }
 
-  // { usual: true } — one home-screen tap logs the usual order of the saved
-  // place. The widget can't ask which place, so it never errors on ambiguity:
-  // last place checked in at → the only one with a usual → most recent.
+  // { usual: true } — log the named order of the saved place the phone is at.
+  // Several orders: log nothing and ask in the app. No place match: log nothing.
   if (body.usual === true) {
-    const places = await prisma.savedPlace.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-    })
-    const withUsual = places.filter(p => p.usualType && p.usualMl)
-    if (withUsual.length === 0) {
-      return NextResponse.json({ error: "No saved place has a usual order yet" }, { status: 400 })
+    const decision = await decideUsual(userId, await placeNow(userId))
+    if (decision.kind === "no-place") {
+      return NextResponse.json({ ok: true, logged: false, reason: "no-place", message: "Not at a saved place, so nothing was logged." })
     }
-    const lastCheckin = await prisma.checkIn.findFirst({
-      where: { userId, savedPlaceId: { in: withUsual.map(p => p.id) } },
-      orderBy: { checkedAt: "desc" },
-      select: { savedPlaceId: true },
-    }).catch(() => null)
-    const place = withUsual.find(p => p.id === lastCheckin?.savedPlaceId) ?? withUsual[0]
-
-    // caffeineLabel, not the note: the note names the place, and a café called
-    // Espresso House would otherwise turn every drink bought there into a shot.
-    const written = await recordDrink({
-      userId,
-      type: place.usualType!,
-      amountMl: place.usualMl!,
-      note: `${place.usualNote || "the usual"} @ ${place.name}`,
-      caffeineLabel: place.usualNote ?? "",
-    })
-    if (!written) {
-      return NextResponse.json({ error: "Could not save that drink" }, { status: 500 })
+    if (decision.kind === "no-orders") {
+      return NextResponse.json({ ok: true, logged: false, reason: "no-orders", place: decision.placeName, message: "This place has no saved order, so nothing was logged." })
     }
+    if (decision.kind === "choose") {
+      await rememberUsualChoice(userId, decision.placeId)
+      return NextResponse.json({
+        ok: true,
+        logged: false,
+        choose: true,
+        place: decision.placeName,
+        open: "/dashboard",
+        orders: decision.orders.map(o => ({ id: o.id, name: o.name, summary: describeItems(o.items) })),
+      })
+    }
+    const written = await logNamedOrder(userId, decision.placeName, decision.order)
+    if (!written.ids.length) {
+      return NextResponse.json({ error: "Could not save that order" }, { status: 500 })
+    }
+    void markHealthDataChanged(userId)
+    const first = decision.order.items[0]
     return NextResponse.json({
       ok: true,
-      type: place.usualType,
-      amountMl: place.usualMl,
-      place: place.name,
-      label: place.usualNote || place.usualType,
+      logged: true,
+      type: first?.type,
+      amountMl: decision.order.items.reduce((n, i) => n + i.ml, 0),
+      place: decision.placeName,
+      label: orderSummary(decision.order),
     })
   }
 

@@ -389,7 +389,7 @@ describe("PlaceDetector is no longer an automatic check-in writer", () => {
     const src = readFileSync("src/components/dashboard/PlaceDetector.tsx", "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, " ").replace(/^\s*\/\/.*$/gm, " ")
     expect(src).not.toMatch(/isAuto:\s*true/)
-    expect(src).toMatch(/Log your usual/)
+    expect(src).toMatch(/Log \{orders\[0\].name\}/)
     expect(src).toMatch(/Save place/)
     expect(src).toMatch(/Set your usual/)
   })

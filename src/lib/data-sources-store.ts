@@ -12,6 +12,7 @@ import { addDaysISO } from "@/lib/local-date"
 import { BULK_SYNC_DAYS, isNewHealthData } from "@/lib/insights-cache"
 import { markHealthDataChanged } from "@/lib/insights-invalidate"
 import { withPhoneNightIfRingPartial } from "@/lib/sleep-fallback"
+import { withPhoneStepsIfRingPartial } from "@/lib/steps-fallback"
 import {
   AUTO, BEFORE, METRICS, applyChoices, autoValues, chosenWins, daySources,
   diffValues, mergeSample, metricById, toColumns, toValues,
@@ -256,7 +257,12 @@ export async function openSourceWrite(userId: string, dates: Date[]): Promise<So
         if (!Object.keys(before).length) added.add(k)
       }
       const partial = <U extends object>(w: U) =>
-        withPhoneNightIfRingPartial(w, sourcesFor(batch.rows.get(k), batch.day(k), batch.side.get(k)), choices.sleep)
+        withPhoneStepsIfRingPartial(
+          withPhoneNightIfRingPartial(w, sourcesFor(batch.rows.get(k), batch.day(k), batch.side.get(k)), choices.sleep),
+          sourcesFor(batch.rows.get(k), batch.day(k), batch.side.get(k)),
+          choices.steps,
+          k < over,
+        )
       if (!active && !batch.samples.get(k)?.[AUTO]) return partial(allowed)
       const written = toValues(allowed, true)
       const auto = { ...batch.auto(k) }
@@ -322,7 +328,18 @@ export async function reresolve(userId: string, since?: Date): Promise<number> {
       if (!METRICS.some(m => chosenWins(m, sources, choices[m.id]))) continue
     }
     batch.remember(k)
-    const cols = toColumns(batch.settle(k, batch.auto(k), {}))
+    const settled = batch.settle(k, batch.auto(k), {})
+    const dayOver = k < dayKey(new Date(Date.now() - 86_400_000))
+    const fixed = withPhoneStepsIfRingPartial(
+      withPhoneNightIfRingPartial(settled, sourcesFor(row, d, batch.side.get(k)), choices.sleep),
+      sourcesFor(row, d, batch.side.get(k)),
+      choices.steps,
+      dayOver,
+    )
+    const cols = toColumns(fixed)
+    // settle() returns only what changed. A partial ring day whose stored
+    // steps are already the ring count would otherwise be left alone.
+    if (typeof fixed.steps === "number" && row && row.steps !== fixed.steps) cols.steps = fixed.steps
     if (!Object.keys(cols).length) continue
     const date = dayDate(k)
     writes.push(() => prisma.healthLog.upsert({
