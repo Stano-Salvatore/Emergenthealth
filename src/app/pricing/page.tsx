@@ -1,3 +1,4 @@
+import { SupportContact } from "@/components/SupportContact"
 import Link from "next/link"
 import type { Metadata } from "next"
 import { headers } from "next/headers"
@@ -78,10 +79,7 @@ export default async function PricingPage() {
         <div className="mt-12 text-center space-y-2 text-sm text-muted-foreground">
           <p>Cancel anytime. No questions asked.</p>
           <p>
-            Questions?{" "}
-            <a href="mailto:hello@emergenthealth.app" className="text-primary hover:underline">
-              hello@emergenthealth.app
-            </a>
+            <SupportContact lead="Questions?" />
           </p>
         </div>
       </div>

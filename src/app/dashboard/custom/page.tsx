@@ -362,7 +362,7 @@ export default function CustomMetricsPage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2 original-only">
-            <span className="text-2xl">📐</span> Custom Trackers
+            <Ruler className="h-6 w-6" aria-hidden /> Custom Trackers
           </h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Track anything — energy, headaches, alcohol, meditation. Logs feed into Patterns once there are enough days.

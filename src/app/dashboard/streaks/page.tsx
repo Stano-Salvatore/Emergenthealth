@@ -133,8 +133,7 @@ function LevelBadge({ level }: { level: number }) {
 function FireStreak({ n, size = "md" }: { n: number; size?: "sm" | "md" | "lg" }) {
   if (n === 0) return <span className={cn("text-muted-foreground", size === "sm" ? "text-xs" : "text-sm")}>—</span>
   const cls = size === "lg" ? "text-2xl font-black" : size === "md" ? "text-lg font-bold" : "text-sm font-semibold"
-  const flame = n >= 30 ? "🔥🔥" : n >= 7 ? "🔥" : "🌱"
-  return <span className={cls}>{flame} {n}d</span>
+  return <span className={`${cls} inline-flex items-center gap-1`}><Flame className="inline h-4 w-4 text-amber-400" aria-hidden /> {n}d</span>
 }
 
 export default function StreaksPage() {

@@ -1,3 +1,4 @@
+import { SupportContact } from "@/components/SupportContact"
 import Link from "next/link"
 import type { Metadata } from "next"
 
@@ -279,14 +280,8 @@ export default function PrivacyPage() {
             </p>
             <p className="mt-3">
               If you are in the European Union, including the Slovak Republic, you have the GDPR
-              rights below. To use them, use the in-app tools above or email{" "}
-              <a
-                href="mailto:privacy@emergenthealth.app"
-                className="text-primary hover:underline"
-              >
-                privacy@emergenthealth.app
-              </a>
-              .
+              rights below. To use them, use the in-app tools above.{" "}
+              <SupportContact lead="Otherwise," />
             </p>
             <ul className="mt-3 space-y-2 list-none pl-0">
               {[
@@ -326,28 +321,7 @@ export default function PrivacyPage() {
           <section>
             <h2 className="text-lg font-semibold text-foreground mb-3">Contact</h2>
             <p>
-              Questions about privacy? Email us at{" "}
-              <a
-                href="mailto:privacy@emergenthealth.app"
-                className="text-primary hover:underline"
-              >
-                privacy@emergenthealth.app
-              </a>
-              . Legal questions:{" "}
-              <a
-                href="mailto:legal@emergenthealth.app"
-                className="text-primary hover:underline"
-              >
-                legal@emergenthealth.app
-              </a>
-              . General questions:{" "}
-              <a
-                href="mailto:hello@emergenthealth.app"
-                className="text-primary hover:underline"
-              >
-                hello@emergenthealth.app
-              </a>
-              .
+              <SupportContact lead="Questions about privacy, legal matters, or anything else?" />
             </p>
           </section>
         </div>

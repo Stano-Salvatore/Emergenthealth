@@ -135,12 +135,12 @@ const TEMPLATES = [
 ]
 
 const MILESTONES: Record<number, string> = {
-  7:   "One Week! 🔥",
-  14:  "Two Weeks! ⚡",
-  30:  "One Month! 🌟",
-  60:  "Two Months! 💎",
-  100: "100 Days! 🏆",
-  365: "One Year! 👑",
+  7:   "One Week!",
+  14:  "Two Weeks!",
+  30:  "One Month!",
+  60:  "Two Months!",
+  100: "100 Days!",
+  365: "One Year!",
 }
 const MILESTONE_VALUES = Object.keys(MILESTONES).map(Number)
 

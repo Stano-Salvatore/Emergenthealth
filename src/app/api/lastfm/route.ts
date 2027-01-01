@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { getLastfmKey, syncLastfm, syncArtistGenres } from "@/lib/lastfm"
+import { readSyncStatus, recordSync } from "@/lib/sync-status-store"
 
 export const runtime = "nodejs"
 // The sync pages the Last.fm API, and the genre pass behind it makes one
@@ -38,7 +39,14 @@ export async function GET() {
     ORDER BY "date" DESC
   `.catch(() => [] as LastfmLogRow[])
 
-  return NextResponse.json({ hasKey, username, logs })
+  const status = await readSyncStatus(userId).catch(() => ({} as Record<string, { ok?: boolean; error?: string; at?: string }>))
+  const last = status.lastfm
+  const syncError = last && last.ok === false
+    ? (/Pro subscription/i.test(last.error ?? '')
+      ? 'Last.fm needs Pro on the API key account'
+      : (last.error ?? 'Last.fm sync failed'))
+    : null
+  return NextResponse.json({ hasKey, username, logs, syncError, syncFailedAt: syncError ? last?.at ?? null : null })
 }
 
 export async function POST(req: NextRequest) {
@@ -99,7 +107,9 @@ export async function POST(req: NextRequest) {
       })
     } catch (err) {
       const message = err instanceof Error ? err.message : "Sync failed"
-      return NextResponse.json({ error: message }, { status: 500 })
+      await recordSync(userId, "lastfm", { ok: false, error: message })
+      const shown = /Pro subscription/i.test(message) ? "Last.fm needs Pro on the API key account" : message
+      return NextResponse.json({ error: shown }, { status: 502 })
     }
   }
 

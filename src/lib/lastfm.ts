@@ -234,6 +234,7 @@ export async function syncArtistGenres(
         + `&artist=${encodeURIComponent(artist)}&autocorrect=1`
         + `&api_key=${encodeURIComponent(apiKey)}&format=json`
       const res = await fetch(url)
+      if (res.status === 403) break // Pro required or key refused: do not keep asking
       if (!res.ok) continue // transient — leave unrecorded so it's retried
       const data = await res.json() as { toptags?: { tag?: unknown } }
       // Same API quirk as recenttracks: one tag arrives as an object, not a

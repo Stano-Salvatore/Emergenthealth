@@ -48,10 +48,12 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // A failed sync is a failure, not a quiet success. The scheduler logs the
+  // status and does not retry, so this does not cause retry spam.
   return NextResponse.json({
-    ok: true,
+    ok: errors.length === 0,
     users: keys.length,
     synced: totalSynced,
     ...(errors.length ? { errors } : {}),
-  })
+  }, { status: errors.length ? 502 : 200 })
 }

@@ -221,6 +221,16 @@ export function BackgroundLocationCard() {
   const needsBattery = nativeOn && !native.batteryUnrestricted
   const hasRemedy = needsAllTheTime || needsBattery
 
+  useEffect(() => {
+    if (!nativeOn || native?.batteryUnrestricted) return
+    try {
+      if (localStorage.getItem("eh_battery_prompted") === "1") return
+      localStorage.setItem("eh_battery_prompted", "1")
+    } catch { /* private mode */ }
+    void requestBatteryUnrestricted().then(() => refreshNative())
+  }, [nativeOn, native?.batteryUnrestricted, refreshNative])
+
+
   return (
     <Card>
       <CardContent className="pt-4 pb-4 space-y-3">

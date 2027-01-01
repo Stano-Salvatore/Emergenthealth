@@ -29,6 +29,7 @@ export function LastfmManager() {
   const [syncing, setSyncing] = useState(false)
   const [disconnecting, setDisconnecting] = useState(false)
   const [error, setError] = useState("")
+  const [syncError, setSyncError] = useState("")
   const [success, setSuccess] = useState("")
 
   useEffect(() => {
@@ -38,6 +39,7 @@ export function LastfmManager() {
         setHasKey(data.hasKey ?? false)
         setUsername(data.username ?? null)
         setLogs(data.logs ?? [])
+        setSyncError(typeof data.syncError === "string" ? data.syncError : "")
       })
       .catch(() => null)
       .finally(() => setLoading(false))
@@ -175,6 +177,11 @@ export function LastfmManager() {
           </p>
         )}
 
+        {syncError && (
+          <p className="text-xs text-status-off" role="status">
+            {syncError}. Listening history is not updating.
+          </p>
+        )}
         {error && <p className="text-xs text-status-off">{error}</p>}
         {success && <p className="text-xs text-status-on">{success}</p>}
 

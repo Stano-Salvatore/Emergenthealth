@@ -145,7 +145,7 @@ function EmergyChatPanel({
       <div className="flex flex-col gap-2.5 px-4 py-3 max-h-64 overflow-y-auto">
         {history.length === 0 && (
           <p className="text-xs text-muted-foreground text-center py-3 italic">
-            🌿 Ask me anything about your garden or habits…
+            Ask me anything about your garden or habits…
           </p>
         )}
         {history.map((msg, i) => (
@@ -156,7 +156,7 @@ function EmergyChatPanel({
                 ? "bg-primary text-primary-foreground rounded-br-sm"
                 : "bg-secondary text-secondary-foreground rounded-bl-sm"
             )}>
-              {msg.role === "assistant" && <span className="mr-1.5">🌿</span>}
+              {msg.role === "assistant" && <Leaf className="mr-1.5 inline h-3.5 w-3.5 text-green-400" aria-hidden />}
               {msg.text}
             </div>
           </div>
@@ -164,7 +164,7 @@ function EmergyChatPanel({
         {loading && (
           <div className="flex justify-start">
             <div className="bg-secondary rounded-2xl rounded-bl-sm px-3.5 py-2 text-sm text-muted-foreground">
-              🌿 <span className="inline-flex gap-0.5">
+              <Leaf className="mr-1 inline h-3.5 w-3.5 text-green-400" aria-hidden /> <span className="inline-flex gap-0.5">
                 <span className="animate-bounce" style={{ animationDelay: "0ms" }}>·</span>
                 <span className="animate-bounce" style={{ animationDelay: "150ms" }}>·</span>
                 <span className="animate-bounce" style={{ animationDelay: "300ms" }}>·</span>
@@ -516,7 +516,7 @@ export default function GardenPage() {
       <div className="space-y-5">
         {/* Header */}
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
+          <h1 className="original-only text-2xl font-bold flex items-center gap-2">
             <Leaf className="h-6 w-6 text-green-400" /> Garden
           </h1>
           <p className="text-muted-foreground text-sm mt-0.5">

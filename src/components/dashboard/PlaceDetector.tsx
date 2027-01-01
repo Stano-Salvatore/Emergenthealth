@@ -15,6 +15,7 @@ import { matchSavedPlace, type PlaceLike } from "@/lib/places"
 const DISMISS_KEY = "place_detector_dismissed_until"
 
 type SavedPlace = PlaceLike & { usualType: string | null; usualMl: number | null; usualNote: string | null }
+type NamedOrder = { id: string; name: string; items: { type: string; ml: number; note: string | null }[] }
 
 type State =
   | "idle" | "detecting" | "dismissed" | "denied" | "manual-saving"
@@ -48,6 +49,7 @@ export function PlaceDetector() {
   const [atPlace, setAtPlace] = useState<SavedPlace | null>(null)
   const [genericPlace, setGenericPlace] = useState("")
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null)
+  const [orders, setOrders] = useState<NamedOrder[]>([])
   const [busy, setBusy] = useState(false)
   const [manualInput, setManualInput] = useState("")
   const [savePlaceName, setSavePlaceName] = useState("")
@@ -102,21 +104,32 @@ export function PlaceDetector() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  useEffect(() => {
+    if (!atPlace) { setOrders([]); return }
+    let cancelled = false
+    fetch(`/api/place-orders?placeId=${encodeURIComponent(atPlace.id)}`)
+      .then(r => (r.ok ? r.json() : []))
+      .then((rows: NamedOrder[]) => { if (!cancelled) setOrders(Array.isArray(rows) ? rows : []) })
+      .catch(() => { if (!cancelled) setOrders([]) })
+    return () => { cancelled = true }
+  }, [atPlace])
+
   function dismiss() {
     try { sessionStorage.setItem(DISMISS_KEY, String(Date.now() + 60 * 60 * 1000)) } catch { /* */ }
     setState("dismissed")
   }
 
-  async function logUsual(place: SavedPlace) {
-    if (!place.usualType || !place.usualMl) return
+  async function logNamed(place: SavedPlace, order: NamedOrder) {
     setBusy(true)
     try {
-      await fetch("/api/intake", {
+      const res = await fetch("/api/place-orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: place.usualType, amountMl: place.usualMl, ...(place.usualNote ? { note: place.usualNote } : {}) }),
+        body: JSON.stringify({ logOrderId: order.id, placeId: place.id }),
       })
-      setLoggedText(`${place.usualNote ?? place.usualType} ${place.usualMl} ml @ ${place.name}`)
+      if (!res.ok) return
+      const summary = order.items.map(i => `${i.note ?? i.type} ${i.ml} ml`).join(" + ")
+      setLoggedText(`${order.name}: ${summary} @ ${place.name}`)
       setState("logged")
       setTimeout(() => dismiss(), 3500)
     } finally { setBusy(false) }
@@ -125,15 +138,17 @@ export function PlaceDetector() {
   async function setUsual(place: SavedPlace, preset: typeof USUAL_PRESETS[number]) {
     setBusy(true)
     try {
-      const res = await fetch("/api/saved-places", {
-        method: "PATCH",
+      const res = await fetch("/api/place-orders", {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: place.id, usualType: preset.type, usualMl: preset.ml, usualNote: preset.note ?? null }),
+        body: JSON.stringify({ placeId: place.id, name: preset.label, items: [{ type: preset.type, ml: preset.ml, note: preset.note ?? null }] }),
       })
-      const updated: SavedPlace = res.ok ? await res.json() : { ...place, usualType: preset.type, usualMl: preset.ml, usualNote: preset.note ?? null }
-      setAtPlace(updated)
+      const saved = res.ok ? await res.json() as NamedOrder : null
       setShowUsualPicker(false)
-      await logUsual(updated) // setting the usual means they're having it now
+      if (saved?.id) {
+        setOrders([saved])
+        await logNamed(place, saved) // setting the order means they're having it now
+      }
     } finally { setBusy(false) }
   }
 
@@ -209,11 +224,20 @@ export function PlaceDetector() {
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
-        {atPlace.usualType && atPlace.usualMl ? (
-          <button onClick={() => logUsual(atPlace)} disabled={busy}
+        {orders.length === 1 ? (
+          <button onClick={() => logNamed(atPlace, orders[0])} disabled={busy}
             className="w-full flex items-center justify-center gap-1.5 rounded-lg bg-primary/15 border border-primary/30 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/25 transition-colors disabled:opacity-50">
-            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <>☕ Log your usual — {atPlace.usualNote ?? atPlace.usualType} {atPlace.usualMl} ml</>}
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <>Log {orders[0].name} — {orders[0].items.map(i => `${i.note ?? i.type} ${i.ml} ml`).join(" + ")}</>}
           </button>
+        ) : orders.length > 1 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {orders.map(o => (
+              <button key={o.id} onClick={() => logNamed(atPlace, o)} disabled={busy}
+                className="rounded-lg border border-primary/30 bg-primary/15 px-2.5 py-1.5 text-xs font-medium text-primary disabled:opacity-50">
+                {o.name} <span className="font-normal text-muted-foreground">· {o.items.map(i => `${i.note ?? i.type} ${i.ml} ml`).join(" + ")}</span>
+              </button>
+            ))}
+          </div>
         ) : showUsualPicker ? (
           <div className="flex flex-wrap gap-1.5">
             {USUAL_PRESETS.map(p => (

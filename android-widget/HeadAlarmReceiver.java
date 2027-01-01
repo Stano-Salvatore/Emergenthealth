@@ -154,6 +154,7 @@ public class HeadAlarmReceiver extends BroadcastReceiver {
             if (wanted) scheduleWatchdog(ctx); else cancelWatchdog(ctx);
             if (!wanted) return;
             try { EmergyLocationService.ensureRunning(ctx); } catch (Exception ignored) {}
+            try { EmergyLocationService.restartIfStale(ctx); } catch (Exception ignored) {}
             try { EmergyWakeService.ensureRunning(ctx); } catch (Exception ignored) {}
             try { EmergyBubblePlugin.ensureHeadRunning(ctx); } catch (Exception ignored) {}
             // Points queued while the phone sat still used to wait for the next

@@ -202,12 +202,23 @@ public class QuickLogWidget extends AppWidgetProvider {
             public void run() {
                 try {
                     String body = postLog(context, "{\"usual\":true}");
-                    if (body != null) {
+                    // Several named orders at this place: the server logged nothing
+                    // and asks the app to show the choice. Open Today, where that
+                    // question is. No place match also logs nothing.
+                    boolean choose = body != null && body.contains("\"choose\":true");
+                    if (choose) {
+                        Intent open = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+                        if (open != null) {
+                            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            open.putExtra("eh_dest", "/dashboard");
+                            try { context.startActivity(open); } catch (Exception ignored) {}
+                        }
+                    } else if (body != null && !body.contains("\"logged\":false")) {
                         String type = extractString(body, "type");
                         int ml = extractInt(body, "amountMl");
                         if (type != null && ml > 0) bumpLocalTotals(context, type, ml);
                     }
-                    noteResult(context, body != null);
+                    noteResult(context, body != null && (choose || !body.contains("\"logged\":false")));
                     refreshAll(context);
                 } finally {
                     if (pr != null) pr.finish();
