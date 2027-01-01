@@ -230,44 +230,6 @@ public class EmergyLocationService extends Service {
     }
 
     /** Start if asked for, allowed, and not already up. Safe to call from anywhere. */
-    /** No stored fix for this long while tracking is wanted means the listener died. */
-    private static final long STALE_FIX_MS = 30 * 60_000L;
-
-    static long lastFixAt(Context ctx) {
-        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LAST_AT, 0L);
-    }
-
-    /**
-     * The service can stay "running" after the location listener stops delivering.
-     * The watchdog calls this: if tracking is wanted and the last stored fix is
-     * older than half an hour, stop and start again so updates are requested anew.
-     */
-    static void restartIfStale(Context ctx) {
-        if (!keep(ctx) || !hasFineLocation(ctx)) return;
-        if (!running) { ensureRunning(ctx); return; }
-        long last = lastFixAt(ctx);
-        if (last == 0L || System.currentTimeMillis() - last < STALE_FIX_MS) return;
-        try {
-            ctx.startService(new Intent(ctx, EmergyLocationService.class).setAction(ACTION_REFRESH));
-        } catch (Exception e) {
-            noteRestartFault(ctx, "a stale-tracking refresh was refused: " + describe(e));
-        }
-    }
-
-    private void refreshUpdates() {
-        if (client == null || callback == null) return;
-        try { client.removeLocationUpdates(callback); } catch (Exception ignored) {}
-        LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, INTERVAL_MS)
-            .setMinUpdateIntervalMillis(30_000)
-            .setMinUpdateDistanceMeters(0f)
-            .build();
-        try {
-            client.requestLocationUpdates(request, callback, Looper.getMainLooper());
-        } catch (SecurityException e) {
-            noteFault(this, "the location provider refused to open: " + describe(e));
-        }
-    }
-
     static void ensureRunning(Context ctx) {
         if (!keep(ctx) || !hasFineLocation(ctx) || running) return;
         try {
@@ -320,6 +282,44 @@ public class EmergyLocationService extends Service {
         } catch (Exception ignored) {
             // A background start the system refused. The next fix still flushes,
             // which is exactly where this was before — no worse for trying.
+        }
+    }
+
+    /** No stored fix for this long while tracking is wanted means the listener died. */
+    private static final long STALE_FIX_MS = 30 * 60_000L;
+
+    static long lastFixAt(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LAST_AT, 0L);
+    }
+
+    /**
+     * The service can stay "running" after the location listener stops delivering.
+     * The watchdog calls this: if tracking is wanted and the last stored fix is
+     * older than half an hour, stop and start again so updates are requested anew.
+     */
+    static void restartIfStale(Context ctx) {
+        if (!keep(ctx) || !hasFineLocation(ctx)) return;
+        if (!running) { ensureRunning(ctx); return; }
+        long last = lastFixAt(ctx);
+        if (last == 0L || System.currentTimeMillis() - last < STALE_FIX_MS) return;
+        try {
+            ctx.startService(new Intent(ctx, EmergyLocationService.class).setAction(ACTION_REFRESH));
+        } catch (Exception e) {
+            noteRestartFault(ctx, "a stale-tracking refresh was refused: " + describe(e));
+        }
+    }
+
+    private void refreshUpdates() {
+        if (client == null || callback == null) return;
+        try { client.removeLocationUpdates(callback); } catch (Exception ignored) {}
+        LocationRequest request = new LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, INTERVAL_MS)
+            .setMinUpdateIntervalMillis(30_000)
+            .setMinUpdateDistanceMeters(0f)
+            .build();
+        try {
+            client.requestLocationUpdates(request, callback, Looper.getMainLooper());
+        } catch (SecurityException e) {
+            noteFault(this, "the location provider refused to open: " + describe(e));
         }
     }
 
