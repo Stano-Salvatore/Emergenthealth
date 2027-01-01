@@ -924,6 +924,9 @@ export default async function DashboardPage() {
 
   return (
     <>
+      <div className="crafted-only">
+        <PlaceOrderPromptCard />
+      </div>
       <CraftedToday
         greeting={craftedGreeting}
         dateLabel={craftedDate}
